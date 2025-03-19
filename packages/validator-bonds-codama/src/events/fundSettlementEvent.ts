@@ -58,6 +58,7 @@ export type FundSettlementEventEvent = {
   splitStakeAccount: Option<SplitStakeData>
   splitRentCollector: Option<Address>
   splitRentAmount: bigint
+  settlementEpoch: bigint
 }
 
 export type FundSettlementEventEventArgs = {
@@ -71,6 +72,7 @@ export type FundSettlementEventEventArgs = {
   splitStakeAccount: OptionOrNullable<SplitStakeDataArgs>
   splitRentCollector: OptionOrNullable<Address>
   splitRentAmount: number | bigint
+  settlementEpoch: number | bigint
 }
 
 /** Gets the encoder for {@link FundSettlementEventEventArgs} event data. */
@@ -87,6 +89,7 @@ export function getFundSettlementEventEventEncoder(): Encoder<FundSettlementEven
       ['splitStakeAccount', getOptionEncoder(getSplitStakeDataEncoder())],
       ['splitRentCollector', getOptionEncoder(getAddressEncoder())],
       ['splitRentAmount', getU64Encoder()],
+      ['settlementEpoch', getU64Encoder()],
     ]),
     [getConstantEncoder(FUND_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )
@@ -106,6 +109,7 @@ export function getFundSettlementEventEventDecoder(): Decoder<FundSettlementEven
       ['splitStakeAccount', getOptionDecoder(getSplitStakeDataDecoder())],
       ['splitRentCollector', getOptionDecoder(getAddressDecoder())],
       ['splitRentAmount', getU64Decoder()],
+      ['settlementEpoch', getU64Decoder()],
     ]),
     [getConstantDecoder(FUND_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )

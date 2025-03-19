@@ -62,6 +62,7 @@ describe('Validator Bonds claim settlement', () => {
   let operatorAuthority: Keypair
   let validatorIdentity: Keypair
   let settlementAccount: PublicKey
+  let settlementEpoch: BN
   let stakeAccount: PublicKey
 
   beforeAll(async () => {
@@ -87,16 +88,17 @@ describe('Validator Bonds claim settlement', () => {
       voteAccount: voteAccount1,
       validatorIdentity,
     })
-    ;({ settlementAccount } = await executeInitSettlement({
-      configAccount,
-      program,
-      provider,
-      voteAccount: voteAccount1,
-      operatorAuthority,
-      merkleRoot: MERKLE_ROOT_VOTE_ACCOUNT_1_BUF,
-      maxMerkleNodes: treeNodesVoteAccount1.length,
-      maxTotalClaim: totalClaimVoteAccount1,
-    }))
+    ;({ settlementAccount, epoch: settlementEpoch } =
+      await executeInitSettlement({
+        configAccount,
+        program,
+        provider,
+        voteAccount: voteAccount1,
+        operatorAuthority,
+        merkleRoot: MERKLE_ROOT_VOTE_ACCOUNT_1_BUF,
+        maxMerkleNodes: treeNodesVoteAccount1.length,
+        maxTotalClaim: totalClaimVoteAccount1,
+      }))
     stakeAccount = await createBondsFundedStakeAccount({
       program,
       provider,
@@ -195,6 +197,7 @@ describe('Validator Bonds claim settlement', () => {
     expect(e.amount).toEqual(treeNodeVoteAccount1Withdrawer1.treeNode.claim)
     expect(e.index).toEqual(treeNodeVoteAccount1Withdrawer1.treeNode.index)
     expect(e.settlement).toEqual(settlementAccount)
+    expect(e.settlementEpoch).toEqual(settlementEpoch)
     expect(e.settlementLamportsClaimed.old).toEqual(
       new BN(treeNodeVoteAccount1Withdrawer1.treeNode.claim).sub(
         treeNodeVoteAccount1Withdrawer1.treeNode.claim,

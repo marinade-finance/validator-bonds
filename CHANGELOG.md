@@ -10,6 +10,16 @@ All notable changes to this project will be documented in this file. See [standa
 
 ---
 
+## contract release (unreleased)
+
+### Breaking updates
+
+- `FundSettlementEvent`, `ClaimSettlementV2Event`, `CloseSettlementEvent` and `CancelSettlementEvent` end with a new `settlementEpoch` field, the epoch the settlement was created for; event discriminators are unchanged ([PR#192](https://github.com/marinade-finance/validator-bonds/pull/192)). Decoders of the old layout ignore the extra bytes. Decoders of the new layout misread pre-upgrade events: Anchor returns `settlementEpoch` 0, codama throws.
+
+### Changes
+
+- `fund_settlement` and `fund_bond` log the funded lamports
+
 ## contract release v2.3.0 (2026-10-30)
 
 - address: [`vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4`](https://explorer.solana.com/address/vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4)

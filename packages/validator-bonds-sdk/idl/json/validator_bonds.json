@@ -3980,6 +3980,10 @@
           {
             "name": "authority",
             "type": "pubkey"
+          },
+          {
+            "name": "settlement_epoch",
+            "type": "u64"
           }
         ]
       }
@@ -4159,6 +4163,10 @@
           {
             "name": "index",
             "type": "u64"
+          },
+          {
+            "name": "settlement_epoch",
+            "type": "u64"
           }
         ]
       }
@@ -4277,6 +4285,10 @@
           },
           {
             "name": "current_epoch",
+            "type": "u64"
+          },
+          {
+            "name": "settlement_epoch",
             "type": "u64"
           }
         ]
@@ -4957,6 +4969,10 @@
           },
           {
             "name": "split_rent_amount",
+            "type": "u64"
+          },
+          {
+            "name": "settlement_epoch",
             "type": "u64"
           }
         ]

@@ -60,7 +60,7 @@ describe('Validator Bonds fund settlement', () => {
 
   it('fund settlement', async () => {
     const rentCollector = Keypair.generate()
-    const { settlementAccount } = await executeInitSettlement({
+    const { settlementAccount, epoch } = await executeInitSettlement({
       configAccount,
       program,
       provider,
@@ -122,6 +122,7 @@ describe('Validator Bonds fund settlement', () => {
     const e = assertEvent(events, FUND_SETTLEMENT_EVENT)
     expect(e.settlement).toEqual(settlementAccount)
     expect(e.bond).toEqual(bondAccount)
+    expect(e.settlementEpoch).toEqual(epoch)
     expect(e.fundingAmount).toEqual(2 * LAMPORTS_PER_SOL)
     expect(e.lamportsClaimed).toEqual(0)
     expect(e.merkleNodesClaimed).toEqual(0)
