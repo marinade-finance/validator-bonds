@@ -82,6 +82,8 @@ type JsonAccount = {
 export type ExecuteResult = {
   logMessages: string[]
   computeUnitsConsumed: bigint
+  returnData: Buffer
+  innerInstructions: { programId: PublicKey; data: Buffer }[]
 }
 
 function address(pubkey: PublicKey): Address {
@@ -244,6 +246,7 @@ export async function executeTx(
     provider,
     toKitTransaction(tx),
     tx.signature ?? new Uint8Array(64),
+    tx.compileMessage().accountKeys,
   )
 }
 
@@ -270,6 +273,8 @@ export function executeVersionedTx(
     provider,
     kitTx,
     tx.signatures[0] ?? new Uint8Array(64),
+    // program ids are always static keys, never loaded from a lookup table
+    tx.message.staticAccountKeys,
   )
 }
 
@@ -277,6 +282,7 @@ function sendKitTransaction(
   provider: LiteSvmProvider,
   kitTx: KitTransaction,
   signature: Uint8Array,
+  accountKeys: PublicKey[],
 ): ExecuteResult {
   const result = provider.svm.sendTransaction(kitTx)
   // a fresh blockhash per transaction so a repeated instruction set is not rejected as a duplicate
@@ -292,6 +298,17 @@ function sendKitTransaction(
   return {
     logMessages: result.logs(),
     computeUnitsConsumed: result.computeUnitsConsumed(),
+    returnData: Buffer.from(result.returnData().data()),
+    innerInstructions: result
+      .innerInstructions()
+      .flat()
+      .map(inner => {
+        const ix = inner.instruction()
+        return {
+          programId: accountKeys[ix.programIdIndex()]!,
+          data: Buffer.from(ix.data()),
+        }
+      }),
   }
 }
 
