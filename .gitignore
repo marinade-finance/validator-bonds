@@ -64,3 +64,7 @@ plugins/validator-bonds/evals/report/
 
 # Trident fuzz harness: pin its dependency set
 !/trident-tests/Cargo.lock
+
+# TLC model checker output (state queue, fingerprints, error traces)
+formal/**/states/
+formal/**/*_TTrace_*
