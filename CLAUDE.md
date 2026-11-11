@@ -32,7 +32,7 @@ pnpm fix                             # prettier + eslint + cargo fmt + clippy --
 # Tests
 cargo test --features no-entrypoint -- --nocapture    # unit (fast)
 pnpm test:unit                       # TS unit tests (sanity-check, cli-core, bonds-eventing)
-pnpm test:litesvm                    # LiteSVM JS tests on the pinned mainnet stake program and feature set (builds anchor first)
+pnpm test:litesvm                    # LiteSVM JS tests on the pinned mainnet stake program and feature set, rent is LiteSVM's default (builds anchor first)
 pnpm test:validator                  # solana-test-validator suites, fresh validator per spec file (slow; scripts/test-validator.sh)
 FILE=path/to/test.spec.ts pnpm test:validator   # single test-validator file
 
