@@ -83,18 +83,21 @@ export function biddingHandlers(
 ): PipelineHandlers<AuctionValidator> {
   const bondType = 'bidding'
   const configAddress = configAddressForBondType(bondType)
-  const projectionOf = (v: AuctionValidator, epoch: number): Projection => ({
-    sam: projectSamPenalties(v, epoch, meta),
-    vat: vat
-      ? projectVatPenalty(
-          vat,
-          v.voteAccount,
-          finiteOr(v.marinadeActivatedStakeSol, 0),
-          bondType,
-          epoch,
-        )
-      : null,
-  })
+  const projectionOf = (v: AuctionValidator, epoch: number): Projection =>
+    v.bondBalanceSol == null
+      ? { sam: null, vat: null }
+      : {
+          sam: projectSamPenalties(v, epoch, meta),
+          vat: vat
+            ? projectVatPenalty(
+                vat,
+                v.voteAccount,
+                finiteOr(v.marinadeActivatedStakeSol, 0),
+                bondType,
+                epoch,
+              )
+            : null,
+        }
   return {
     evaluate: (vals, previousState, ep) => [
       ...evaluateDeltas(

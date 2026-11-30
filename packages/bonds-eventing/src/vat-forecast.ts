@@ -18,6 +18,7 @@ interface ValidatorsResponse {
 
 interface RewardsResponse {
   rewards_inflation_est: [number, number][]
+  slots_per_year: [number, number][]
 }
 
 export interface VatVerdict {
@@ -55,10 +56,24 @@ export async function fetchVatForecast(
       `validators-api returned ${validators.validators.length} of ${validators.total_count} validators`,
     )
   }
-  const inflationSol = rewards.rewards_inflation_est[0]?.[1]
-  if (inflationSol === undefined) {
+  const estimate = rewards.rewards_inflation_est[0]
+  if (estimate === undefined) {
     throw new Error('validators-api returned no inflation estimate')
   }
+  const [estimateEpoch, estimateSol] = estimate
+  const slotsPerYear = new Map(rewards.slots_per_year)
+  const estimateSlotsPerYear = slotsPerYear.get(estimateEpoch)
+  const forecastSlotsPerYear = slotsPerYear.get(epoch)
+  if (
+    estimateSlotsPerYear === undefined ||
+    forecastSlotsPerYear === undefined
+  ) {
+    throw new Error(
+      `validators-api returned no slots_per_year for epoch ${estimateEpoch} or ${epoch}`,
+    )
+  }
+  const inflationSol =
+    (estimateSol * estimateSlotsPerYear) / forecastSlotsPerYear
   const totalStakeSol = lamportsToSol(
     validators.validators.reduce(
       (sum, v) => sum + BigInt(v.activated_stake),

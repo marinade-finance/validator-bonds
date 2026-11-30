@@ -31,7 +31,13 @@ const VALIDATORS = {
   vat_minimum_balances: { '1097': '819761200' },
 }
 
-const REWARDS = { rewards_inflation_est: [[1096, 60]] }
+const REWARDS = {
+  rewards_inflation_est: [[1096, 60]],
+  slots_per_year: [
+    [1096, 78_892_314],
+    [1097, 78_892_314],
+  ],
+}
 
 function mockFetch(validators: unknown, rewards: unknown) {
   const calls: string[] = []
@@ -84,6 +90,19 @@ describe('fetchVatForecast', () => {
     expect(forecast.inflationPmpe).toBeCloseTo(0.15, 12)
   })
 
+  it('rescales the closed-epoch inflation to the slot rate of the forecast epoch', async () => {
+    mockFetch(VALIDATORS, {
+      ...REWARDS,
+      slots_per_year: [
+        [1096, 78_892_314],
+        [1097, 157_784_628],
+      ],
+    })
+    const forecast = await fetchVatForecast('https://validators.test')
+    // twice the slots per year halves the inflation of one epoch
+    expect(forecast.inflationPmpe).toBeCloseTo(0.075, 12)
+  })
+
   it.each([
     [
       'no validators',
@@ -100,8 +119,14 @@ describe('fetchVatForecast', () => {
     [
       'no inflation row',
       VALIDATORS,
-      { rewards_inflation_est: [] },
+      { ...REWARDS, rewards_inflation_est: [] },
       'no inflation estimate',
+    ],
+    [
+      'no slots_per_year of the forecast epoch',
+      VALIDATORS,
+      { ...REWARDS, slots_per_year: [[1096, 78_892_314]] },
+      'no slots_per_year for epoch 1096 or 1097',
     ],
     [
       'zero total stake',

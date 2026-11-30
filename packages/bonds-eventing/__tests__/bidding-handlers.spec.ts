@@ -94,6 +94,16 @@ describe('biddingHandlers', () => {
     ])
   })
 
+  it('a validator without a bond gets no projection', () => {
+    const { events, state } = run(
+      validator({ bondBalanceSol: null, claimableBondBalanceSol: null }),
+      undefined,
+      vat(false),
+    )
+    expect(projectedTypes(events)).toEqual([])
+    expect(state.projected_penalties).toBeNull()
+  })
+
   it('an unchanged projection is announced on the first run only', () => {
     const first = run(validator(), undefined, vat(false))
     expect(first.state.projected_penalties).toEqual({
