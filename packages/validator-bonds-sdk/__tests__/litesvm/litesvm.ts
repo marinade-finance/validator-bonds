@@ -5,6 +5,7 @@ import { join } from 'path'
 import { Wallet } from '@coral-xyz/anchor'
 import { U64_MAX, instanceOfWallet } from '@marinade.finance/web3js-1x'
 import {
+  AddressLookupTableAccount,
   Keypair,
   LAMPORTS_PER_SOL,
   PublicKey,
@@ -269,12 +270,26 @@ export function executeVersionedTx(
     messageBytes: tx.message.serialize(),
     signatures,
   } as unknown as KitTransaction
+  const addressLookupTableAccounts = tx.message.addressTableLookups.map(
+    ({ accountKey }) => {
+      const account = getAccount(provider.svm, accountKey)
+      if (account === null) {
+        throw new Error(`Lookup table ${accountKey.toBase58()} not found`)
+      }
+      return new AddressLookupTableAccount({
+        key: accountKey,
+        state: AddressLookupTableAccount.deserialize(account.data),
+      })
+    },
+  )
   return sendKitTransaction(
     provider,
     kitTx,
     tx.signatures[0] ?? new Uint8Array(64),
-    // program ids are always static keys, never loaded from a lookup table
-    tx.message.staticAccountKeys,
+    tx.message
+      .getAccountKeys({ addressLookupTableAccounts })
+      .keySegments()
+      .flat(),
   )
 }
 
@@ -304,8 +319,14 @@ function sendKitTransaction(
       .flat()
       .map(inner => {
         const ix = inner.instruction()
+        const programId = accountKeys[ix.programIdIndex()]
+        if (programId === undefined) {
+          throw new Error(
+            `Inner instruction program id index ${ix.programIdIndex()} is out of the account keys`,
+          )
+        }
         return {
-          programId: accountKeys[ix.programIdIndex()]!,
+          programId,
           data: Buffer.from(ix.data()),
         }
       }),

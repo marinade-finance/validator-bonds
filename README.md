@@ -132,8 +132,9 @@ account splits as usual and the leftover stays delegated to the closed address, 
 bond's other settlements. Only a split whose withdrawn surplus would need a new delegation funds the
 whole stake account instead: a fully inactive account, or an active one whose surplus is plain
 lamports, which the validator can arrange. The bond's other settlements get nothing from it until
-the settlement expires, and once it is closed and reset the validator can withdraw it, so settlements
-created meanwhile may stay unfunded. The fund pipeline funds a bond's largest settlement first; the
+the settlement expires and is closed and reset, so settlements created meanwhile may stay unfunded.
+A withdraw request requires a vote-owned vote account, so only under the zeroed variant can the
+validator withdraw; under the others the stake stays in the bond. The fund pipeline funds a bond's largest settlement first; the
 operator can `cancel_settlement` and `reset_stake` to fund another one, dropping the unclaimed
 leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded
 excess returns to the bond once the settlement closes. A live vote account is funded and reset as
