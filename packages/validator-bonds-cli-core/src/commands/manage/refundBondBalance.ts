@@ -142,7 +142,8 @@ export async function manageRefundBondBalance({
   tx.add(instruction)
 
   logger.info(
-    `Refunding ${formatToSol(excessLamports)} from bond account ${bondAccount.toBase58()} ` +
+    `Refunding the balance above rent (currently ${formatToSol(excessLamports)}) ` +
+      `from bond account ${bondAccount.toBase58()} ` +
       `of vote account ${voteAccount.toBase58()} to stake account ${stakeAccount.toBase58()}`,
   )
   await executeTxHandleErrors({
@@ -164,7 +165,7 @@ export async function manageRefundBondBalance({
   logger.info(
     txOutcomeMessage(
       simulate || printOnly,
-      `Bond account ${bondAccount.toBase58()} balance of ${formatToSol(excessLamports)} ` +
+      `Bond account ${bondAccount.toBase58()} balance above rent ` +
         `successfully refunded to stake account ${stakeAccount.toBase58()}`,
     ),
   )
