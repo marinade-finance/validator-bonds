@@ -130,13 +130,22 @@ A bond whose vote account is closed (gone, system-owned, vote-owned with zeroed 
 under another owner) is still funded. Split and withdraw never read the vote account, so the stake
 account splits as usual and the leftover stays delegated to the closed address, fundable by the
 bond's other settlements. Only a split whose withdrawn surplus would need a new delegation funds the
-whole stake account instead, so a fully inactive stake account is funded whole and the bond's other
-settlements of that epoch get nothing from it until the settlement closes. `reset_stake` returns the
-stake to the bond without re-delegating it, and any overfunded excess returns to the bond once the
-settlement closes. A live vote account is funded and reset as before. A returned account can still be cooling down while holding fewer
-lamports than its recorded stake, because claims withdrew from it; funding it then picks a split
-the stake program rejects with `InsufficientFunds`, and it funds normally once fully inactive. The
-fund pipeline does not skip such an account, so each run uses up its retries until then.
+whole stake account instead: a fully inactive account, or an active one whose surplus is plain
+lamports, which the validator can arrange. The bond's other settlements get nothing from it until
+the settlement expires, and once it is closed and reset the validator can withdraw it, so settlements
+created meanwhile may stay unfunded. The fund pipeline funds a bond's largest settlement first; the
+operator can `cancel_settlement` and `reset_stake` to fund another one, dropping the unclaimed
+leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded
+excess returns to the bond once the settlement closes. A live vote account is funded and reset as
+before. A vote-owned address with zeroed data can be initialized by anyone, who then passes as the
+bond's validator identity; only the vote account's withdraw authority can leave it in that state.
+
+A returned account can still be cooling down while holding fewer lamports than its recorded stake,
+because claims withdrew from it; funding it then picks a split the stake program rejects with
+`InsufficientFunds`, and it funds normally once fully inactive. The fund pipeline does not skip such
+an account, so each run uses up its retries until then. While a rate-limited cooldown leaves stake
+effective, `reset_stake` under a live vote account fails with `TooSoonToRedelegate`; it succeeds
+once the stake is fully inactive.
 
 `config.minimum_stake_lamports` is set by the admin and must not be below the stake program's
 minimum delegation (1 SOL on mainnet). A lower value makes the delegated split in `fund_settlement`
