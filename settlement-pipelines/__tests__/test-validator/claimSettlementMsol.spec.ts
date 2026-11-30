@@ -227,14 +227,16 @@ describe('Cargo CLI: claim settlement of Marinade liquid leaves', () => {
     ]
     let claim = await cargoRun(claimArgs)
     // the claim runs right after the epoch boundary the setup waits for, inside the rewards payout
-    for (let retry = 0; claim.code === 100 && retry < 3; retry++) {
+    let retries = 0
+    for (; claim.code === 100 && retries < 3; retries++) {
       expect(onlyEpochRewardsActiveFailures(claim.stderr)).toBe(true)
       claim = await cargoRun(claimArgs)
     }
     expect(claim.code).toEqual(0)
+    // the report counts only the last run, so after a retry the claims landed earlier are missing
     expect(fs.readFileSync(reportFile, 'utf-8')).toMatch(
       new RegExp(
-        `claimed ${ITEMS_MSOL.length}/${ITEMS_MSOL.length} merkle nodes`,
+        `claimed ${retries > 0 ? '\\d+' : ITEMS_MSOL.length}/${ITEMS_MSOL.length} merkle nodes`,
       ),
     )
 

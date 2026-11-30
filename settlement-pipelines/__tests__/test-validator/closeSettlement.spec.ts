@@ -171,13 +171,17 @@ describe('Cargo CLI: close-settlement', () => {
       /CloseSettlements: txes 1\/ixes 2 executed successfully/,
     )
     // the run starts right after the epoch boundary, inside the rewards payout that blocks stake changes
-    for (let retry = 0; result.code === 100 && retry < 3; retry++) {
+    let retries = 0
+    for (; result.code === 100 && retries < 3; retries++) {
       expect(onlyEpochRewardsActiveFailures(result.stderr)).toBe(true)
       result = await cargoRun(args)
     }
     expect(result.code).toEqual(0)
+    // a retry sends only the groups that did not land in an earlier run
     expect(result.stderr).toMatch(
-      /Reset\/WithdrawStakeAccounts: txes 1\/ixes 2 executed successfully/,
+      new RegExp(
+        `Reset/WithdrawStakeAccounts: txes 1/ixes ${retries > 0 ? '[12]' : '2'} executed successfully`,
+      ),
     )
 
     for (const s of settlements) {

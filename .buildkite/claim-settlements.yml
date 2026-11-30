@@ -173,6 +173,7 @@ steps:
       ./target/release/claim-settlement \
         --operator-authority "$$VALIDATOR_BONDS_OPERATOR_AUTHORITY" \
         --fee-payer "$$PSR_TX_FEE_WALLET" \
+        --micro-lamports-per-cu-min "$${MICRO_LAMPORTS_PER_CU_MIN:-0}" \
         --config "$$config_pubkey" \
         $$files
     depends_on: "download-merkle-trees"

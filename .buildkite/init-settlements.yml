@@ -146,6 +146,7 @@ steps:
         --operator-authority "$$VALIDATOR_BONDS_OPERATOR_AUTHORITY" \
         --fee-payer "$$PSR_TX_FEE_WALLET" \
         --rent-payer "$$PSR_RENT_PAYER_WALLET" \
+        --micro-lamports-per-cu-min "$${MICRO_LAMPORTS_PER_CU_MIN:-0}" \
         --epoch "$$epoch"
     key: "init-settlement"
     artifact_paths:

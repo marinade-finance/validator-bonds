@@ -196,7 +196,7 @@ async fn close_settlements(
     } else {
         0
     };
-    let mut closed_settlements: Vec<(Pubkey, Settlement)> = vec![];
+    let mut closed_settlements: Vec<(String, Pubkey, Settlement)> = vec![];
     let mut groups: Vec<Group> = vec![];
     for (settlement_address, settlement, _) in expired_settlements.iter() {
         let (split_rent_collector, split_rent_refund_account) =
@@ -237,11 +237,9 @@ async fn close_settlements(
                 event_authority: find_event_authority().0,
             })
             .args(validator_bonds::instruction::CloseSettlementV2 {});
-        groups.push(group(
-            format!("close {settlement_address}"),
-            req.instructions(),
-        )?);
-        closed_settlements.push((*settlement_address, settlement.clone()));
+        let id = format!("close {settlement_address}");
+        groups.push(group(id.clone(), req.instructions())?);
+        closed_settlements.push((id, *settlement_address, settlement.clone()));
     }
 
     let summary = execute(
@@ -252,9 +250,14 @@ async fn close_settlements(
         run_config,
     )
     .await;
-    reporting
-        .reportable
-        .set_closed_settlements(closed_settlements);
+    let landed = summary.landed();
+    reporting.reportable.set_closed_settlements(
+        closed_settlements
+            .into_iter()
+            .filter(|(id, _, _)| landed.contains(id.as_str()))
+            .map(|(_, address, settlement)| (address, settlement))
+            .collect(),
+    );
 
     reporting.add_tx_execution_result(&summary, "CloseSettlements");
 
@@ -308,6 +311,8 @@ async fn reset_stake_accounts(
     let minimal_stake_lamports =
         config.minimum_stake_lamports + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
     let mut groups: Vec<Group> = vec![];
+    let mut withdraws: HashMap<String, (Pubkey, u64, u64)> = HashMap::new();
+    let mut resets: HashMap<String, (Pubkey, Pubkey, u64, u64)> = HashMap::new();
     for (stake_pubkey, lamports, stake_state) in settlement_funded_stake_accounts {
         let staker_authority = if let Some(authorized) = stake_state.authorized() {
             authorized.staker
@@ -369,16 +374,9 @@ async fn reset_stake_accounts(
                     event_authority: find_event_authority().0,
                 })
                 .args(validator_bonds::instruction::WithdrawStake {});
-            groups.push(group(
-                format!("withdraw {stake_pubkey}"),
-                req.instructions(),
-            )?);
-            reporting.reportable.add_withdraw_stake(
-                reset_data.settlement,
-                *marinade_wallet,
-                reset_data.epoch,
-                lamports,
-            );
+            let id = format!("withdraw {stake_pubkey}");
+            groups.push(group(id.clone(), req.instructions())?);
+            withdraws.insert(id, (reset_data.settlement, reset_data.epoch, lamports));
         } else if let Some(settlement_vote_account) = reset_data.vote_account {
             // Delegated stake account can be reset to a bond.
             // ResetStake re-delegates the stake; the on-chain DelegateStake CPI rejects a stake
@@ -409,12 +407,16 @@ async fn reset_stake_accounts(
                     event_authority: find_event_authority().0,
                 })
                 .args(validator_bonds::instruction::ResetStake {});
-            groups.push(group(format!("reset {stake_pubkey}"), req.instructions())?);
-            reporting.reportable.add_reset_stake(
-                reset_data.settlement,
-                settlement_vote_account,
-                reset_data.epoch,
-                lamports,
+            let id = format!("reset {stake_pubkey}");
+            groups.push(group(id.clone(), req.instructions())?);
+            resets.insert(
+                id,
+                (
+                    reset_data.settlement,
+                    settlement_vote_account,
+                    reset_data.epoch,
+                    lamports,
+                ),
             );
         } else {
             reporting.error().with_msg(format!(
@@ -435,6 +437,20 @@ async fn reset_stake_accounts(
         run_config,
     )
     .await;
+    for id in summary.landed() {
+        if let Some((settlement, epoch, lamports)) = withdraws.get(id) {
+            reporting.reportable.add_withdraw_stake(
+                *settlement,
+                *marinade_wallet,
+                *epoch,
+                *lamports,
+            );
+        } else if let Some((settlement, vote_account, epoch, lamports)) = resets.get(id) {
+            reporting
+                .reportable
+                .add_reset_stake(*settlement, *vote_account, *epoch, *lamports);
+        }
+    }
     reporting.add_tx_execution_result(&summary, "Reset/WithdrawStakeAccounts");
 
     Ok(())

@@ -615,7 +615,7 @@ async fn prepare_funding(
     let summary = execute_in_sequence(
         &transaction_executor,
         &fee_payer.pubkey(),
-        groups,
+        groups.into_iter().map(|group| (group, None)).collect(),
         &[
             fee_payer.clone() as Arc<dyn Signer + Send + Sync>,
             operator_authority,
@@ -674,8 +674,8 @@ async fn fund_settlements(
     run_config: &RunConfig,
     reporting: &mut ReportHandler<FundSettlementsReport>,
 ) -> anyhow::Result<()> {
-    let mut groups: Vec<Group> = vec![];
-    let mut signers: Vec<Arc<dyn Signer + Send + Sync>> = vec![
+    let mut groups: Vec<(Group, Option<Arc<dyn Signer + Send + Sync>>)> = vec![];
+    let signers: Vec<Arc<dyn Signer + Send + Sync>> = vec![
         fee_payer.clone(),
         operator_authority.clone(),
         rent_payer.clone(),
@@ -706,7 +706,6 @@ async fn fund_settlements(
         match &settlement_record.funder {
             SettlementFunderType::Marinade(Some(SettlementFunderMarinade { amount_to_fund })) => {
                 let new_stake_account_keypair = Arc::new(Keypair::new());
-                signers.push(new_stake_account_keypair.clone());
                 info!(
                     "Settlement: {} (vote account {}, bond {}, epoch {}, reason: {}, funder: {}), creating Marinade stake account {}",
                     settlement_record.settlement_address,
@@ -732,10 +731,13 @@ async fn fund_settlements(
                     // after claiming the rest has to be still living stake account
                     amount_to_fund + minimal_stake_lamports,
                 );
-                groups.push(group(
-                    format!("create-stake {}", new_stake_account_keypair.pubkey()),
-                    instructions,
-                )?);
+                groups.push((
+                    group(
+                        format!("create-stake {}", new_stake_account_keypair.pubkey()),
+                        instructions,
+                    )?,
+                    Some(new_stake_account_keypair),
+                ));
             }
             SettlementFunderType::ValidatorBond(validator_bonds_funders) => {
                 for SettlementFunderValidatorBond {
@@ -769,15 +771,17 @@ async fn fund_settlements(
                             event_authority: find_event_authority().0,
                         })
                         .args(validator_bonds::instruction::FundSettlement {});
-                    groups.push(group(
-                        format!(
-                            "fund {} {}",
-                            settlement_record.settlement_address,
-                            split_stake_account_keypair.pubkey()
-                        ),
-                        req.instructions(),
-                    )?);
-                    signers.push(split_stake_account_keypair);
+                    groups.push((
+                        group(
+                            format!(
+                                "fund {} {}",
+                                settlement_record.settlement_address,
+                                split_stake_account_keypair.pubkey()
+                            ),
+                            req.instructions(),
+                        )?,
+                        Some(split_stake_account_keypair),
+                    ));
                 }
             }
             _ => {

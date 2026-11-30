@@ -59,7 +59,7 @@ pub struct GlobalOpts {
 
 #[derive(Debug, Args)]
 pub struct ExecutionOpts {
-    #[arg(long, env)]
+    #[arg(long)]
     micro_lamports_per_cu_min: Option<u64>,
     #[arg(long)]
     micro_lamports_per_cu_max: Option<u64>,

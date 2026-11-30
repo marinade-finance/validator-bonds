@@ -84,26 +84,28 @@ pub async fn execute(
 }
 
 /// One `run()` per group, in order; a failed group does not stop the next one.
+/// A group's own signer joins `signers` for that group's run only.
 pub async fn execute_in_sequence(
     executor: &TransactionExecutor,
     payer: &Pubkey,
-    groups: Vec<Group>,
+    groups: Vec<(Group, Option<Arc<dyn Signer + Send + Sync>>)>,
     signers: &[Arc<dyn Signer + Send + Sync>],
     config: &RunConfig,
 ) -> RunSummary {
-    let instructions = instruction_counts(&groups);
+    let instructions = instruction_counts(groups.iter().map(|(group, _)| group));
     let mut report = RunReport::default();
-    for group in groups {
-        let single = run(executor, payer, vec![group], signers, config).await;
+    for (group, own_signer) in groups {
+        let group_signers: Vec<_> = signers.iter().cloned().chain(own_signer).collect();
+        let single = run(executor, payer, vec![group], &group_signers, config).await;
         report.groups.extend(single.groups);
         report.transactions.extend(single.transactions);
     }
     summarize(report, &instructions)
 }
 
-fn instruction_counts(groups: &[Group]) -> HashMap<String, usize> {
+fn instruction_counts<'a>(groups: impl IntoIterator<Item = &'a Group>) -> HashMap<String, usize> {
     groups
-        .iter()
+        .into_iter()
         .map(|group| (group.id().to_owned(), group.instructions().len()))
         .collect()
 }

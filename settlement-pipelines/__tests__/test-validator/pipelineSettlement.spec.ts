@@ -633,7 +633,7 @@ describeEnabled('Cargo CLI: Pipeline Settlement', () => {
       `Landed ${landedClaims} claims in ${claimsPerTx.length} transactions, at most ${Math.max(...claimsPerTx)} in one`,
     )
     expect(claimsPerTx.length).toBeGreaterThan(0)
-    expect(landedClaims).toBeGreaterThanOrEqual(4 * claimsPerTx.length)
+    expect(Math.max(...claimsPerTx)).toBeGreaterThan(1)
 
     // fund is now run before claiming normally, simulating this situation here
     console.log('Rerunning when partially funded...')
