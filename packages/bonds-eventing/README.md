@@ -18,7 +18,7 @@ One subcommand per bond product:
   empty list (evaluating against empty data would delist every tracked validator).
 
 Institutional runs emit only `first_seen`, `bond_underfunded_change`, `bond_balance_change`,
-`settlement_applied` and `validator_delisted`; the auction events (`auction_entered`,
+`settlement_applied`, `validator_delisted` and the VAT `penalty_projected`; the auction events (`auction_entered`,
 `auction_exited`, `cap_changed`, `sam_eligible_change`, `penalty_expected`) never fire.
 Coverage epochs (`bond_good_for_n_epochs`) stay null — the flat rule has no per-epoch burn —
 and the underfunded events carry `deficit_sol`/`required_sol` instead. Institutional
@@ -124,11 +124,18 @@ DB table and only emits events when something changes between runs.
 
 10. penalty_expected — Predicted penalty from auction simulation
 
-- When: Total computed penalty > 0.001 SOL AND epoch changed from previous state
-- Penalty types covered: BidTooLowPenalty, BlacklistPenalty, BondRiskFee
+- When: on any run while the auction of the epoch is not yet published (`auctions[0].epoch` is older), the live run then being that auction itself; once per penalty kind (above 0.001 SOL) per epoch, tracked in `bond_event_state.expected_penalties`
+- Penalty types covered: BidTooLowPenalty, BlacklistPenalty, BondRiskFee, activating-stake fee
 - Formula: `pmpe / 1000 * marinadeActivatedStakeSol` — matches the settlement pipeline (sam_penalties.rs)
-- Not emitted: If all penalty fields are zero, or if epoch is unchanged (avoids flooding on every run)
+- Not emitted: after the auction of the epoch is published, for a kind already reported this epoch, or for a first-seen validator's first run
 - Note: PSR penalties (DowntimeRevenueImpact, CommissionSamIncrease) are computed by a separate pipeline and are NOT included.
+
+11. penalty_projected — Penalty the next epoch (`for_epoch` = epoch + 1) is projected to charge
+
+- When: a projected type appears (a first-seen validator's first run included), or a type projected earlier for the same `for_epoch` is gone (`projected_sol: 0`, resolved); tracked in `bond_event_state.projected_penalties`, amount changes alone emit nothing
+- `bond_risk_fee`, `bid_too_low`, `blacklist` (bidding only): once the auction of the epoch is published; the bond risk fee runs ds-sam `calcBondRiskFee` on the bond minus the pending bid settlement of the epoch
+- `vat_unadmitted` (bidding and institutional): all epoch, from the running-epoch VAT verdict of validators-api; rough estimate of one epoch of network inflation on the stake
+- Not emitted: for a group not evaluated this run (auction unpublished, validators-api down, no bond), whose stored entries are kept
 
 ### Events NOT auto-emitted
 
