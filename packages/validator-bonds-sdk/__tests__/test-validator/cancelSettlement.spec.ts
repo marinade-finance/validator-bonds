@@ -49,19 +49,16 @@ describe('Validator Bonds cancel settlement', () => {
   })
 
   it('cancel settlement', async () => {
-    const {
-      settlementAccount,
-      epoch,
-      rentCollector,
-      maxMerkleNodes,
-      maxTotalClaim,
-    } = await executeInitSettlement({
-      configAccount,
-      program,
-      provider,
-      voteAccount,
-      operatorAuthority,
-    })
+    const epoch = (await provider.connection.getEpochInfo()).epoch + 100
+    const { settlementAccount, rentCollector, maxMerkleNodes, maxTotalClaim } =
+      await executeInitSettlement({
+        configAccount,
+        program,
+        provider,
+        voteAccount,
+        operatorAuthority,
+        currentEpoch: epoch,
+      })
 
     const tx = await transaction(provider)
     const { instruction } = await cancelSettlementInstruction({

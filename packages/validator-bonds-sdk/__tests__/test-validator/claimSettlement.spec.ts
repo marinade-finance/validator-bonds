@@ -62,7 +62,7 @@ describe('Validator Bonds claim settlement', () => {
   let operatorAuthority: Keypair
   let validatorIdentity: Keypair
   let settlementAccount: PublicKey
-  let settlementEpoch: BN
+  let settlementEpoch: number
   let stakeAccount: PublicKey
 
   beforeAll(async () => {
@@ -88,17 +88,18 @@ describe('Validator Bonds claim settlement', () => {
       voteAccount: voteAccount1,
       validatorIdentity,
     })
-    ;({ settlementAccount, epoch: settlementEpoch } =
-      await executeInitSettlement({
-        configAccount,
-        program,
-        provider,
-        voteAccount: voteAccount1,
-        operatorAuthority,
-        merkleRoot: MERKLE_ROOT_VOTE_ACCOUNT_1_BUF,
-        maxMerkleNodes: treeNodesVoteAccount1.length,
-        maxTotalClaim: totalClaimVoteAccount1,
-      }))
+    settlementEpoch = (await provider.connection.getEpochInfo()).epoch + 100
+    ;({ settlementAccount } = await executeInitSettlement({
+      configAccount,
+      program,
+      provider,
+      voteAccount: voteAccount1,
+      operatorAuthority,
+      merkleRoot: MERKLE_ROOT_VOTE_ACCOUNT_1_BUF,
+      maxMerkleNodes: treeNodesVoteAccount1.length,
+      maxTotalClaim: totalClaimVoteAccount1,
+      currentEpoch: settlementEpoch,
+    }))
     stakeAccount = await createBondsFundedStakeAccount({
       program,
       provider,

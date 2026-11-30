@@ -60,12 +60,14 @@ describe('Validator Bonds fund settlement', () => {
 
   it('fund settlement', async () => {
     const rentCollector = Keypair.generate()
-    const { settlementAccount, epoch } = await executeInitSettlement({
+    const epoch = (await provider.connection.getEpochInfo()).epoch + 100
+    const { settlementAccount } = await executeInitSettlement({
       configAccount,
       program,
       provider,
       voteAccount,
       operatorAuthority,
+      currentEpoch: epoch,
       rentCollector: rentCollector.publicKey,
       maxTotalClaim: 2 * LAMPORTS_PER_SOL,
     })
