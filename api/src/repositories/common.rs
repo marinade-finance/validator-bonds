@@ -145,9 +145,7 @@ mod tests {
         assert_logged_and_not_retried(&error);
     }
 
-    type Ts = jiff::Timestamp;
-
-    fn ts(s: &str) -> Ts {
+    fn ts(s: &str) -> jiff::Timestamp {
         s.parse().unwrap()
     }
 

@@ -5,7 +5,7 @@
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
-# Unmaintained crates count only as direct workspace dependencies; Solana pulls in the rest.
+# Unmaintained advisories fire only for direct workspace dependencies, not for crates they pull in.
 unmaintained = "workspace"
 ignore = [
   # ed25519-dalek <2.0 — public-key oracle attack. solana-sdk pins 1.x.

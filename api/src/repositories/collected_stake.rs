@@ -277,8 +277,8 @@ pub async fn store_collected_stake(options: CommonStoreOptions) -> anyhow::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    // Fixed, not `Timestamp::now()`: two records of one run carry the very same stamp, and the check
-    // under test is what rejects them when they do not.
+
+    // Fixed, not `now()`: records of one run share one stamp; the check rejects ones that do not.
     fn stamp(seconds: u32) -> Timestamp {
         format!("2026-08-10T12:00:{seconds:02}Z").parse().unwrap()
     }

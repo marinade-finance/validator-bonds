@@ -197,8 +197,6 @@ async fn collected_stake_queries_run_against_postgres() {
         .unwrap();
 }
 
-type Ts = Timestamp;
-
 // A stored timestamp must keep its microseconds as written today: truncated, never rounded up.
 #[tokio::test]
 async fn timestamptz_keeps_truncated_microseconds() {
@@ -214,7 +212,7 @@ async fn timestamptz_keeps_truncated_microseconds() {
         .execute("CREATE TEMP TABLE stamp (at timestamptz)", &[])
         .await
         .unwrap();
-    let written: Ts = "2026-09-01T00:00:00.123456789Z".parse().unwrap();
+    let written: Timestamp = "2026-09-01T00:00:00.123456789Z".parse().unwrap();
     client
         .execute("INSERT INTO stamp (at) VALUES ($1)", &[&written])
         .await
@@ -228,7 +226,7 @@ async fn timestamptz_keeps_truncated_microseconds() {
         .unwrap();
     assert_eq!(row.get::<_, String>("text"), "2026-09-01T00:00:00.123456");
     assert_eq!(
-        row.get::<_, Ts>("at"),
-        "2026-09-01T00:00:00.123456Z".parse::<Ts>().unwrap()
+        row.get::<_, Timestamp>("at"),
+        "2026-09-01T00:00:00.123456Z".parse::<Timestamp>().unwrap()
     );
 }

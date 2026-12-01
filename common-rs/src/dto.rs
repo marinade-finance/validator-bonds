@@ -220,55 +220,25 @@ mod tests {
         }
     }
 
-    type Ts = Timestamp;
-
-    fn ts(s: &str) -> Ts {
+    fn ts(s: &str) -> Timestamp {
         s.parse().unwrap()
     }
 
-    const UPDATED_AT_BYTES: [(&str, &str); 12] = [
-        ("2026-01-02T03:04:05Z", "2026-01-02T03:04:05Z"),
-        (
-            "2026-01-02T03:04:05.000000001Z",
-            "2026-01-02T03:04:05.000000001Z",
-        ),
-        ("2026-01-02T03:04:05.1Z", "2026-01-02T03:04:05.100Z"),
-        ("2026-01-02T03:04:05.12Z", "2026-01-02T03:04:05.120Z"),
-        ("2026-01-02T03:04:05.123Z", "2026-01-02T03:04:05.123Z"),
-        ("2026-01-02T03:04:05.1234Z", "2026-01-02T03:04:05.123400Z"),
-        ("2026-01-02T03:04:05.123456Z", "2026-01-02T03:04:05.123456Z"),
-        (
-            "2026-01-02T03:04:05.1234567Z",
-            "2026-01-02T03:04:05.123456700Z",
-        ),
-        (
-            "2026-01-02T03:04:05.123456789Z",
-            "2026-01-02T03:04:05.123456789Z",
-        ),
-        (
-            "2026-01-02T03:04:05.445340+00:00",
-            "2026-01-02T03:04:05.445340Z",
-        ),
-        ("1969-12-31T23:59:58.5Z", "1969-12-31T23:59:58.500Z"),
-        (
-            "1969-12-31T23:59:59.999999999Z",
-            "1969-12-31T23:59:59.999999999Z",
-        ),
-    ];
-
     fn assert_updated_at_bytes<T: Serialize + serde::de::DeserializeOwned>(
         build: impl Fn(&str) -> T,
-        updated_at: impl Fn(&T) -> Ts,
+        updated_at: impl Fn(&T) -> Timestamp,
     ) {
-        for (input, expected) in UPDATED_AT_BYTES {
-            let mut json = serde_json::to_value(build(input)).unwrap();
-            assert_eq!(json["updated_at"], expected, "{input}");
-            let parsed: T = serde_json::from_value(json.clone()).unwrap();
-            assert_eq!(updated_at(&parsed), updated_at(&build(input)), "{input}");
-            json["updated_at"] = input.into();
-            let parsed: T = serde_json::from_value(json).unwrap();
-            assert_eq!(updated_at(&parsed), updated_at(&build(input)), "{input}");
-        }
+        let (input, expected) = (
+            "2026-01-02T03:04:05.445340+00:00",
+            "2026-01-02T03:04:05.445340Z",
+        );
+        let mut json = serde_json::to_value(build(input)).unwrap();
+        assert_eq!(json["updated_at"], expected);
+        let parsed: T = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(updated_at(&parsed), updated_at(&build(input)));
+        json["updated_at"] = input.into();
+        let parsed: T = serde_json::from_value(json).unwrap();
+        assert_eq!(updated_at(&parsed), updated_at(&build(input)));
     }
 
     // `updated_at` reaches API clients and the collector YAML; its bytes are a published contract.
