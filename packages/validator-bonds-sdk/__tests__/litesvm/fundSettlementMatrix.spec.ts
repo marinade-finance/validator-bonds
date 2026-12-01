@@ -528,19 +528,19 @@ describe('Validator Bonds fund settlement matrix', () => {
       name: 'rent gap, live minimum (1 SOL + live rent): not big enough to fund',
       maxTotalClaim: 10 * SOL,
       source: { state: 'active', lamports: 'minimumDelegation' },
-      path: { error: 6083, message: 'not big enough to be funded' },
+      path: { error: 6084, message: 'not big enough to be funded' },
     },
     {
       name: 'rent gap, minimal size - 1 lamport: not big enough to fund',
       maxTotalClaim: 10 * SOL,
       source: { state: 'active', lamports: 'minSizeMinus1' },
-      path: { error: 6083, message: 'not big enough to be funded' },
+      path: { error: 6084, message: 'not big enough to be funded' },
     },
     {
       name: 'exactly the minimal size: nothing to fund',
       maxTotalClaim: 10 * SOL,
       source: { state: 'active', lamports: 'minSize' },
-      path: { error: 6083, message: 'not big enough to be funded' },
+      path: { error: 6084, message: 'not big enough to be funded' },
     },
     {
       name: 'minimal size + 1 lamport: whole account funds 1 lamport',
@@ -864,6 +864,7 @@ describe('Validator Bonds fund settlement matrix', () => {
         data: {
           bond: settlement.bond,
           settlement: prepared.settlementAccount,
+          settlementEpoch: settlement.epochCreatedFor,
           fundingAmount: new BN(funded),
           stakeAccount: prepared.stakeAccount,
           lamportsFunded: settlement.lamportsFunded,

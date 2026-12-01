@@ -12,12 +12,17 @@ All notable changes to this project will be documented in this file. See [standa
 
 ## contract release v2.4.0 (unreleased)
 
+### Breaking updates
+
+- `FundSettlementEvent`, `ClaimSettlementV2Event`, `CloseSettlementEvent` and `CancelSettlementEvent` end with a new `settlementEpoch` field, the epoch the settlement was created for; event discriminators are unchanged ([PR#192](https://github.com/marinade-finance/validator-bonds/pull/192)). Anchor TS and codama decoders of the old layout ignore the extra bytes; a strict Rust borsh decode (`try_from_slice`) fails with "Not all bytes read", so Rust indexers must update. Decoders of the new layout misread pre-upgrade events: Anchor returns `settlementEpoch` 0, codama throws; treat 0 as not present and take `epochCreatedFor` from the `InitSettlementEvent` of the same `settlement`, not the event slot (claims and closes run epochs later).
+
 ### Changes
 
 - `fund_settlement` funds underwater, inactive and small stake accounts, and stake accounts of a bond whose vote account is closed (README, Known constraints)
-- New error `StakeAccountNotBigEnoughToFund` (6083), appended last; a stake account exactly at the minimal size fails with it instead of funding 0 lamports
+- New error `StakeAccountNotBigEnoughToFund` (6084), appended last; a stake account exactly at the minimal size fails with it instead of funding 0 lamports
 - `fund_settlement` and `reset_stake` no longer return `InvalidVoteAccountProgramId` (6004) for a vote account not owned by the vote program
 - `reset_stake` returns the stake without re-delegating it when the vote account is closed
+- `fund_settlement` and `fund_bond` log the funded lamports
 
 ## contract release v2.3.0 (2026-10-30)
 

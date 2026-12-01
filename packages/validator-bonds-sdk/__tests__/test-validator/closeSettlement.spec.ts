@@ -86,6 +86,8 @@ describe('Validator Bonds close settlement', () => {
     expect(e.settlement).toEqual(settlementAccount)
     expect(e.bond).toEqual(bondAccount)
     expect(e.currentEpoch).toEqual(executionEpoch)
+    expect(epoch.toNumber()).toBeLessThan(executionEpoch)
+    expect(e.settlementEpoch).toEqual(epoch)
     expect(e.expirationEpoch).toEqual(epoch)
     expect(e.lamportsClaimed).toEqual(0)
     expect(e.lamportsFunded).toEqual(0)

@@ -58,7 +58,7 @@ MIXPANEL_TOKEN=<token> pnpm publish:cli
 pnpm publish:sdk
 ```
 
-Rust toolchain: `1.97.1` (see `rust-toolchain.toml`). Anchor: `1.2.1`, Solana: `3.1.12` (see `Anchor.toml`). Node ≥ 24 required for the workspace (bonds-eventing loads the ESM-only slonik through `require`, and `.npmrc` sets `engine-strict`); the published CLIs still declare ≥ 20.18.0. Program builds stay SBPF v0 (`ANCHOR_BUILD_SBF_ARCH=v0`; LiteSVM also runs v2, the pin stays until mainnet deployment of a newer arch is decided), and the snapshot-parser crate builds rocksdb, so clang/libclang must be installed.
+Rust toolchain: `1.97.1` (see `rust-toolchain.toml`). Anchor: `1.2.1`, Solana: `4.3.2` (see `Anchor.toml`). Node ≥ 24 required for the workspace (bonds-eventing loads the ESM-only slonik through `require`, and `.npmrc` sets `engine-strict`); the published CLIs still declare ≥ 20.18.0. Program builds stay SBPF v0 (`ANCHOR_BUILD_SBF_ARCH=v0`; LiteSVM also runs v2, the pin stays until mainnet deployment of a newer arch is decided), and the snapshot-parser crate builds rocksdb, so clang/libclang must be installed.
 
 **Footgun:** consumer TS packages (e.g. `bonds-eventing`) fail `eslint` with cryptic `"Unsafe … of a value of type error"` diagnostics until the workspace SDK is built, because typescript-eslint falls back to `error` for unresolved `@marinade.finance/validator-bonds-sdk` imports. Run `pnpm --filter @marinade.finance/validator-bonds-sdk build` (or `pnpm -r build`) before `pnpm check` on a fresh checkout.
 
@@ -97,10 +97,10 @@ Scripts in `scripts/` use `#!/usr/bin/env bun` (not `pnpm ts-node`). Exception: 
 
 ### On-chain program (`programs/validator-bonds/`)
 
-Anchor program: 6 state accounts, 23 active instructions (v1 handlers in `instructions/v1/` are commented out at `lib.rs:194-199`, kept for type exports only).
+Anchor program: 6 state accounts, 24 active instructions (`claim_settlement_v1` in `lib.rs` compiles only under `idl-build`, so the IDL keeps the `SettlementClaim` type).
 
 - **States:** Config, Bond (PDA: config+vote_account), BondProduct (PDA: bond+product_type), Settlement (PDA: bond+merkle_root+epoch), SettlementClaims (bitmap dedup), WithdrawRequest (PDA: bond, one per bond).
-- **Instructions:** config/ (init, configure, emergency pause/resume), bond/ (init, configure, configure_with_mint, mint, fund), bond_product/ (init, configure), settlement/ (init, fund, close_v2, cancel, claim_v2, upsize_claims), withdraw/ (init, cancel, claim), stake/ (merge, reset, withdraw).
+- **Instructions:** config/ (init, configure, emergency pause/resume), bond/ (init, configure, configure_with_mint, mint, fund, refund_bond_balance), bond_product/ (init, configure), settlement/ (init, fund, close_v2, cancel, claim_v2, upsize_claims), withdraw/ (init, cancel, claim), stake/ (merge, reset, withdraw).
 - **Access control:** admin_authority (config), operator_authority (settlements/funding), pause_authority (emergency), bond authority or validator identity (bond mgmt), permissionless (claims via merkle proof — mSOL-withdrawer leaves only into liquid stake-list members, closing expired settlements).
 - **PDA seeds:** Bond: `b"bond_account"` + config + vote_account | Settlement: `b"settlement_account"` + bond + merkle_root + epoch_le_bytes | Bonds Withdrawer Authority: `b"bonds_authority"` + config | WithdrawRequest: `b"withdraw_account"` + bond
 

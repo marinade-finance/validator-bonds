@@ -57,6 +57,7 @@ export type CloseSettlementEventEvent = {
   rentCollector: Address
   expirationEpoch: bigint
   currentEpoch: bigint
+  settlementEpoch: bigint
 }
 
 export type CloseSettlementEventEventArgs = {
@@ -73,6 +74,7 @@ export type CloseSettlementEventEventArgs = {
   rentCollector: Address
   expirationEpoch: number | bigint
   currentEpoch: number | bigint
+  settlementEpoch: number | bigint
 }
 
 /** Gets the encoder for {@link CloseSettlementEventEventArgs} event data. */
@@ -92,6 +94,7 @@ export function getCloseSettlementEventEventEncoder(): Encoder<CloseSettlementEv
       ['rentCollector', getAddressEncoder()],
       ['expirationEpoch', getU64Encoder()],
       ['currentEpoch', getU64Encoder()],
+      ['settlementEpoch', getU64Encoder()],
     ]),
     [getConstantEncoder(CLOSE_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )
@@ -114,6 +117,7 @@ export function getCloseSettlementEventEventDecoder(): Decoder<CloseSettlementEv
       ['rentCollector', getAddressDecoder()],
       ['expirationEpoch', getU64Decoder()],
       ['currentEpoch', getU64Decoder()],
+      ['settlementEpoch', getU64Decoder()],
     ]),
     [getConstantDecoder(CLOSE_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )

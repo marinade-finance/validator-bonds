@@ -196,7 +196,7 @@ FundSettlement(a) ==
        IF whole THEN
            \* whole account
            IF Fund = "current" /\ L < MinSize THEN Panic                   \* :200
-           ELSE IF Fund = "new" /\ L <= MinSize THEN FALSE                  \* error 6083
+           ELSE IF Fund = "new" /\ L <= MinSize THEN FALSE                  \* error 6084
            ELSE /\ acc' = [acc EXCEPT ![a] = ToSettlement(acc[a])]
                 /\ stl' = [stl EXCEPT !.funded = stl.funded + L - MinSize,
                                       !.wholeForced = stl.wholeForced \/ voteForced]

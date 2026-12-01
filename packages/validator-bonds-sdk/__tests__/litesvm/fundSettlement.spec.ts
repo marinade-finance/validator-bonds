@@ -678,7 +678,7 @@ describe('Validator Bonds fund settlement', () => {
       )
       throw new Error('failure expected; stake account below minimal size')
     } catch (e) {
-      verifyError(e, Errors, 6083, 'not big enough to be funded')
+      verifyError(e, Errors, 6084, 'not big enough to be funded')
     }
     const settlementData = await getSettlement(program, settlementAccount)
     expect(settlementData.lamportsFunded).toEqual(0)
