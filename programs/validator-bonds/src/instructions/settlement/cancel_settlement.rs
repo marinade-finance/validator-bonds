@@ -97,8 +97,6 @@ pub struct CancelSettlement<'info> {
 
 impl CancelSettlement<'_> {
     pub fn process(ctx: Context<CancelSettlement>) -> Result<()> {
-        require!(!ctx.accounts.config.paused, ErrorCode::ProgramIsPaused);
-
         if ctx.accounts.settlement.split_rent_collector.is_some() {
             withdraw_refund_stake_account(
                 &ctx.accounts.split_rent_refund_account,

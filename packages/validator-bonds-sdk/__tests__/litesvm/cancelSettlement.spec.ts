@@ -2,13 +2,19 @@ import assert from 'assert'
 
 import { verifyError } from '@marinade.finance/anchor-common'
 import { createUserAndFund, pubkey, signer } from '@marinade.finance/web3js-1x'
-import { Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { Keypair, LAMPORTS_PER_SOL, SystemProgram } from '@solana/web3.js'
 
 import { assertNotExist, currentEpoch, warpToNextEpoch } from './litesvm'
 import { initLiteSvmTest } from './litesvm'
 import {
   Errors,
+  bondsWithdrawerAuthority,
   cancelSettlementInstruction,
+  deserializeStakeState,
+  emergencyPauseInstruction,
+  emergencyResumeInstruction,
+  getConfig,
+  resetStakeInstruction,
   closeSettlementV2Instruction,
   configureConfigInstruction,
   fundSettlementInstruction,
@@ -256,7 +262,7 @@ describe('Validator Bonds cancel settlement', () => {
     ).toEqual(stakeInfo.lamports - splitRentAmount.toNumber())
   })
 
-  async function fundWithSplit(settlement: PublicKey) {
+  async function fundWithSplit(settlement: PublicKey, warpAfter = true) {
     const settlementData = await getSettlement(program, settlement)
     const stakeAccount = await createBondsFundedStakeAccount({
       program,
@@ -290,7 +296,9 @@ describe('Validator Bonds cancel settlement', () => {
     )
     expect(splitRentAmount.toNumber()).toBeGreaterThan(0)
     assert(splitRentCollector !== null)
-    await warpToNextEpoch(provider)
+    if (warpAfter) {
+      await warpToNextEpoch(provider)
+    }
     return { stakeAccount, splitRentAmount: splitRentAmount.toNumber() }
   }
 
@@ -387,6 +395,96 @@ describe('Validator Bonds cancel settlement', () => {
     await provider.sendIx([operatorAuthority], instruction)
     await assertNotExist(provider, selfAddress)
     expect(await lamportsOf(namedRent)).toBeGreaterThan(0)
+  })
+
+  it('pause authority cancels while paused and returns the stake in one resume-reset-pause transaction', async () => {
+    const pauseAuthority = Keypair.generate()
+    const { instruction: configureConfigIx } = await configureConfigInstruction(
+      {
+        program,
+        configAccount,
+        newPauseAuthority: pauseAuthority.publicKey,
+      },
+    )
+    await provider.sendIx([adminAuthority], configureConfigIx)
+    const { stakeAccount } = await fundWithSplit(settlementAccount)
+    const { instruction: pauseIx } = await emergencyPauseInstruction({
+      program,
+      configAccount,
+      pauseAuthority,
+    })
+    await provider.sendIx([pauseAuthority], pauseIx)
+
+    const { instruction: cancelIx } = await cancelSettlementInstruction({
+      program,
+      settlementAccount,
+      splitRentRefundAccount: stakeAccount,
+      authority: pauseAuthority,
+    })
+    await provider.sendIx([pauseAuthority], cancelIx)
+    await assertNotExist(provider, settlementAccount)
+    await assertNotExist(provider, settlementClaimsAccount)
+
+    const { instruction: resetIx } = await resetStakeInstruction({
+      program,
+      configAccount,
+      voteAccount,
+      stakeAccount,
+      settlementAccount,
+    })
+    try {
+      await provider.sendIx([], resetIx)
+      throw new Error('failure expected; program is paused')
+    } catch (e) {
+      verifyError(e, Errors, 6054, 'Pause is Active')
+    }
+
+    const { instruction: resumeIx } = await emergencyResumeInstruction({
+      program,
+      configAccount,
+      pauseAuthority,
+    })
+    await provider.sendIx([pauseAuthority], resumeIx, resetIx, pauseIx)
+    expect((await getConfig(program, configAccount)).paused).toEqual(true)
+    const stakeData = deserializeStakeState(
+      (await provider.connection.getAccountInfo(stakeAccount))?.data,
+    )
+    expect(stakeData.Stake?.meta.authorized.staker).toEqual(
+      bondsWithdrawerAuthority(configAccount, program.programId)[0],
+    )
+  })
+
+  it('cancel in the funding epoch succeeds with a split rent top-up in the same transaction', async () => {
+    const { stakeAccount, splitRentAmount } = await fundWithSplit(
+      settlementAccount,
+      false,
+    )
+    const namedSplit = Keypair.generate().publicKey
+    const { instruction: cancelIx } = await cancelSettlementInstruction({
+      program,
+      settlementAccount,
+      splitRentRefundAccount: stakeAccount,
+      splitRentCollector: namedSplit,
+      authority: operatorAuthority,
+    })
+    await executeTxWithError(
+      provider,
+      '',
+      'insufficient funds',
+      [operatorAuthority],
+      cancelIx,
+    )
+    await provider.sendIx(
+      [operatorAuthority],
+      SystemProgram.transfer({
+        fromPubkey: provider.walletPubkey,
+        toPubkey: stakeAccount,
+        lamports: splitRentAmount,
+      }),
+      cancelIx,
+    )
+    await assertNotExist(provider, settlementAccount)
+    expect(await lamportsOf(namedSplit)).toEqual(splitRentAmount)
   })
 
   it('cannot close settlement when not expired', async () => {
