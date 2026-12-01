@@ -5,51 +5,17 @@
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
-# All ignored advisories are unfixable transitive dependencies pulled in
-# through the Solana / Anchor / SPL ecosystem (solana-sdk, solana-zk-sdk,
-# spl-token-2022, anchor-lang, …). Revisit when the upstream Solana crates
-# upgrade past these.
+# Unmaintained crates count only as direct workspace dependencies; Solana pulls in the rest.
+unmaintained = "workspace"
 ignore = [
   # ed25519-dalek <2.0 — public-key oracle attack. solana-sdk pins 1.x.
   "RUSTSEC-2022-0093",
   # curve25519-dalek timing variability in Scalar*::sub. Solana-internal.
   "RUSTSEC-2024-0344",
-  # atty unmaintained. Pulled by solana-logger via env_logger 0.9.
-  "RUSTSEC-2024-0375",
-  # derivative unmaintained. Pulled via ark-ff / ark-ec.
-  "RUSTSEC-2024-0388",
-  # paste unmaintained. Pulled via solana-program / anchor-lang.
-  "RUSTSEC-2024-0436",
-  # bincode 1.x unmaintained. Pulled via solana-sdk.
+  # curve25519-dalek AVX-512 scalar multiplication bug. Solana pins 3.x/4.x, the fix is 5.1.
+  "RUSTSEC-2026-0620",
+  # bincode 1.x unmaintained. Direct dependency, decodes Solana stake/vote account data.
   "RUSTSEC-2025-0141",
-  # libsecp256k1 unmaintained. Pulled via solana-sdk.
-  "RUSTSEC-2025-0161",
-  # instant — unmaintained. Pulled via backoff -> solana-storage-bigtable,
-  # reached via the snapshot-parser git dep.
-  "RUSTSEC-2024-0384",
-  # ansi_term — unmaintained. Pulled via clap 2.x, which the Solana CLI
-  # helper crates (solana-clap-utils -> solana-cli-config / solana-cli-output)
-  # still depend on. Goes away when Solana's CLI crates move off clap 2.
-  "RUSTSEC-2021-0139",
-  # proc-macro-error — unmaintained, build-time only (proc-macro dep of
-  # utoipa-gen < 4). Repos on utoipa >= 4 don't pull it; bumping utoipa past
-  # 3.x is the real fix where the OpenAPI migration is worth it.
-  "RUSTSEC-2024-0370",
-  # unsafe-libyaml — unmaintained (archived, c2rust translation of libyaml).
-  # Pulled via serde_yaml 0.9, used directly by the workspace crates and by
-  # solana-cli-config. No safe upgrade; the fix is migrating off serde_yaml
-  # (e.g. serde-saphyr), which solana-cli-config would also have to do.
-  "RUSTSEC-2024-0449",
-  # humantime — unmaintained (wraps the unmaintained chrono). The workspace's
-  # own path is gone (env_logger 0.11 uses jiff); still pulled directly by
-  # solana-cli-output (agave), used by settlement-pipelines. Revisit when
-  # agave drops it.
-  "RUSTSEC-2026-0542",
-  # chrono — unmaintained. Used directly by api, bonds-collector,
-  # settlement-pipelines and common-rs, and by the Solana crates (solana-ledger,
-  # solana-genesis-config, solana-cli-output, solana-clap-utils) and
-  # postgres-types. A workspace move to jiff/time still leaves the Solana path.
-  "RUSTSEC-2026-0543",
 ]
 
 # Permissive-only allow list. Anything copyleft (GPL/LGPL/AGPL/EUPL/EPL),
