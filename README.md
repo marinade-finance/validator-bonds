@@ -102,9 +102,11 @@ and reports about stake claimed this way are out of scope. The one on-chain exce
 liquid staking (mSOL), which Marinade manages: its leaf can be claimed only into a stake account
 listed in the liquid staking stake list.
 
-A partial `claim_withdraw_request` splits by delegated stake only, so it can fail with
-`InsufficientDelegation`; withdrawing the whole stake account works around it
-(https://github.com/marinade-finance/validator-bonds/pull/159).
+A partial `claim_withdraw_request` splits off `stake lamports − requested`, all taken from the
+delegation. It fails with `InsufficientDelegation` when the request is below the lamports outside
+the delegation plus the minimum delegation. No funds are lost: cancel the request and create one at
+least as large as the stake account to withdraw it whole, at the cost of a restarted lockup. The fix
+is deferred to a later contract upgrade (https://github.com/marinade-finance/validator-bonds/pull/159).
 `cancel_settlement` fails in the epoch its settlement was funded by a split, because the split stake
 is not yet withdrawable; it succeeds in the next epoch.
 
