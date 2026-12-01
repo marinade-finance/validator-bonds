@@ -582,6 +582,30 @@ mod tests {
     }
 
     #[test]
+    fn every_updated_at_is_a_required_date_time() {
+        let docs = serde_json::to_value(ApiDoc::openapi()).unwrap();
+        for component in [
+            "ValidatorBondRecord",
+            "DirectStakingAllocationRecord",
+            "CollectedStakeResponse",
+        ] {
+            let schema = &docs["components"]["schemas"][component];
+            assert_eq!(
+                schema["properties"]["updated_at"],
+                serde_json::json!({"type": "string", "format": "date-time"}),
+                "{component}",
+            );
+            assert!(
+                schema["required"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&"updated_at".into()),
+                "{component}",
+            );
+        }
+    }
+
+    #[test]
     fn bond_record_schema_matches_serialized_json() {
         let docs = serde_json::to_value(ApiDoc::openapi()).unwrap();
         let schema = &docs["components"]["schemas"]["ValidatorBondRecord"];

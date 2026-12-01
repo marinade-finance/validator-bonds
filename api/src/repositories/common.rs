@@ -187,6 +187,21 @@ mod tests {
     }
 
     #[test]
+    fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
+        use tokio_postgres::types::{private::BytesMut, ToSql, Type};
+        for (input, micros_since_2000) in [
+            ("2026-01-02T03:04:05.999999999Z", 820_638_245_999_999i64),
+            ("2026-01-02T03:04:05.000000500Z", 820_638_245_000_000),
+            ("1999-12-31T23:59:59.999999900Z", 0),
+            ("1999-12-31T23:59:59.123456789Z", -876_543),
+        ] {
+            let mut buf = BytesMut::new();
+            ts(input).to_sql(&Type::TIMESTAMPTZ, &mut buf).unwrap();
+            assert_eq!(buf.as_ref(), micros_since_2000.to_be_bytes(), "{input}");
+        }
+    }
+
+    #[test]
     fn a_well_formed_input_parses() {
         let path = temp_file("empty-list.yaml", b"[]\n");
         let records: Vec<CollectedStakeRecord> = read_yaml_input(path.to_str().unwrap()).unwrap();

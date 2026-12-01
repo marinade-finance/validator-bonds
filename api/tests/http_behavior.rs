@@ -119,6 +119,22 @@ async fn docs_json_returns_openapi() {
 }
 
 #[tokio::test]
+async fn openapi_document_is_unchanged() {
+    let base = spawn_test_server().await;
+    let body: serde_json::Value = client()
+        .get(format!("{base}/docs.json"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/openapi.json")).unwrap();
+    assert_eq!(body, expected);
+}
+
+#[tokio::test]
 async fn docs_html_returns_swagger_ui_page() {
     let base = spawn_test_server().await;
     let resp = client().get(format!("{base}/docs")).send().await.unwrap();

@@ -195,3 +195,39 @@ async fn collected_stake_queries_run_against_postgres() {
         .await
         .unwrap();
 }
+
+type Ts = DateTime<Utc>;
+
+// A stored timestamp must keep its microseconds as written today: truncated, never rounded up.
+#[tokio::test]
+async fn timestamptz_keeps_truncated_microseconds() {
+    let Ok(url) = std::env::var("TEST_POSTGRES_URL") else {
+        eprintln!("TEST_POSTGRES_URL not set, skipping");
+        return;
+    };
+
+    let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
+    tokio::spawn(async move { connection.await.unwrap() });
+
+    client
+        .execute("CREATE TEMP TABLE stamp (at timestamptz)", &[])
+        .await
+        .unwrap();
+    let written: Ts = "2026-09-01T00:00:00.123456789Z".parse().unwrap();
+    client
+        .execute("INSERT INTO stamp (at) VALUES ($1)", &[&written])
+        .await
+        .unwrap();
+    let row = client
+        .query_one(
+            "SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') AS text, at FROM stamp",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, String>("text"), "2026-09-01T00:00:00.123456");
+    assert_eq!(
+        row.get::<_, Ts>("at"),
+        "2026-09-01T00:00:00.123456Z".parse::<Ts>().unwrap()
+    );
+}
