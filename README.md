@@ -123,7 +123,9 @@ validator whose settlement cannot be computed is skipped while the rest of the e
 A settlement claim whose amount equals the funded stake account's whole balance withdraws it
 entirely, minimum-size reserve included, and closes the account. Each claim stays capped by its
 merkle leaf and the settlement's `max_total_claim`, so no claimant is paid more than the settlement
-owes.
+owes. After funded stake accounts of a settlement are merged, one minimal-size reserve covers the
+merged balance, so on an under-funded settlement claims can pay out the other accounts' reserves;
+claims are not capped by `lamports_funded`, because Marinade-funded settlements keep it 0.
 
 A bond whose vote account is closed (gone, system-owned, vote-owned with zeroed data, or re-created
 under another owner) is still funded. Split and withdraw never read the vote account, so the stake
