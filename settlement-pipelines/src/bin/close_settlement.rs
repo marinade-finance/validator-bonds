@@ -50,7 +50,7 @@ use validator_bonds_common::cli_result::{CliError, CliResult};
 use validator_bonds_common::config::get_config;
 use validator_bonds_common::constants::find_event_authority;
 use validator_bonds_common::settlements::get_settlements;
-use validator_bonds_common::stake_accounts::{collect_stake_accounts, get_clock};
+use validator_bonds_common::stake_accounts::{collect_stake_accounts, get_clock, StakeActivation};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -196,15 +196,20 @@ async fn close_settlements(
     } else {
         0
     };
+    let stake_activation = StakeActivation::fetch(rpc_client.clone())
+        .await
+        .map_err(CliError::retry_able)?;
     let mut closed_settlements: Vec<(String, Pubkey, Settlement)> = vec![];
     let mut groups: Vec<Group> = vec![];
-    for (settlement_address, settlement, _) in expired_settlements.iter() {
+    for (settlement_address, settlement, bond) in expired_settlements.iter() {
         let (split_rent_collector, split_rent_refund_account) =
             match obtain_settlement_closing_refunds(
                 rpc_client.clone(),
                 settlement_address,
                 settlement,
                 &bonds_withdrawer_authority,
+                bond.as_ref().map(|bond| &bond.vote_account),
+                &stake_activation,
                 stake_account_rent,
             )
             .await
