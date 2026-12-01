@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Breaking updates
 
-- `FundSettlementEvent`, `ClaimSettlementV2Event`, `CloseSettlementEvent` and `CancelSettlementEvent` end with a new `settlementEpoch` field, the epoch the settlement was created for; event discriminators are unchanged ([PR#192](https://github.com/marinade-finance/validator-bonds/pull/192)). Anchor TS and codama decoders of the old layout ignore the extra bytes; a strict Rust borsh decode (`try_from_slice`) fails with "Not all bytes read", so Rust indexers must update. Decoders of the new layout misread pre-upgrade events: Anchor returns `settlementEpoch` 0, codama throws; treat 0 as not present and take the epoch from the event slot.
+- `FundSettlementEvent`, `ClaimSettlementV2Event`, `CloseSettlementEvent` and `CancelSettlementEvent` end with a new `settlementEpoch` field, the epoch the settlement was created for; event discriminators are unchanged ([PR#192](https://github.com/marinade-finance/validator-bonds/pull/192)). Anchor TS and codama decoders of the old layout ignore the extra bytes; a strict Rust borsh decode (`try_from_slice`) fails with "Not all bytes read", so Rust indexers must update. Decoders of the new layout misread pre-upgrade events: Anchor returns `settlementEpoch` 0, codama throws; treat 0 as not present and take `epochCreatedFor` from the `InitSettlementEvent` of the same `settlement`, not the event slot (claims and closes run epochs later).
 
 ### Changes
 
