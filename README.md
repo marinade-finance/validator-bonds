@@ -112,9 +112,7 @@ stake is not yet withdrawable; it can succeed when the refund account holds a wi
 always succeeds in the next epoch. `close_settlement_v2` refunds the split rent from whichever
 funded stake account its permissionless caller passes; taken from an account near the minimal size
 it leaves too little to delegate, so `reset_stake` returns it to the bond without re-delegating it;
-it stays undelegated until it is merged or withdrawn. The close
-pipeline skips the reset of such an account even under a closed vote account, where it would
-succeed; it needs a manual `reset_stake`.
+it stays undelegated until it is merged or withdrawn.
 
 A BondProduct commission is checked only against its upper bound, so it may be any negative value,
 down to `i64::MIN`. Such a value is a misconfiguration of the bond owner's own bond, not a security
