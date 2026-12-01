@@ -37,8 +37,6 @@ pub struct CancelSettlement<'info> {
         mut,
         close = rent_collector,
         has_one = bond @ ErrorCode::BondAccountMismatch,
-        has_one = rent_collector @ ErrorCode::RentCollectorMismatch,
-        constraint = (settlement.split_rent_collector.is_none() || settlement.split_rent_collector.unwrap() == split_rent_collector.key()) @ ErrorCode::RentCollectorMismatch,
         seeds = [
             b"settlement_account",
             bond.key().as_ref(),
@@ -74,11 +72,11 @@ pub struct CancelSettlement<'info> {
     )]
     pub bonds_withdrawer_authority: UncheckedAccount<'info>,
 
-    /// CHECK: verified at settlement #[account()]
+    /// CHECK: named by the signing operator or pause authority
     #[account(mut)]
     pub rent_collector: UncheckedAccount<'info>,
 
-    /// CHECK: verified at settlement #[account()]
+    /// CHECK: named by the signing operator or pause authority
     #[account(mut)]
     pub split_rent_collector: UncheckedAccount<'info>,
 
@@ -126,7 +124,11 @@ impl CancelSettlement<'_> {
             lamports_claimed: ctx.accounts.settlement.lamports_claimed,
             merkle_nodes_claimed: ctx.accounts.settlement.merkle_nodes_claimed,
             rent_collector: ctx.accounts.rent_collector.key(),
-            split_rent_collector: ctx.accounts.settlement.split_rent_collector,
+            split_rent_collector: ctx
+                .accounts
+                .settlement
+                .split_rent_collector
+                .map(|_| ctx.accounts.split_rent_collector.key()),
             split_rent_refund: ctx
                 .accounts
                 .settlement

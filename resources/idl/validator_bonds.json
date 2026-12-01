@@ -185,10 +185,7 @@
         },
         {
           "name": "rent_collector",
-          "writable": true,
-          "relations": [
-            "settlement"
-          ]
+          "writable": true
         },
         {
           "name": "split_rent_collector",

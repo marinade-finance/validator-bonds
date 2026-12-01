@@ -191,10 +191,7 @@ export type ValidatorBonds = {
         },
         {
           "name": "rentCollector",
-          "writable": true,
-          "relations": [
-            "settlement"
-          ]
+          "writable": true
         },
         {
           "name": "splitRentCollector",
