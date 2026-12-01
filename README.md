@@ -111,9 +111,8 @@ is deferred to a later contract upgrade (https://github.com/marinade-finance/val
 stake is not yet withdrawable; it can succeed when the refund account holds a withdrawn surplus, and
 always succeeds in the next epoch. `close_settlement_v2` refunds the split rent from whichever
 funded stake account its permissionless caller passes; taken from an account near the minimal size
-it leaves too little to delegate, so `reset_stake` with a live vote account fails with
-`InsufficientDelegation` until lamports are transferred to it or another stake account of the same
-closed settlement is merged into it (`merge_stake` requires the same staker authority). The close
+it leaves too little to delegate, so `reset_stake` returns it to the bond without re-delegating it;
+it stays undelegated until it is merged or withdrawn. The close
 pipeline skips the reset of such an account even under a closed vote account, where it would
 succeed; it needs a manual `reset_stake`.
 

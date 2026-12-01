@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file. See [standa
 - New error `SettlementEpochInFuture` (6086), appended last; `init_settlement` rejects an epoch after the current one
 - `cancel_settlement` pays the rent and the split rent to the accounts its signer passes and emits them; `close_settlement_v2` still requires the stored collectors
 - `cancel_settlement` is not blocked by the emergency pause
+- `reset_stake` returns a stake account below rent plus `minimum_stake_lamports` without re-delegating it instead of failing with `InsufficientDelegation`
 
 ## contract release v2.3.0 (2026-10-30)
 
