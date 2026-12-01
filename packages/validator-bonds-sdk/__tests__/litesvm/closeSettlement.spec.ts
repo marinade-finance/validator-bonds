@@ -2,7 +2,13 @@ import assert from 'assert'
 
 import { verifyError } from '@marinade.finance/anchor-common'
 import { createUserAndFund, pubkey, signer } from '@marinade.finance/web3js-1x'
-import { Keypair, LAMPORTS_PER_SOL, SystemProgram } from '@solana/web3.js'
+import {
+  Keypair,
+  LAMPORTS_PER_SOL,
+  StakeProgram,
+  SystemProgram,
+} from '@solana/web3.js'
+import BN from 'bn.js'
 
 import {
   assertNotExist,
@@ -19,6 +25,7 @@ import {
   getRentExemptStake,
   minimalSizeStakeAccount,
   getSettlement,
+  pickSplitRentRefundAccount,
 } from '../../src'
 import { getRentExempt } from '../utils/helpers'
 import {
@@ -33,7 +40,12 @@ import {
 } from '../utils/testTransactions'
 
 import type { LiteSvmProvider } from './litesvm'
-import type { Config, ValidatorBondsProgram } from '../../src'
+import type {
+  Config,
+  StakeAccountParsed,
+  ValidatorBondsProgram,
+} from '../../src'
+import type { ProgramAccountInfo } from '@marinade.finance/web3js-1x'
 import type { PublicKey } from '@solana/web3.js'
 
 describe('Validator Bonds close settlement', () => {
@@ -359,6 +371,47 @@ describe('Validator Bonds close settlement', () => {
       (await provider.connection.getAccountInfo(pubkey(splitStakeRentPayer)))
         ?.lamports,
     ).toEqual(payerLamports)
+  })
+
+  it('default refund pick prefers unlocked deactivated stake, then the largest', () => {
+    const currentEpochNumber = 500
+    const parsed = (
+      deactivationEpoch: number | null,
+      balance: number,
+      isLockedUp = false,
+    ): ProgramAccountInfo<StakeAccountParsed> => ({
+      publicKey: Keypair.generate().publicKey,
+      account: {
+        data: {
+          deactivationEpoch:
+            deactivationEpoch === null ? null : new BN(deactivationEpoch),
+          balanceLamports: new BN(balance),
+          isLockedUp,
+          isCoolingDown: false,
+        } as StakeAccountParsed,
+        executable: false,
+        lamports: balance,
+        owner: StakeProgram.programId,
+      },
+    })
+    const funded = parsed(currentEpochNumber - 3, 2 * LAMPORTS_PER_SOL)
+    const largerFunded = parsed(currentEpochNumber - 3, 3 * LAMPORTS_PER_SOL)
+    const active = parsed(null, 100 * LAMPORTS_PER_SOL)
+    const deactivating = parsed(currentEpochNumber, 100 * LAMPORTS_PER_SOL)
+    const locked = parsed(currentEpochNumber - 3, 100 * LAMPORTS_PER_SOL, true)
+
+    expect(
+      pickSplitRentRefundAccount(
+        [active, locked, funded, deactivating, largerFunded],
+        currentEpochNumber,
+      ),
+    ).toEqual(largerFunded.publicKey)
+    expect(
+      pickSplitRentRefundAccount([active, deactivating], currentEpochNumber),
+    ).toEqual(active.publicKey)
+    expect(
+      pickSplitRentRefundAccount([locked], currentEpochNumber),
+    ).toBeUndefined()
   })
 
   async function warpToBeClosable() {
