@@ -1,5 +1,5 @@
 use anyhow::anyhow;
-use log::{debug, info};
+use log::{debug, error, info};
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
@@ -21,6 +21,7 @@ use validator_bonds_common::stake_accounts::{
 pub struct ClaimableSettlementsReturn {
     pub settlement_address: Pubkey,
     pub settlement: Settlement,
+    pub vote_account: Pubkey,
     pub settlement_claims_address: Pubkey,
     pub settlement_claims: SettlementClaimsBitmap,
     pub stake_accounts_lamports: u64,
@@ -106,12 +107,43 @@ pub async fn list_claimable_settlements(
         })
         .collect::<Result<Vec<(Pubkey, Settlement, Pubkey, SettlementClaimsBitmap)>, CliError>>()?;
 
+    let bonds = get_bonds_for_settlements(
+        rpc_client.clone(),
+        &claimable_settlement_claims
+            .iter()
+            .map(|(settlement_pubkey, settlement, _, _)| (*settlement_pubkey, settlement.clone()))
+            .collect::<Vec<_>>(),
+    )
+    .await
+    .map_err(CliError::retry_able)?;
+    let claimable_settlement_claims = claimable_settlement_claims
+        .into_iter()
+        .zip(bonds)
+        .filter_map(
+            |((settlement_address, settlement, claims_address, claims), (bond_address, bond))| {
+                let Some(bond) = bond else {
+                    error!(
+                        "[list_claimable]: Bond {bond_address} of Settlement {settlement_address} not found, not claimable"
+                    );
+                    return None;
+                };
+                Some((
+                    settlement_address,
+                    settlement,
+                    bond.vote_account,
+                    claims_address,
+                    claims,
+                ))
+            },
+        )
+        .collect::<Vec<_>>();
+
     let claimable_stakes = obtain_claimable_stake_accounts_for_settlement(
         stake_accounts,
         config_address,
         claimable_settlement_claims
             .iter()
-            .map(|(settlement_pubkey, _, _, _)| *settlement_pubkey)
+            .map(|(settlement_pubkey, _, vote_account, _, _)| (*settlement_pubkey, *vote_account))
             .collect(),
         rpc_client.clone(),
     )
@@ -121,7 +153,13 @@ pub async fn list_claimable_settlements(
     let results = claimable_settlement_claims
         .into_iter()
         .filter_map(
-            |(settlement_address, settlement, settlement_claims_address, settlement_claims)| {
+            |(
+                settlement_address,
+                settlement,
+                vote_account,
+                settlement_claims_address,
+                settlement_claims,
+            )| {
                 if let Some((stake_accounts_lamports, stake_accounts)) =
                     claimable_stakes.get(&settlement_address)
                 {
@@ -136,6 +174,7 @@ pub async fn list_claimable_settlements(
                         Some(ClaimableSettlementsReturn {
                             settlement_address,
                             settlement,
+                            vote_account,
                             settlement_claims_address,
                             settlement_claims,
                             stake_accounts_lamports: *stake_accounts_lamports,

@@ -168,51 +168,85 @@ pub fn is_locked(stake: &StakeStateV2, clock: &Clock) -> bool {
     stake.lockup().is_some() && stake.lockup().unwrap().is_in_force(clock, None)
 }
 
-// From provided stake accounts it filters for:
-// - all non-locked stake accounts that are funded to a Settlement
-// That means the returned Stake Accounts are fully deactivated
-// and their whole lamports amount can be used for claiming
-// - Returns Map<settlement_pubkey, Vec<stake_account_data>>
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettlementSource {
+    Initialized,
+    Deactivated,
+}
+
+/// Whether a stake account can pay claims of a settlement of the given vote account's bond.
+/// @returns `Initialized` for unlocked undelegated stake, `Deactivated` for unlocked stake
+/// delegated to `vote_account` with nothing effective or activating, `None` otherwise
+pub fn settlement_source(
+    stake: &StakeStateV2,
+    vote_account: &Pubkey,
+    stake_activation: &StakeActivation,
+) -> Option<SettlementSource> {
+    if is_locked(stake, &stake_activation.clock) {
+        return None;
+    }
+    match stake {
+        StakeStateV2::Initialized(_) => Some(SettlementSource::Initialized),
+        StakeStateV2::Stake(_, delegated, _) => {
+            let StakeHistoryEntry {
+                effective,
+                activating,
+                ..
+            } = stake_activation.status(&delegated.delegation);
+            (delegated.delegation.voter_pubkey == *vote_account
+                && effective == 0
+                && activating == 0)
+                .then_some(SettlementSource::Deactivated)
+        }
+        _ => None,
+    }
+}
+
+pub fn filter_settlement_sources(
+    stake_accounts: CollectedStakeAccounts,
+    vote_account: &Pubkey,
+    stake_activation: &StakeActivation,
+) -> CollectedStakeAccounts {
+    stake_accounts
+        .into_iter()
+        .filter(|(pubkey, _, stake)| {
+            let source = settlement_source(stake, vote_account, stake_activation);
+            if source.is_none() {
+                warn!("Stake account {pubkey} cannot pay claims for vote account {vote_account}, skipped");
+            }
+            source.is_some()
+        })
+        .collect()
+}
+
+/// Stake accounts funded to each settlement that can pay its claims now.
+/// @param settlements pairs of (settlement, vote account of its bond)
+/// @returns Map<settlement, (lamports sum, stake accounts)>
 pub async fn obtain_claimable_stake_accounts_for_settlement(
     stake_accounts: CollectedStakeAccounts,
     config_address: &Pubkey,
-    settlement_addresses: Vec<Pubkey>,
+    settlements: Vec<(Pubkey, Pubkey)>,
     rpc_client: Arc<RpcClient>,
 ) -> anyhow::Result<HashMap<Pubkey, (u64, CollectedStakeAccounts)>> {
     let stake_activation = StakeActivation::fetch(rpc_client).await?;
-    let filtered_deactivated_stake_accounts: CollectedStakeAccounts = stake_accounts
-        .into_iter()
-        .filter(|(pubkey, _, stake)| {
-            if is_locked(stake, &stake_activation.clock) {
-                // cannot use locked stake account
-                warn!(
-                    "Locked stake account {} found (withdrawer {}/staker {})",
-                    pubkey,
-                    stake
-                        .authorized()
-                        .map_or("None".to_string(), |a| a.withdrawer.to_string()),
-                    stake
-                        .authorized()
-                        .map_or("None".to_string(), |a| a.staker.to_string()),
-                );
-                false
-            } else if let Some(delegation) = stake.delegation() {
-                // stake has got delegation but is fully deactivated
-                // https://github.com/marinade-finance/native-staking/blob/master/bot/src/utils/stakes.rs#L64C1-L64C113
-                stake_activation.status(&delegation).effective == 0
-            } else {
-                // non-locked, non-delegated, maybe initialized (initialized has got authorities but not delegation)
-                // (more filtering under map_stake_accounts_to_settlement)
-                true
-            }
-        })
-        .collect();
+    let vote_accounts: HashMap<Pubkey, Pubkey> = settlements.iter().copied().collect();
     let settlement_map = map_stake_accounts_to_settlement(
-        filtered_deactivated_stake_accounts,
+        stake_accounts,
         config_address,
-        settlement_addresses,
+        settlements
+            .into_iter()
+            .map(|(settlement, _)| settlement)
+            .collect(),
     );
-    Ok(settlement_map)
+    Ok(settlement_map
+        .into_iter()
+        .map(|(settlement, (_, accounts))| {
+            let sources =
+                filter_settlement_sources(accounts, &vote_accounts[&settlement], &stake_activation);
+            let lamports = sources.iter().map(|(_, lamports, _)| *lamports).sum();
+            (settlement, (lamports, sources))
+        })
+        .collect())
 }
 
 // All non locked stake accounts that are funded to the Settlement
@@ -600,6 +634,92 @@ mod tests {
         assert_eq!(
             cooled_down_to(None),
             STAKE - (share * CLUSTER as f64 * 0.25) as u64
+        );
+    }
+
+    fn initialized_state(lockup_epoch: u64) -> StakeStateV2 {
+        let mut meta = Meta::default();
+        meta.lockup.epoch = lockup_epoch;
+        StakeStateV2::Initialized(meta)
+    }
+
+    fn with_voter(state: StakeStateV2, voter: Pubkey) -> StakeStateV2 {
+        match state {
+            StakeStateV2::Stake(meta, mut stake, flags) => {
+                stake.delegation.voter_pubkey = voter;
+                StakeStateV2::Stake(meta, stake, flags)
+            }
+            other => other,
+        }
+    }
+
+    fn source(state: &StakeStateV2) -> Option<SettlementSource> {
+        settlement_source(
+            state,
+            &vote_account(),
+            &activation(Some(EPOCH - 1), StakeHistory::default()),
+        )
+    }
+
+    #[test]
+    fn settlement_source_accepts_only_unlocked_inactive_or_initialized_stake() {
+        assert_eq!(
+            source(&initialized_state(0)),
+            Some(SettlementSource::Initialized)
+        );
+        assert_eq!(
+            source(&stake_state(EPOCH - 10, EPOCH - 2, 0)),
+            Some(SettlementSource::Deactivated)
+        );
+        assert_eq!(
+            source(&stake_state(EPOCH - 10, EPOCH - 2, EPOCH - 1)),
+            Some(SettlementSource::Deactivated)
+        );
+        assert_eq!(
+            source(&with_voter(
+                stake_state(EPOCH - 10, EPOCH - 2, 0),
+                Pubkey::new_unique()
+            )),
+            None
+        );
+        assert_eq!(source(&stake_state(EPOCH - 10, u64::MAX, 0)), None);
+        assert_eq!(source(&stake_state(EPOCH - 10, EPOCH, 0)), None);
+        assert_eq!(source(&stake_state(EPOCH, u64::MAX, 0)), None);
+        assert_eq!(source(&initialized_state(EPOCH + 1)), None);
+        assert_eq!(source(&stake_state(EPOCH - 10, EPOCH - 2, EPOCH + 1)), None);
+    }
+
+    #[test]
+    fn filter_settlement_sources_drops_planted_accounts() {
+        let valid = Pubkey::new_unique();
+        let accounts: CollectedStakeAccounts = vec![
+            (valid, STAKE, stake_state(EPOCH - 10, EPOCH - 2, 0)),
+            (
+                Pubkey::new_unique(),
+                STAKE,
+                stake_state(EPOCH - 10, u64::MAX, 0),
+            ),
+            (
+                Pubkey::new_unique(),
+                STAKE,
+                stake_state(EPOCH - 10, EPOCH - 2, EPOCH + 1),
+            ),
+            (
+                Pubkey::new_unique(),
+                STAKE,
+                with_voter(stake_state(EPOCH - 10, EPOCH - 2, 0), Pubkey::new_unique()),
+            ),
+        ];
+        let kept = filter_settlement_sources(
+            accounts,
+            &vote_account(),
+            &activation(Some(EPOCH - 1), StakeHistory::default()),
+        );
+        assert_eq!(
+            kept.iter()
+                .map(|(pubkey, _, _)| *pubkey)
+                .collect::<Vec<_>>(),
+            vec![valid]
         );
     }
 }
