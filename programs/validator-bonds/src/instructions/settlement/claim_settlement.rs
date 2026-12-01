@@ -158,9 +158,13 @@ impl ClaimSettlementV2<'_> {
             );
         }
 
-        if ctx.accounts.settlement.lamports_claimed + claim
-            > ctx.accounts.settlement.max_total_claim
-        {
+        let lamports_claimed = ctx
+            .accounts
+            .settlement
+            .lamports_claimed
+            .checked_add(claim)
+            .filter(|claimed| *claimed <= ctx.accounts.settlement.max_total_claim);
+        let Some(lamports_claimed) = lamports_claimed else {
             return Err(error!(ErrorCode::ClaimAmountExceedsMaxTotalClaim)
                 .with_account_name("settlement")
                 .with_values((
@@ -172,7 +176,7 @@ impl ClaimSettlementV2<'_> {
                         ctx.accounts.settlement.max_total_claim
                     ),
                 )));
-        }
+        };
         if ctx.accounts.settlement.merkle_nodes_claimed + 1
             > ctx.accounts.settlement.max_merkle_nodes
         {
@@ -232,8 +236,9 @@ impl ClaimSettlementV2<'_> {
         // It is the caller's responsibility to merge stake accounts if necessary.
         // - The invariant is that the stake account will always be rent-exempt and of minimum size.
         //   This must be ensured by the fund_settlement instruction.
-        if ctx.accounts.stake_account_from.get_lamports()
-            < claim + minimal_size_stake_account(&stake_from_meta, &ctx.accounts.config) &&
+        if claim
+            .checked_add(minimal_size_stake_account(&stake_from_meta, &ctx.accounts.config))
+            .is_none_or(|needed| ctx.accounts.stake_account_from.get_lamports() < needed) &&
             // on perfect match when stake account lamports is equal to the claim amount we can withdraw all
             ctx.accounts.stake_account_from.get_lamports() != claim
         {
@@ -282,7 +287,7 @@ impl ClaimSettlementV2<'_> {
             None,
         )?;
 
-        ctx.accounts.settlement.lamports_claimed += claim;
+        ctx.accounts.settlement.lamports_claimed = lamports_claimed;
         ctx.accounts.settlement.merkle_nodes_claimed += 1;
 
         emit_cpi!(ClaimSettlementV2Event {

@@ -18,6 +18,7 @@ import {
 } from './litesvm'
 import {
   Errors,
+  MerkleTreeNode,
   bondsWithdrawerAuthority,
   fundBondInstruction,
   claimSettlementV2Instruction,
@@ -34,6 +35,7 @@ import { executeTxWithError } from '../utils/helpers'
 import {
   MERKLE_ROOT_VOTE_ACCOUNT_1_BUF,
   MERKLE_ROOT_VOTE_ACCOUNT_2_BUF,
+  buildSmallMerkleTree,
   configAccountKeypair,
   createWithdrawerUsers,
   totalClaimVoteAccount1,
@@ -50,6 +52,7 @@ import {
 import {
   createBondsFundedStakeAccount,
   createSettlementFundedDelegatedStake,
+  createSettlementFundedInitializedStake,
   createDelegatedStakeAccount,
   createVoteAccount,
   createInitializedStakeAccount,
@@ -702,6 +705,111 @@ describe('Validator Bonds claim settlement', () => {
     })
     await provider.sendIx([], ix2)
     await assertNotExist(provider, stakeAccount42LamportsFrom)
+  })
+
+  it('claims overflowing the settlement totals fail with claim errors', async () => {
+    const u64Max = new BN('18446744073709551615')
+    const staker = Keypair.generate().publicKey
+    const withdrawer = Keypair.generate().publicKey
+    const oneSol = new MerkleTreeNode({
+      stakeAuthority: staker,
+      withdrawAuthority: withdrawer,
+      claim: LAMPORTS_PER_SOL,
+      index: 0,
+    })
+    const maxClaim = new MerkleTreeNode({
+      stakeAuthority: staker,
+      withdrawAuthority: withdrawer,
+      claim: u64Max,
+      index: 1,
+    })
+    const nearMaxClaim = new MerkleTreeNode({
+      stakeAuthority: staker,
+      withdrawAuthority: withdrawer,
+      claim: u64Max.subn(1),
+      index: 0,
+    })
+    const twoLeaves = buildSmallMerkleTree([oneSol, maxClaim])
+    const oneLeaf = buildSmallMerkleTree([nearMaxClaim])
+
+    async function settlementWithSource(merkleRoot: Buffer) {
+      const { settlementAccount } = await executeInitSettlement({
+        configAccount,
+        program,
+        provider,
+        voteAccount: voteAccount1,
+        operatorAuthority,
+        currentEpoch: await currentEpoch(provider),
+        merkleRoot,
+        maxMerkleNodes: 2,
+        maxTotalClaim: u64Max,
+      })
+      const stakeAccountFrom = await createSettlementFundedInitializedStake({
+        program,
+        provider,
+        configAccount,
+        settlementAccount,
+        lamports: 3 * LAMPORTS_PER_SOL,
+      })
+      return { settlementAccount, stakeAccountFrom }
+    }
+    const twoLeavesSettlement = await settlementWithSource(twoLeaves.root)
+    const oneLeafSettlement = await settlementWithSource(oneLeaf.root)
+    const stakeAccountTo = await createDelegatedStakeAccount({
+      provider,
+      lamports: 3 * LAMPORTS_PER_SOL,
+      voteAccount: voteAccount1,
+      staker,
+      withdrawer,
+    })
+    await warpOffsetSlot(provider, Number(slotsToStartSettlementClaiming))
+
+    async function claimIx(
+      { settlementAccount, stakeAccountFrom }: typeof twoLeavesSettlement,
+      { treeNode, proof }: (typeof twoLeaves.items)[number],
+    ) {
+      const { instruction } = await claimSettlementV2Instruction({
+        program,
+        claimAmount: treeNode.claim,
+        index: treeNode.index,
+        merkleProof: proof,
+        settlementAccount,
+        stakeAccountFrom,
+        stakeAccountTo,
+        stakeAccountStaker: staker,
+        stakeAccountWithdrawer: withdrawer,
+      })
+      return instruction
+    }
+
+    await provider.sendIx(
+      [],
+      await claimIx(twoLeavesSettlement, twoLeaves.items[0]!),
+    )
+    expect(
+      (await getSettlement(program, twoLeavesSettlement.settlementAccount))
+        .lamportsClaimed,
+    ).toEqual(LAMPORTS_PER_SOL)
+
+    try {
+      await provider.sendIx(
+        [],
+        await claimIx(twoLeavesSettlement, twoLeaves.items[1]!),
+      )
+      throw new Error('failure expected; claimed amount overflows')
+    } catch (e) {
+      verifyError(e, Errors, 6032, 'bigger amount than the max total claim')
+    }
+
+    try {
+      await provider.sendIx(
+        [],
+        await claimIx(oneLeafSettlement, oneLeaf.items[0]!),
+      )
+      throw new Error('failure expected; claim plus reserve overflows')
+    } catch (e) {
+      verifyError(e, Errors, 6035, 'not enough lamports to cover the claim')
+    }
   })
 
   it('claim activating stake account', async () => {
