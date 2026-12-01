@@ -738,5 +738,9 @@ mod tests {
         assert_eq!(parsed.bonds.len(), 1);
         assert_eq!(parsed.bonds[0].effective_amount, dec!(29784659470));
         assert_eq!(parsed.bonds[0].bond_type.as_str(), "institutional");
+        assert_eq!(
+            serde_json::to_value(&parsed.bonds[0]).unwrap()["updated_at"],
+            "2026-08-04T12:17:37.445346Z"
+        );
     }
 }

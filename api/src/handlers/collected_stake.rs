@@ -334,6 +334,20 @@ mod tests {
     }
 
     #[test]
+    fn the_response_keeps_its_timestamp_bytes() {
+        let built = build_response(CollectedStakeSnapshot {
+            epoch: 1014,
+            slot: 438413520,
+            updated_at: "2026-01-02T03:04:05.445340Z".parse().unwrap(),
+            records: vec![],
+        });
+        assert_eq!(
+            serde_json::to_value(&built).unwrap()["updated_at"],
+            "2026-01-02T03:04:05.445340Z"
+        );
+    }
+
+    #[test]
     fn a_validator_sums_its_authorities() {
         let built = response(vec![
             record("native", "voteA", 10),
