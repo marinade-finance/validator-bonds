@@ -52,6 +52,7 @@ pub struct FundSettlement<'info> {
         mut,
         has_one = bond @ ErrorCode::BondAccountMismatch,
         constraint = settlement.staker_authority == settlement_staker_authority.key() @ ErrorCode::SettlementAuthorityMismatch,
+        constraint = settlement.epoch_created_for + config.epochs_to_claim_settlement >= clock.epoch @ ErrorCode::SettlementExpired,
         seeds = [
             b"settlement_account",
             bond.key().as_ref(),

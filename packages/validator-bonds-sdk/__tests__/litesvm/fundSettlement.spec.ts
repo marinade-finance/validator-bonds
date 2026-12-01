@@ -22,6 +22,7 @@ import {
   executeIx,
   initLiteSvmTest,
   warpOffsetEpoch,
+  warpToEpoch,
   warpToNextEpoch,
 } from './litesvm'
 import {
@@ -29,6 +30,7 @@ import {
   closeSettlementV2Instruction,
   fundSettlementInstruction,
   getConfig,
+  initSettlementInstruction,
   getSettlement,
   settlementStakerAuthority,
   bondsWithdrawerAuthority,
@@ -603,6 +605,110 @@ describe('Validator Bonds fund settlement', () => {
     expect(await provider.connection.getAccountInfo(stakeAccount)).toEqual(
       stakeBefore,
     )
+  })
+
+  it('funds a settlement until its claim window ends, then rejects it', async () => {
+    const maxTotalClaim = LAMPORTS_PER_SOL * 2
+    const createdFor = await currentEpoch(provider)
+    const fundStake = async () =>
+      (
+        await delegateAndFund({
+          program,
+          provider,
+          voteAccount,
+          bondAccount,
+          lamports: maxTotalClaim * 2,
+        })
+      ).stakeAccount
+    const fundIx = async (
+      settlementAccount: PublicKey,
+      stakeAccount: PublicKey,
+    ) =>
+      fundSettlementInstruction({
+        program,
+        settlementAccount,
+        stakeAccount,
+        configAccount,
+        voteAccount,
+        operatorAuthority,
+      })
+    const { settlementAccount: lastEpochSettlement } =
+      await executeInitSettlement({
+        configAccount,
+        program,
+        provider,
+        voteAccount,
+        operatorAuthority,
+        currentEpoch: createdFor,
+        maxTotalClaim,
+      })
+    const { settlementAccount: expiredSettlement } =
+      await executeInitSettlement({
+        configAccount,
+        program,
+        provider,
+        voteAccount,
+        operatorAuthority,
+        currentEpoch: createdFor,
+        maxTotalClaim,
+      })
+    const stakeAtBoundary = await fundStake()
+    const stakeAfterExpiry = await fundStake()
+
+    warpToEpoch(provider, createdFor + BigInt(epochsToClaimSettlement))
+    const boundary = await fundIx(lastEpochSettlement, stakeAtBoundary)
+    await provider.sendIx(
+      [signer(boundary.splitStakeAccount), operatorAuthority],
+      boundary.instruction,
+    )
+    expect(
+      (await getSettlement(program, lastEpochSettlement)).lamportsFunded,
+    ).toEqual(maxTotalClaim * 2 - stakeAccountMinimalAmount)
+
+    await warpToNextEpoch(provider)
+    const expiredBefore =
+      await provider.connection.getAccountInfo(stakeAfterExpiry)
+    const expired = await fundIx(expiredSettlement, stakeAfterExpiry)
+    try {
+      await provider.sendIx(
+        [signer(expired.splitStakeAccount), operatorAuthority],
+        expired.instruction,
+      )
+      throw new Error('failure expected; settlement expired')
+    } catch (e) {
+      verifyError(e, Errors, 6023, 'expired')
+    }
+    expect(
+      (await getSettlement(program, expiredSettlement)).lamportsFunded,
+    ).toEqual(0)
+    expect(await provider.connection.getAccountInfo(stakeAfterExpiry)).toEqual(
+      expiredBefore,
+    )
+
+    const { instruction: initIx, settlementAccount: initExpired } =
+      await initSettlementInstruction({
+        program,
+        configAccount,
+        operatorAuthority,
+        voteAccount,
+        merkleRoot: Buffer.alloc(32, 7),
+        maxMerkleNodes: 1,
+        maxTotalClaim,
+        epoch: createdFor,
+        rentCollector: rentCollector.publicKey,
+      })
+    const initAndFund = await fundIx(initExpired, stakeAfterExpiry)
+    try {
+      await provider.sendIx(
+        [signer(initAndFund.splitStakeAccount), operatorAuthority],
+        initIx,
+        initAndFund.instruction,
+      )
+      throw new Error('failure expected; settlement expired')
+    } catch (e) {
+      verifyError(e, Errors, 6023, 'expired')
+    }
+    await assertNotExist(provider, initExpired)
   })
 
   it('fund settlement with deactivated stake', async () => {

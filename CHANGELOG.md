@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file. See [standa
 - `fund_settlement` and `fund_bond` log the funded lamports
 - `init_withdraw_request`, `claim_withdraw_request`, `cancel_withdraw_request` and `configure_bond` no longer return `InvalidVoteAccountProgramId` (6004); the bond authority can act when the vote account is closed
 - New error `ArithmeticOverflow` (6085), appended last; `fund_settlement` returns it instead of panicking when `max_total_claim` overflows its amount math
+- `fund_settlement` returns `SettlementExpired` (6023) for a settlement past its claim window
 
 ## contract release v2.3.0 (2026-10-30)
 
