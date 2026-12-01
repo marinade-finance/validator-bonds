@@ -26,8 +26,11 @@ import { claimWithdrawRequestInstruction } from '../../src/instructions/claimWit
 import { getSecureRandomInt } from '../utils/helpers'
 import {
   authorizeStakeAccount,
-  delegatedStakeAccount,
+  CLOSED_VOTE_VARIANTS,
   createInitializedStakeAccount,
+  createVoteAccount,
+  delegatedStakeAccount,
+  setVoteAccountVariant,
 } from '../utils/staking'
 import {
   executeInitBondInstruction,
@@ -656,6 +659,87 @@ describe('Validator Bonds claim withdraw request', () => {
       verifyError(e, Errors, 6028, 'already funded to a settlement')
     }
   })
+
+  it.each(CLOSED_VOTE_VARIANTS)(
+    'bond authority claims withdraw request with %s vote account',
+    async variant => {
+      const voteKeypair = Keypair.generate()
+      const { authorizedWithdrawer, validatorIdentity: identity } =
+        await createVoteAccount({ provider, voteAccount: voteKeypair })
+      const { bondAccount, bondAuthority: authority } =
+        await executeInitBondInstruction({
+          program,
+          provider,
+          configAccount,
+          voteAccount: voteKeypair.publicKey,
+          validatorIdentity: identity,
+        })
+      const requestedAmount = 2 * LAMPORTS_PER_SOL
+      const { stakeAccount } = await delegateAndFund({
+        program,
+        provider,
+        lamports: requestedAmount,
+        voteAccount: voteKeypair.publicKey,
+        bondAccount,
+      })
+      const { withdrawRequestAccount } =
+        await executeInitWithdrawRequestInstruction({
+          program,
+          provider,
+          bondAccount,
+          validatorIdentity: identity,
+          amount: requestedAmount,
+        })
+      await setVoteAccountVariant({
+        provider,
+        voteAccount: voteKeypair,
+        authorizedWithdrawer,
+        variant,
+      })
+      await warpToUnlockClaiming()
+
+      const withdrawer = Keypair.generate().publicKey
+      const { instruction: identityIx, splitStakeAccount: identitySplit } =
+        await claimWithdrawRequestInstruction({
+          program,
+          authority: identity,
+          withdrawRequestAccount,
+          bondAccount,
+          stakeAccount,
+          withdrawer,
+        })
+      try {
+        await provider.sendIx([identitySplit, identity], identityIx)
+        throw new Error('failure; expected wrong authority')
+      } catch (e) {
+        verifyError(e, Errors, 6002, 'Invalid authority to operate')
+      }
+
+      const { instruction, splitStakeAccount } =
+        await claimWithdrawRequestInstruction({
+          program,
+          authority,
+          withdrawRequestAccount,
+          bondAccount,
+          stakeAccount,
+        })
+      await provider.sendIx([splitStakeAccount, authority], instruction)
+      const withdrawRequestData = await getWithdrawRequest(
+        program,
+        withdrawRequestAccount,
+      )
+      expect(withdrawRequestData.withdrawnAmount).toEqual(requestedAmount)
+      const stakeAccountData = deserializeStakeState(
+        (await provider.connection.getAccountInfo(stakeAccount))?.data,
+      )
+      expect(stakeAccountData.Stake?.meta.authorized.staker).toEqual(
+        authority.publicKey,
+      )
+      expect(stakeAccountData.Stake?.meta.authorized.withdrawer).toEqual(
+        authority.publicKey,
+      )
+    },
+  )
 
   async function warpToUnlockClaiming() {
     await warpOffsetEpoch(provider, withdrawLockupEpochs + 1)
