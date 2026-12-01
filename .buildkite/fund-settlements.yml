@@ -139,6 +139,7 @@ steps:
         --fee-payer "$$PSR_TX_FEE_WALLET" \
         --marinade-wallet "$$PSR_MARINADE_DAO_FUNDER_WALLET" \
         --rent-payer "$$PSR_RENT_PAYER_WALLET" \
+        --micro-lamports-per-cu-min "$${MICRO_LAMPORTS_PER_CU_MIN:-0}" \
         --config "$$config_pubkey" \
         $$files
     key: "fund-settlement"

@@ -56,6 +56,7 @@ steps:
         handle_command_execution "$$command_name" \
         ./target/release/$$command_name \
           --config $$address \
+          --micro-lamports-per-cu-min "$${MICRO_LAMPORTS_PER_CU_MIN:-0}" \
           --keypair "$$PSR_TX_FEE_WALLET"
       done
     key: "merge-stakes"

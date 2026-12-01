@@ -168,6 +168,7 @@ steps:
         --operator-authority "$$VALIDATOR_BONDS_OPERATOR_AUTHORITY" \
         --fee-payer "$$PSR_TX_FEE_WALLET" \
         --marinade-wallet "$$PSR_MARINADE_DAO_FUNDER_WALLET" \
+        --micro-lamports-per-cu-min "$${MICRO_LAMPORTS_PER_CU_MIN:-0}" \
         --listed-settlements ./listed-settlements.json
     artifact_paths:
       - "./report.*.json"
