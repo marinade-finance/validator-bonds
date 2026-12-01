@@ -184,9 +184,12 @@ export const VALIDATOR_BONDS_ERROR__INVALID_MARINADE_LIQUID_ACCOUNT = 0x17c2 // 
 export const VALIDATOR_BONDS_ERROR__REFUND_BOND_BALANCE_NO_EXCESS_LAMPORTS = 0x17c3 // 6083
 /** StakeAccountNotBigEnoughToFund: Stake account is not big enough to be funded to settlement */
 export const VALIDATOR_BONDS_ERROR__STAKE_ACCOUNT_NOT_BIG_ENOUGH_TO_FUND = 0x17c4 // 6084
+/** ArithmeticOverflow: Arithmetic overflow */
+export const VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW = 0x17c5 // 6085
 
 export type ValidatorBondsError =
   | typeof VALIDATOR_BONDS_ERROR__ALREADY_PAUSED
+  | typeof VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW
   | typeof VALIDATOR_BONDS_ERROR__BITMAP_INDEX_OUT_OF_BONDS
   | typeof VALIDATOR_BONDS_ERROR__BITMAP_SIZE_MISMATCH
   | typeof VALIDATOR_BONDS_ERROR__BOND_ACCOUNT_MISMATCH
@@ -276,6 +279,7 @@ let validatorBondsErrorMessages: Record<ValidatorBondsError, string> | undefined
 if (process.env['NODE_ENV'] !== 'production') {
   validatorBondsErrorMessages = {
     [VALIDATOR_BONDS_ERROR__ALREADY_PAUSED]: `Requested pause and already Paused`,
+    [VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW]: `Arithmetic overflow`,
     [VALIDATOR_BONDS_ERROR__BITMAP_INDEX_OUT_OF_BONDS]: `Bitmap index out of bounds`,
     [VALIDATOR_BONDS_ERROR__BITMAP_SIZE_MISMATCH]: `Data size mismatch for the bitmap`,
     [VALIDATOR_BONDS_ERROR__BOND_ACCOUNT_MISMATCH]: `Bond account address does not match with the stored one`,

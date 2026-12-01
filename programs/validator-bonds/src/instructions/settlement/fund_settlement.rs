@@ -181,9 +181,10 @@ impl FundSettlement<'_> {
         // amount needed: "amount + rent exempt + minimal stake size" -> ensuring stake account may exist
         // NOTE: once deactivated the balance may drop only to "rent exempt" and "minimal stake size" is not needed anymore,
         //       but we want to re-activate later the left-over at the stake account thus needed to be funded with plus minimal stake size
-        let amount_needed = ctx.accounts.settlement.max_total_claim
-            - ctx.accounts.settlement.lamports_funded
-            + stake_account_min_size;
+        let amount_needed = (ctx.accounts.settlement.max_total_claim
+            - ctx.accounts.settlement.lamports_funded)
+            .checked_add(stake_account_min_size)
+            .ok_or(ErrorCode::ArithmeticOverflow)?;
         // the left-over stake account has to be capable to exist after splitting
         let left_over_splittable = amount_available > amount_needed
             && amount_available - amount_needed >= stake_account_min_size + split_stake_rent_exempt;
@@ -213,11 +214,15 @@ impl FundSettlement<'_> {
             .stake_account
             .get_lamports()
             .saturating_sub(lamports_staked);
-        let lamports_max_possible_non_delegated = ctx.accounts.settlement.max_total_claim
-            - ctx.accounts.settlement.lamports_funded
-            + stake_meta.rent_exempt_reserve;
-        let lamports_above_needed =
-            amount_available.saturating_sub(amount_needed + split_stake_rent_exempt);
+        let lamports_max_possible_non_delegated = (ctx.accounts.settlement.max_total_claim
+            - ctx.accounts.settlement.lamports_funded)
+            .checked_add(stake_meta.rent_exempt_reserve)
+            .ok_or(ErrorCode::ArithmeticOverflow)?;
+        let lamports_above_needed = amount_available.saturating_sub(
+            amount_needed
+                .checked_add(split_stake_rent_exempt)
+                .ok_or(ErrorCode::ArithmeticOverflow)?,
+        );
         let lamports_to_transfer = lamports_non_delegated
             .saturating_sub(lamports_max_possible_non_delegated)
             .min(lamports_above_needed);
@@ -431,7 +436,12 @@ impl FundSettlement<'_> {
             None,
         )?;
 
-        ctx.accounts.settlement.lamports_funded += funding_amount;
+        ctx.accounts.settlement.lamports_funded = ctx
+            .accounts
+            .settlement
+            .lamports_funded
+            .checked_add(funding_amount)
+            .ok_or(ErrorCode::ArithmeticOverflow)?;
 
         msg!(
             "Funded {} lamports to settlement {} of epoch {}",

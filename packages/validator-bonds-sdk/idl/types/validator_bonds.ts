@@ -3899,6 +3899,11 @@ export type ValidatorBonds = {
       "code": 6084,
       "name": "stakeAccountNotBigEnoughToFund",
       "msg": "Stake account is not big enough to be funded to settlement"
+    },
+    {
+      "code": 6085,
+      "name": "arithmeticOverflow",
+      "msg": "Arithmetic overflow"
     }
   ],
   "types": [

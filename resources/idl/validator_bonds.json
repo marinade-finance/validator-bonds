@@ -3893,6 +3893,11 @@
       "code": 6084,
       "name": "StakeAccountNotBigEnoughToFund",
       "msg": "Stake account is not big enough to be funded to settlement"
+    },
+    {
+      "code": 6085,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow"
     }
   ],
   "types": [

@@ -563,6 +563,48 @@ describe('Validator Bonds fund settlement', () => {
     await assertNotExist(provider, pubkey(splitStakeAccount))
   })
 
+  it('cannot fund a settlement whose max total claim overflows', async () => {
+    const stakeLamports = LAMPORTS_PER_SOL * 2
+    const { stakeAccount } = await delegateAndFund({
+      program,
+      provider,
+      voteAccount,
+      bondAccount,
+      lamports: stakeLamports,
+    })
+    const { settlementAccount } = await executeInitSettlement({
+      configAccount,
+      program,
+      provider,
+      voteAccount,
+      operatorAuthority,
+      currentEpoch: await currentEpoch(provider),
+      maxTotalClaim: new BN('18446744073709551615'),
+    })
+    const stakeBefore = await provider.connection.getAccountInfo(stakeAccount)
+
+    const { instruction, splitStakeAccount } = await fundSettlementInstruction({
+      program,
+      settlementAccount,
+      stakeAccount,
+    })
+    try {
+      await provider.sendIx(
+        [signer(splitStakeAccount), operatorAuthority],
+        instruction,
+      )
+      throw new Error('failure expected; arithmetic overflow')
+    } catch (e) {
+      verifyError(e, Errors, 6085, 'Arithmetic overflow')
+    }
+    expect(
+      (await getSettlement(program, settlementAccount)).lamportsFunded,
+    ).toEqual(0)
+    expect(await provider.connection.getAccountInfo(stakeAccount)).toEqual(
+      stakeBefore,
+    )
+  })
+
   it('fund settlement with deactivated stake', async () => {
     const maxTotalClaim = LAMPORTS_PER_SOL * 2
     const { settlementAccount } = await executeInitSettlement({
