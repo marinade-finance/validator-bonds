@@ -4119,6 +4119,10 @@ export type ValidatorBonds = {
           {
             "name": "authority",
             "type": "pubkey"
+          },
+          {
+            "name": "settlementEpoch",
+            "type": "u64"
           }
         ]
       }
@@ -4298,6 +4302,10 @@ export type ValidatorBonds = {
           {
             "name": "index",
             "type": "u64"
+          },
+          {
+            "name": "settlementEpoch",
+            "type": "u64"
           }
         ]
       }
@@ -4416,6 +4424,10 @@ export type ValidatorBonds = {
           },
           {
             "name": "currentEpoch",
+            "type": "u64"
+          },
+          {
+            "name": "settlementEpoch",
             "type": "u64"
           }
         ]
@@ -5096,6 +5108,10 @@ export type ValidatorBonds = {
           },
           {
             "name": "splitRentAmount",
+            "type": "u64"
+          },
+          {
+            "name": "settlementEpoch",
             "type": "u64"
           }
         ]

@@ -52,6 +52,7 @@ export type ClaimSettlementV2EventEvent = {
   stakeAccountStaker: Address
   amount: bigint
   index: bigint
+  settlementEpoch: bigint
 }
 
 export type ClaimSettlementV2EventEventArgs = {
@@ -63,6 +64,7 @@ export type ClaimSettlementV2EventEventArgs = {
   stakeAccountStaker: Address
   amount: number | bigint
   index: number | bigint
+  settlementEpoch: number | bigint
 }
 
 /** Gets the encoder for {@link ClaimSettlementV2EventEventArgs} event data. */
@@ -77,6 +79,7 @@ export function getClaimSettlementV2EventEventEncoder(): FixedSizeEncoder<ClaimS
       ['stakeAccountStaker', getAddressEncoder()],
       ['amount', getU64Encoder()],
       ['index', getU64Encoder()],
+      ['settlementEpoch', getU64Encoder()],
     ]),
     [getConstantEncoder(CLAIM_SETTLEMENT_V2_EVENT_EVENT_DISCRIMINATOR)],
   )
@@ -94,6 +97,7 @@ export function getClaimSettlementV2EventEventDecoder(): FixedSizeDecoder<ClaimS
       ['stakeAccountStaker', getAddressDecoder()],
       ['amount', getU64Decoder()],
       ['index', getU64Decoder()],
+      ['settlementEpoch', getU64Decoder()],
     ]),
     [getConstantDecoder(CLAIM_SETTLEMENT_V2_EVENT_EVENT_DISCRIMINATOR)],
   )

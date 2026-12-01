@@ -56,6 +56,7 @@ export type CancelSettlementEventEvent = {
   splitRentRefund: Option<Address>
   rentCollector: Address
   authority: Address
+  settlementEpoch: bigint
 }
 
 export type CancelSettlementEventEventArgs = {
@@ -71,6 +72,7 @@ export type CancelSettlementEventEventArgs = {
   splitRentRefund: OptionOrNullable<Address>
   rentCollector: Address
   authority: Address
+  settlementEpoch: number | bigint
 }
 
 /** Gets the encoder for {@link CancelSettlementEventEventArgs} event data. */
@@ -89,6 +91,7 @@ export function getCancelSettlementEventEventEncoder(): Encoder<CancelSettlement
       ['splitRentRefund', getOptionEncoder(getAddressEncoder())],
       ['rentCollector', getAddressEncoder()],
       ['authority', getAddressEncoder()],
+      ['settlementEpoch', getU64Encoder()],
     ]),
     [getConstantEncoder(CANCEL_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )
@@ -110,6 +113,7 @@ export function getCancelSettlementEventEventDecoder(): Decoder<CancelSettlement
       ['splitRentRefund', getOptionDecoder(getAddressDecoder())],
       ['rentCollector', getAddressDecoder()],
       ['authority', getAddressDecoder()],
+      ['settlementEpoch', getU64Decoder()],
     ]),
     [getConstantDecoder(CANCEL_SETTLEMENT_EVENT_EVENT_DISCRIMINATOR)],
   )

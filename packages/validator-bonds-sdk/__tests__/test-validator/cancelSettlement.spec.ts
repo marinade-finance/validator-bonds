@@ -49,6 +49,7 @@ describe('Validator Bonds cancel settlement', () => {
   })
 
   it('cancel settlement', async () => {
+    const epoch = (await provider.connection.getEpochInfo()).epoch + 100
     const { settlementAccount, rentCollector, maxMerkleNodes, maxTotalClaim } =
       await executeInitSettlement({
         configAccount,
@@ -56,6 +57,7 @@ describe('Validator Bonds cancel settlement', () => {
         provider,
         voteAccount,
         operatorAuthority,
+        currentEpoch: epoch,
       })
 
     const tx = await transaction(provider)
@@ -77,6 +79,7 @@ describe('Validator Bonds cancel settlement', () => {
     const e = assertEvent(events, CANCEL_SETTLEMENT_EVENT)
     expect(e.settlement).toEqual(settlementAccount)
     expect(e.bond).toEqual(bondAccount)
+    expect(e.settlementEpoch).toEqual(epoch)
     expect(e.lamportsClaimed).toEqual(0)
     expect(e.lamportsFunded).toEqual(0)
     expect(e.merkleNodesClaimed).toEqual(0)
