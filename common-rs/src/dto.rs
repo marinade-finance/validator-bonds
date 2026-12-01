@@ -1,7 +1,7 @@
 use crate::constants::{MARINADE_CONFIG_ADDRESS, MARINADE_INSTITUTIONAL_CONFIG_ADDRESS};
 use anchor_client::anchor_lang::prelude::Pubkey;
 use anyhow::bail;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -68,7 +68,8 @@ pub struct CollectedStakeRecord {
     pub activating: u64,
     pub deactivating: u64,
     pub stake_accounts: u32,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
 }
 
 /// Which bond paid a validator's direct-staking claims, or that none could. Modelled as an enum so
@@ -108,7 +109,8 @@ pub struct DirectStakingAllocationRecord {
     pub institutional_bonds_epoch: Option<u64>,
     #[serde(flatten)]
     pub outcome: AllocationOutcome,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -123,7 +125,8 @@ pub struct ValidatorBondRecord {
     pub effective_amount: Decimal,
     pub remaining_witdraw_request_amount: Decimal,
     pub remainining_settlement_claim_amount: Decimal,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
     pub bond_type: BondType,
     pub inflation_commission_bps: Option<i64>,
     pub mev_commission_bps: Option<i64>,
@@ -133,11 +136,10 @@ pub struct ValidatorBondRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use rust_decimal_macros::dec;
 
-    fn stamp() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 9, 8, 12, 0, 0).unwrap()
+    fn stamp() -> Timestamp {
+        "2026-09-08T12:00:00Z".parse().unwrap()
     }
 
     fn record(outcome: AllocationOutcome) -> DirectStakingAllocationRecord {
@@ -218,7 +220,7 @@ mod tests {
         }
     }
 
-    type Ts = DateTime<Utc>;
+    type Ts = Timestamp;
 
     fn ts(s: &str) -> Ts {
         s.parse().unwrap()

@@ -284,7 +284,6 @@ fn exposure_bps(claims_amount: u64, effective_amount: Decimal) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use rust_decimal_macros::dec;
     use settlement_common::protected_events::ProtectedEvent;
     use settlement_common::settlement_collection::{SettlementFunder, SettlementReason};
@@ -344,7 +343,7 @@ mod tests {
             effective_amount,
             remaining_witdraw_request_amount: Decimal::ZERO,
             remainining_settlement_claim_amount: Decimal::ZERO,
-            updated_at: Utc::now(),
+            updated_at: jiff::Timestamp::now(),
             bond_type,
             inflation_commission_bps: None,
             mev_commission_bps: None,

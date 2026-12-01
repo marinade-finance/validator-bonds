@@ -145,7 +145,7 @@ mod tests {
         assert_logged_and_not_retried(&error);
     }
 
-    type Ts = chrono::DateTime<chrono::Utc>;
+    type Ts = jiff::Timestamp;
 
     fn ts(s: &str) -> Ts {
         s.parse().unwrap()

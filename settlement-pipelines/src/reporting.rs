@@ -1,6 +1,5 @@
 use crate::arguments::{ReportFormat, ReportOpts};
 use anyhow::format_err;
-use chrono::Utc;
 use log::{error, info};
 use serde::Serialize;
 use solana_sdk::pubkey::Pubkey;
@@ -624,7 +623,7 @@ pub async fn with_reporting_ext<T: ReportSerializable>(
 
     let report_summary = ReportSummary {
         command: report_handler.reportable.command_name().to_string(),
-        timestamp: Utc::now().to_rfc3339(),
+        timestamp: jiff::Timestamp::now().to_string(),
         status: status.clone(),
         summary,
         errors,

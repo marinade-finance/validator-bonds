@@ -122,7 +122,7 @@ pub async fn handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use jiff::Timestamp;
     use validator_bonds_common::dto::{BondType, CollectedStakeRecord};
 
     fn sol(amount: u64) -> u64 {
@@ -146,7 +146,7 @@ mod tests {
             effective_amount: Decimal::from(effective_lamports),
             remaining_witdraw_request_amount: Decimal::ZERO,
             remainining_settlement_claim_amount: Decimal::ZERO,
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
             bond_type,
             inflation_commission_bps: None,
             mev_commission_bps: None,
@@ -187,7 +187,7 @@ mod tests {
         CollectedStakeSnapshot {
             epoch: 1027,
             slot: 443_966_005,
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
             records: entries
                 .iter()
                 .map(
@@ -201,7 +201,7 @@ mod tests {
                         activating: *activating,
                         deactivating: 0,
                         stake_accounts: 2,
-                        updated_at: Utc::now(),
+                        updated_at: Timestamp::now(),
                     },
                 )
                 .collect(),

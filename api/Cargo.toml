@@ -16,9 +16,9 @@ path = "src/bin/cli.rs"
 anyhow = { workspace = true }
 axum = "0.8.8"
 clap = { workspace = true }
-chrono = { workspace = true }
 env_logger = { workspace = true }
 gcp-bigquery-client = { workspace = true }
+jiff = { workspace = true }
 log = { workspace = true }
 merkle-tree = { workspace = true }
 prometheus = "0.14.0"

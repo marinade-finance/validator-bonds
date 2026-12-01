@@ -16,7 +16,7 @@ serde = { workspace = true }
 serde_yaml = { workspace = true }
 solana-sdk = { workspace = true }
 tokio = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 solana-client = { workspace = true }
 solana-commitment-config = { workspace = true }
 rust_decimal = { workspace = true, features = ["serde-float"] }

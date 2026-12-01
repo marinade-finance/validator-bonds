@@ -1,6 +1,6 @@
 use super::common::{pg_transient, read_yaml_input, CommonStoreOptions};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use openssl::ssl::{SslConnector, SslMethod};
 use postgres_openssl::MakeTlsConnector;
 use std::collections::{BTreeMap, HashMap};
@@ -17,7 +17,7 @@ pub type MarinadeStakeByVoteAccount = HashMap<String, u64>;
 pub struct CollectedStakeSnapshot {
     pub epoch: u64,
     pub slot: u64,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
     pub records: Vec<CollectedStakeRecord>,
 }
 
@@ -277,12 +277,10 @@ pub async fn store_collected_stake(options: CommonStoreOptions) -> anyhow::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
-
-    // Fixed, not `Utc::now()`: two records of one run carry the very same stamp, and the check
+    // Fixed, not `Timestamp::now()`: two records of one run carry the very same stamp, and the check
     // under test is what rejects them when they do not.
-    fn stamp(seconds: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 8, 10, 12, 0, seconds).unwrap()
+    fn stamp(seconds: u32) -> Timestamp {
+        format!("2026-08-10T12:00:{seconds:02}Z").parse().unwrap()
     }
 
     fn record(epoch: u64) -> CollectedStakeRecord {

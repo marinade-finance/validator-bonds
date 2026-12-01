@@ -7,7 +7,7 @@ use crate::repositories::collected_stake::{
 };
 use axum::extract::{Query, State};
 use axum::Json;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use solana_sdk::pubkey::Pubkey;
 use std::collections::BTreeMap;
@@ -68,7 +68,9 @@ pub struct AuthorityTotal {
 pub struct CollectedStakeResponse {
     epoch: u64,
     slot: u64,
-    updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "validator_bonds_common::timefmt::serialize_utc")]
+    #[schema(value_type = String, format = DateTime)]
+    updated_at: Timestamp,
     totals: Vec<AuthorityTotal>,
     validators: Vec<ValidatorStake>,
 }
@@ -320,7 +322,7 @@ mod tests {
             activating: 1,
             deactivating: 2,
             stake_accounts: 3,
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
         }
     }
 
@@ -328,7 +330,7 @@ mod tests {
         build_response(CollectedStakeSnapshot {
             epoch: 1014,
             slot: 438413520,
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
             records,
         })
     }
