@@ -53,6 +53,17 @@ const UNKNOWN_NOTIFICATIONS_API = {
   env: { ...process.env, NOTIFICATIONS_API_URL: 'unknown' },
 }
 
+// 32-slot test epochs can roll over between the transaction and the epoch read
+function expectEpochInRange(
+  epoch: number,
+  epochBefore: number,
+  epochAfter: number,
+): number {
+  expect(epoch).toBeGreaterThanOrEqual(epochBefore)
+  expect(epoch).toBeLessThanOrEqual(epochAfter)
+  return epoch
+}
+
 beforeAll(() => {
   extendJestWithShellMatchers()
 })
@@ -666,6 +677,7 @@ describe('Show command using CLI', () => {
       }),
     })
 
+    const epochBeforeInit = (await provider.connection.getEpochInfo()).epoch
     const { withdrawRequestAccount } =
       await executeInitWithdrawRequestInstruction({
         program,
@@ -678,6 +690,11 @@ describe('Show command using CLI', () => {
     const withdrawRequestData = await getWithdrawRequest(
       program,
       withdrawRequestAccount,
+    )
+    const withdrawRequestEpoch = expectEpochInRange(
+      withdrawRequestData.epoch.toNumber(),
+      epochBeforeInit,
+      (await provider.connection.getEpochInfo()).epoch,
     )
     const withdrawRequestAmount = withdrawRequestData.requestedAmount.toNumber()
 
@@ -699,7 +716,7 @@ describe('Show command using CLI', () => {
         account: {
           voteAccount: withdrawRequestData.voteAccount.toBase58(),
           bond: bondAccount.toBase58(),
-          epoch: (await provider.connection.getEpochInfo()).epoch,
+          epoch: withdrawRequestEpoch,
           requestedAmount: `${withdrawRequestAmount / LAMPORTS_PER_SOL} SOLs`,
           withdrawnAmount: '0 SOL',
         },
@@ -878,6 +895,7 @@ describe('Show command using CLI', () => {
     )
       .div(bnLamportsPerSol)
       .toNumber()
+    const epochBeforeInit2 = (await provider.connection.getEpochInfo()).epoch
     const { withdrawRequestAccount: toWithdrawRequestAcc } =
       await executeInitWithdrawRequestInstruction({
         program,
@@ -887,7 +905,13 @@ describe('Show command using CLI', () => {
         validatorIdentity,
         amount: U64_MAX,
       })
-    const epoch2 = (await provider.connection.getEpochInfo()).epoch
+    const epoch2 = expectEpochInRange(
+      (
+        await getWithdrawRequest(program, toWithdrawRequestAcc)
+      ).epoch.toNumber(),
+      epochBeforeInit2,
+      (await provider.connection.getEpochInfo()).epoch,
+    )
     await waitForNextEpoch(provider.connection, 15)
     const { instruction, splitStakeAccount } =
       await claimWithdrawRequestInstruction({
