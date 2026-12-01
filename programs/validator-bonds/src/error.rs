@@ -263,4 +263,7 @@ pub enum ErrorCode {
 
     #[msg("Arithmetic overflow")]
     ArithmeticOverflow, // 6085 0x17c5
+
+    #[msg("Settlement epoch is in the future")]
+    SettlementEpochInFuture, // 6086 0x17c6
 }

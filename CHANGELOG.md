@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file. See [standa
 - `init_withdraw_request`, `claim_withdraw_request`, `cancel_withdraw_request` and `configure_bond` no longer return `InvalidVoteAccountProgramId` (6004); the bond authority can act when the vote account is closed
 - New error `ArithmeticOverflow` (6085), appended last; `fund_settlement` returns it instead of panicking when `max_total_claim` overflows its amount math
 - `fund_settlement` returns `SettlementExpired` (6023) for a settlement past its claim window
+- New error `SettlementEpochInFuture` (6086), appended last; `init_settlement` rejects an epoch after the current one
 
 ## contract release v2.3.0 (2026-10-30)
 

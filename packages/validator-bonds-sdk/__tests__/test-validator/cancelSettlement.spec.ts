@@ -13,7 +13,7 @@ import {
   executeInitConfigInstruction,
   executeInitSettlement,
 } from '../utils/testTransactions'
-import { initTest } from '../utils/testValidator'
+import { initTest, previousEpoch } from '../utils/testValidator'
 
 import type { ValidatorBondsProgram } from '../../src'
 import type { AnchorExtendedProvider } from '@marinade.finance/anchor-common'
@@ -49,7 +49,7 @@ describe('Validator Bonds cancel settlement', () => {
   })
 
   it('cancel settlement', async () => {
-    const epoch = (await provider.connection.getEpochInfo()).epoch + 100
+    const epoch = await previousEpoch(provider.connection)
     const { settlementAccount, rentCollector, maxMerkleNodes, maxTotalClaim } =
       await executeInitSettlement({
         configAccount,

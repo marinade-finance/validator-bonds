@@ -1,5 +1,6 @@
 import * as anchor from '@coral-xyz/anchor'
 import { AnchorExtendedProvider } from '@marinade.finance/anchor-common'
+import { waitForNextEpoch } from '@marinade.finance/web3js-1x'
 import { Connection } from '@solana/web3.js'
 
 import { getProgram } from '../../src'
@@ -50,4 +51,12 @@ export function getAnchorWalletPath(): string {
     )
   }
   return walletPath
+}
+
+/** Epoch before the current one, a settlement epoch that `init_settlement` accepts and the clock never equals. */
+export async function previousEpoch(connection: Connection): Promise<number> {
+  while ((await connection.getEpochInfo()).epoch < 1) {
+    await waitForNextEpoch(connection, 15)
+  }
+  return (await connection.getEpochInfo()).epoch - 1
 }
