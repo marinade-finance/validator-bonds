@@ -114,10 +114,6 @@ mod tests {
         assert_eq!(pick_client_ip(Some("garbage"), None), None);
     }
 
-    // Pins current behavior: with no `cf-connecting-ip` header and no `ConnectInfo`
-    // extension, the extractor errors (tower_governor renders 500) rather than
-    // failing open. Unreachable in production — the server is served via
-    // `into_make_service_with_connect_info`, so `ConnectInfo` is always present.
     fn key(ip: &str) -> IpAddr {
         rate_limit_key(ip.parse().unwrap())
     }
@@ -162,6 +158,10 @@ mod tests {
         );
     }
 
+    // Pins current behavior: with no `cf-connecting-ip` header and no `ConnectInfo`
+    // extension, the extractor errors (tower_governor renders 500) rather than
+    // failing open. Unreachable in production — the server is served via
+    // `into_make_service_with_connect_info`, so `ConnectInfo` is always present.
     #[test]
     fn extract_errors_when_no_ip_available() {
         let req = axum::http::Request::builder().body(()).unwrap();

@@ -1,4 +1,4 @@
-use super::common::{pg_transient, postgres_tls_config, read_yaml_input, CommonStoreOptions};
+use super::common::{pg_transient, postgres_connect, read_yaml_input, CommonStoreOptions};
 
 use jiff::Timestamp;
 use std::collections::{BTreeMap, HashMap};
@@ -201,15 +201,7 @@ pub async fn store_collected_stake(options: CommonStoreOptions) -> anyhow::Resul
     let records: Vec<CollectedStakeRecord> = read_yaml_input(&options.input_path)?;
     let epoch = collection_epoch(&records).map_err(CliError::critical)?;
 
-    let (config, connector) =
-        postgres_tls_config(&options.postgres_url, &options.postgres_ssl_root_cert)
-            .map_err(CliError::critical)?;
-    let (mut psql_client, psql_conn) = config.connect(connector).await.map_err(pg_transient)?;
-    tokio::spawn(async move {
-        if let Err(err) = psql_conn.await {
-            log::error!("PSQL connection terminated: {err}");
-        }
-    });
+    let mut psql_client = postgres_connect(&options).await?;
 
     let tx = psql_client.transaction().await.map_err(pg_transient)?;
 

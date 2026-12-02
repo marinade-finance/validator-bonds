@@ -4,6 +4,7 @@ use postgres_openssl::MakeTlsConnector;
 use serde::de::DeserializeOwned;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::error::SqlState;
+use tokio_postgres::Client;
 use validator_bonds_common::cli_result::CliError;
 
 /// Every store reads its input this way, because `CliResult` logs only what downcasts to a
@@ -84,6 +85,19 @@ pub fn postgres_tls_config(
     ))
 }
 
+pub async fn postgres_connect(options: &CommonStoreOptions) -> anyhow::Result<Client> {
+    let (config, connector) =
+        postgres_tls_config(&options.postgres_url, &options.postgres_ssl_root_cert)
+            .map_err(CliError::critical)?;
+    let (psql_client, psql_conn) = config.connect(connector).await.map_err(pg_transient)?;
+    tokio::spawn(async move {
+        if let Err(err) = psql_conn.await {
+            log::error!("PSQL connection terminated: {err}");
+        }
+    });
+    Ok(psql_client)
+}
+
 fn require_tls(postgres_url: &str) -> anyhow::Result<tokio_postgres::Config> {
     let mut config: tokio_postgres::Config = postgres_url.parse()?;
     config.ssl_mode(SslMode::Require);
@@ -105,6 +119,7 @@ pub struct CommonStoreOptions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use validator_bonds_common::dto::CollectedStakeRecord;
 
     #[test]
     fn sslmode_is_forced_to_require() {
@@ -126,7 +141,6 @@ mod tests {
     fn an_invalid_url_is_an_error() {
         assert!(require_tls("postgresql://u:p@localhost:notaport/db").is_err());
     }
-    use validator_bonds_common::dto::CollectedStakeRecord;
 
     fn temp_file(name: &str, content: &[u8]) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!("validator-bonds-test-{name}"));

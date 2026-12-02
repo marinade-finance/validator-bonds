@@ -116,7 +116,7 @@ pub async fn readyz(
             .await
             .map_err(|error| error.to_string())
     };
-    match tokio::time::timeout(std::time::Duration::from_secs(2), query).await {
+    match tokio::time::timeout(crate::context::READINESS_STATEMENT_TIMEOUT, query).await {
         Ok(Ok(_)) => StatusCode::OK,
         Ok(Err(err)) => {
             log::warn!("readyz DB connectivity check failed: {err}");

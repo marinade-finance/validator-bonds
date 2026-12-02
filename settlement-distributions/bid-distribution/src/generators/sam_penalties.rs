@@ -1,5 +1,5 @@
 use crate::sam_meta::ValidatorSamMeta;
-use crate::settlement_config::{FeeConfig, FeePercentages, SettlementConfig};
+use crate::settlement_config::{FeeConfig, SettlementConfig};
 use anyhow::{anyhow, ensure};
 use log::info;
 use rust_decimal::prelude::*;
@@ -44,8 +44,6 @@ pub fn generate_penalty_settlements(
 ) -> anyhow::Result<(Vec<Settlement>, SkippedValidators)> {
     info!("Generating penalty settlements...");
 
-    let bid_fee_percentages = fee_config.fee_percentages();
-
     let mut penalty_settlement_collection = vec![];
     let mut skipped_validators: SkippedValidators = vec![];
 
@@ -57,7 +55,6 @@ pub fn generate_penalty_settlements(
             blacklist_penalty_config,
             bond_risk_fee_config,
             fee_config,
-            &bid_fee_percentages,
             stake_authority_filter,
         ) {
             Ok(settlements) => penalty_settlement_collection.extend(settlements),
@@ -70,7 +67,6 @@ pub fn generate_penalty_settlements(
     Ok((penalty_settlement_collection, skipped_validators))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn penalties_for_validator(
     validator: &ValidatorSamMeta,
     stake_meta_index: &StakeMetaIndex,
@@ -78,9 +74,9 @@ fn penalties_for_validator(
     blacklist_penalty_config: &SettlementConfig,
     bond_risk_fee_config: &SettlementConfig,
     fee_config: &FeeConfig,
-    bid_fee_percentages: &FeePercentages,
     stake_authority_filter: &dyn Fn(&Pubkey) -> bool,
 ) -> anyhow::Result<Vec<Settlement>> {
+    let bid_fee_percentages = fee_config.fee_percentages();
     let mut settlements = vec![];
     if let Some(grouped_stake_metas) =
         stake_meta_index.iter_grouped_stake_metas(&validator.vote_account)

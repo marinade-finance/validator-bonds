@@ -54,7 +54,7 @@ pub fn generate_psr_settlements(
             protected_event_collection,
             stake_authority_filter,
             settlement_config,
-        )?;
+        );
         settlements.extend(config_settlements);
         skipped_validators.extend(config_skipped);
     }
@@ -66,7 +66,7 @@ fn generate_psr_settlements_for_config(
     protected_event_collection: &ProtectedEventCollection,
     stake_authority_filter: &dyn Fn(&Pubkey) -> bool,
     settlement_config: &PsrSettlementConfig,
-) -> anyhow::Result<(Vec<Settlement>, SkippedValidators)> {
+) -> (Vec<Settlement>, SkippedValidators) {
     info!("Generating settlement claim collection type {settlement_config:?}...");
 
     let protected_event_matcher = build_protected_event_matcher(settlement_config);
@@ -93,7 +93,7 @@ fn generate_psr_settlements_for_config(
             )),
         }
     }
-    Ok((settlement_claim_collections, skipped_validators))
+    (settlement_claim_collections, skipped_validators)
 }
 
 fn settle_protected_event(
