@@ -398,6 +398,15 @@ async fn reset_stake_accounts(
                 withdraws.insert(id, (reset_data.settlement, reset_data.epoch, lamports));
             }
             ResetAction::Reset(settlement_vote_account) => {
+                let deactivated = matches!(&stake_state, StakeStateV2::Stake(_, stake, _) if stake.delegation.deactivation_epoch != u64::MAX);
+                if deactivated && lamports < minimal_stake_lamports {
+                    info!(
+                        "Stake account {stake_pubkey} (settlement {}) balance {} is below the minimum stake size {}; the reset returns it to the bond undelegated",
+                        reset_data.settlement,
+                        build_balance_message(lamports, false, false),
+                        build_balance_message(minimal_stake_lamports, false, false),
+                    );
+                }
                 let req = program
                     .request()
                     .accounts(validator_bonds::accounts::ResetStake {
