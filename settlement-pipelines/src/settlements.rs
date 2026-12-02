@@ -312,8 +312,7 @@ pub async fn obtain_settlement_closing_refunds(
     })
 }
 
-/// The largest unlocked, fully deactivated account delegated to the bond's vote account
-/// that can pay the split rent refund and stay rent exempt; ties go to the lowest pubkey.
+/// Largest unlocked, fully deactivated account of the bond's vote account; ties: lowest pubkey.
 pub fn pick_split_rent_refund_account(
     stake_accounts: &CollectedStakeAccounts,
     vote_account: &Pubkey,

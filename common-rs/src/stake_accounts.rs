@@ -174,9 +174,7 @@ pub enum SettlementSource {
     Deactivated,
 }
 
-/// Whether a stake account can pay claims of a settlement of the given vote account's bond.
-/// @returns `Initialized` for unlocked undelegated stake, `Deactivated` for unlocked stake
-/// delegated to `vote_account` with nothing effective or activating, `None` otherwise
+/// How a stake account can pay claims of a settlement of the vote account's bond, if at all.
 pub fn settlement_source(
     stake: &StakeStateV2,
     vote_account: &Pubkey,
@@ -219,9 +217,7 @@ pub fn filter_settlement_sources(
         .collect()
 }
 
-/// Stake accounts funded to each settlement that can pay its claims now.
-/// @param settlements pairs of (settlement, vote account of its bond)
-/// @returns Map<settlement, (lamports sum, stake accounts)>
+/// Stake accounts funded to each (settlement, vote account) that can pay its claims now.
 pub async fn obtain_claimable_stake_accounts_for_settlement(
     stake_accounts: CollectedStakeAccounts,
     config_address: &Pubkey,
