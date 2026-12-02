@@ -183,8 +183,7 @@ export function pickSplitRentRefundAccount(
 ): PublicKey | undefined {
   const deactivated = ({ account }: ProgramAccountInfo<StakeAccountParsed>) =>
     account.data.deactivationEpoch !== null &&
-    account.data.deactivationEpoch.ltn(currentEpoch) &&
-    !account.data.isCoolingDown
+    account.data.deactivationEpoch.ltn(currentEpoch)
   const balance = ({ account }: ProgramAccountInfo<StakeAccountParsed>) =>
     account.data.balanceLamports ?? new BN(0)
   return stakeAccounts

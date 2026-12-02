@@ -1,7 +1,12 @@
 import assert from 'assert'
 
 import { verifyError } from '@marinade.finance/anchor-common'
-import { createUserAndFund, pubkey, signer } from '@marinade.finance/web3js-1x'
+import {
+  createUserAndFund,
+  pubkey,
+  signer,
+  U64_MAX,
+} from '@marinade.finance/web3js-1x'
 import {
   Keypair,
   LAMPORTS_PER_SOL,
@@ -376,29 +381,32 @@ describe('Validator Bonds close settlement', () => {
   it('default refund pick prefers unlocked deactivated stake, then the largest', () => {
     const currentEpochNumber = 500
     const parsed = (
-      deactivationEpoch: number | null,
+      deactivationEpoch: BN,
       balance: number,
       isLockedUp = false,
     ): ProgramAccountInfo<StakeAccountParsed> => ({
       publicKey: Keypair.generate().publicKey,
       account: {
         data: {
-          deactivationEpoch:
-            deactivationEpoch === null ? null : new BN(deactivationEpoch),
+          deactivationEpoch,
           balanceLamports: new BN(balance),
           isLockedUp,
-          isCoolingDown: false,
+          isCoolingDown: !deactivationEpoch.eq(U64_MAX),
         } as StakeAccountParsed,
         executable: false,
         lamports: balance,
         owner: StakeProgram.programId,
       },
     })
-    const funded = parsed(currentEpochNumber - 3, 2 * LAMPORTS_PER_SOL)
-    const largerFunded = parsed(currentEpochNumber - 3, 3 * LAMPORTS_PER_SOL)
-    const active = parsed(null, 100 * LAMPORTS_PER_SOL)
-    const deactivating = parsed(currentEpochNumber, 100 * LAMPORTS_PER_SOL)
-    const locked = parsed(currentEpochNumber - 3, 100 * LAMPORTS_PER_SOL, true)
+    const deactivatedAt = new BN(currentEpochNumber - 3)
+    const funded = parsed(deactivatedAt, 2 * LAMPORTS_PER_SOL)
+    const largerFunded = parsed(deactivatedAt, 3 * LAMPORTS_PER_SOL)
+    const active = parsed(U64_MAX, 100 * LAMPORTS_PER_SOL)
+    const deactivating = parsed(
+      new BN(currentEpochNumber),
+      90 * LAMPORTS_PER_SOL,
+    )
+    const locked = parsed(deactivatedAt, 100 * LAMPORTS_PER_SOL, true)
 
     expect(
       pickSplitRentRefundAccount(
@@ -409,6 +417,9 @@ describe('Validator Bonds close settlement', () => {
     expect(
       pickSplitRentRefundAccount([active, deactivating], currentEpochNumber),
     ).toEqual(active.publicKey)
+    expect(
+      pickSplitRentRefundAccount([active, funded], currentEpochNumber),
+    ).toEqual(funded.publicKey)
     expect(
       pickSplitRentRefundAccount([locked], currentEpochNumber),
     ).toBeUndefined()
