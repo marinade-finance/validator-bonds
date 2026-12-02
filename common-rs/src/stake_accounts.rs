@@ -1,6 +1,6 @@
 use crate::cli_result::CliError;
 use agave_feature_set::reduce_stake_warmup_cooldown;
-use log::{info, warn};
+use log::{debug, info, warn};
 use solana_account_decoder::UiAccountEncoding;
 use solana_client::{
     nonblocking::rpc_client::RpcClient,
@@ -210,11 +210,24 @@ pub fn filter_settlement_sources(
         .filter(|(pubkey, _, stake)| {
             let source = settlement_source(stake, vote_account, stake_activation);
             if source.is_none() {
-                warn!("Stake account {pubkey} cannot pay claims for vote account {vote_account}, skipped");
+                if awaits_deactivation(stake, vote_account, stake_activation) {
+                    debug!("Stake account {pubkey} of vote account {vote_account} is not deactivated yet, skipped");
+                } else {
+                    warn!("Stake account {pubkey} cannot pay claims for vote account {vote_account}, skipped");
+                }
             }
             source.is_some()
         })
         .collect()
+}
+
+fn awaits_deactivation(
+    stake: &StakeStateV2,
+    vote_account: &Pubkey,
+    stake_activation: &StakeActivation,
+) -> bool {
+    matches!(stake, StakeStateV2::Stake(_, delegated, _) if delegated.delegation.voter_pubkey == *vote_account)
+        && !is_locked(stake, &stake_activation.clock)
 }
 
 /// Stake accounts funded to each (settlement, vote account) that can pay its claims now.
@@ -683,6 +696,25 @@ mod tests {
         assert_eq!(source(&stake_state(EPOCH, u64::MAX, 0)), None);
         assert_eq!(source(&initialized_state(EPOCH + 1)), None);
         assert_eq!(source(&stake_state(EPOCH - 10, EPOCH - 2, EPOCH + 1)), None);
+    }
+
+    #[test]
+    fn only_unlocked_stake_of_the_vote_account_awaits_deactivation() {
+        let awaits = |state: &StakeStateV2| {
+            awaits_deactivation(
+                state,
+                &vote_account(),
+                &activation(Some(EPOCH - 1), StakeHistory::default()),
+            )
+        };
+        assert!(awaits(&stake_state(EPOCH - 10, u64::MAX, 0)));
+        assert!(awaits(&stake_state(EPOCH - 10, EPOCH, 0)));
+        assert!(!awaits(&stake_state(EPOCH - 10, u64::MAX, EPOCH + 1)));
+        assert!(!awaits(&with_voter(
+            stake_state(EPOCH - 10, u64::MAX, 0),
+            Pubkey::new_unique()
+        )));
+        assert!(!awaits(&initialized_state(EPOCH + 1)));
     }
 
     #[test]
