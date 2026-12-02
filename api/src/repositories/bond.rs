@@ -1,8 +1,6 @@
-use super::common::{pg_transient, read_yaml_input, CommonStoreOptions};
+use super::common::{pg_transient, postgres_tls_config, read_yaml_input, CommonStoreOptions};
 use crate::dto::SqlSerializableBondType;
 
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use rust_decimal::Decimal;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -221,13 +219,10 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
     let bonds: Vec<ValidatorBondRecord> = read_yaml_input(&options.input_path)?;
     let (bond_type, epoch, incoming) = collection_totals(&bonds).map_err(CliError::retry_able)?;
 
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&options.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (mut psql_client, psql_conn) = tokio_postgres::connect(&options.postgres_url, connector)
-        .await
-        .map_err(pg_transient)?;
+    let (config, connector) =
+        postgres_tls_config(&options.postgres_url, &options.postgres_ssl_root_cert)
+            .map_err(CliError::critical)?;
+    let (mut psql_client, psql_conn) = config.connect(connector).await.map_err(pg_transient)?;
 
     tokio::spawn(async move {
         if let Err(err) = psql_conn.await {

@@ -1,6 +1,7 @@
 use anyhow::Context as _;
 use api::context::{Context, ProtectedEvents, WrappedContext};
 use api::dto::ProtectedEventRecord;
+use api::repositories::common::postgres_tls_config;
 use api::repositories::protected_events::spawn_protected_events_cache;
 use api::repositories::verified_validators as verified_validators_repo;
 use api::routes::{build_app, internal_router};
@@ -9,8 +10,6 @@ use axum::ServiceExt;
 use clap::Parser;
 use env_logger::Env;
 use log::{error, info, warn};
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -54,11 +53,9 @@ async fn main() -> anyhow::Result<()> {
 
     let params = Params::parse();
 
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&params.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (psql_client, psql_conn) = tokio_postgres::connect(&params.postgres_url, connector).await?;
+    let (config, connector) =
+        postgres_tls_config(&params.postgres_url, &params.postgres_ssl_root_cert)?;
+    let (psql_client, psql_conn) = config.connect(connector).await?;
     tokio::spawn(async move {
         if let Err(err) = psql_conn.await {
             error!("PSQL Connection error: {err}");

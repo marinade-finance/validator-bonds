@@ -1,8 +1,6 @@
-use super::common::{pg_transient, read_json_input, CommonStoreOptions};
+use super::common::{pg_transient, postgres_tls_config, read_json_input, CommonStoreOptions};
 
 use jiff::Timestamp;
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use tokio_postgres::{types::ToSql, Client, Row, Transaction};
@@ -295,13 +293,10 @@ pub async fn store_direct_staking_allocation(options: CommonStoreOptions) -> any
     // corrupted report cannot delete a good epoch on its way to failing.
     let records = report_records(&report, Timestamp::now()).map_err(CliError::critical)?;
 
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&options.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (mut psql_client, psql_conn) = tokio_postgres::connect(&options.postgres_url, connector)
-        .await
-        .map_err(pg_transient)?;
+    let (config, connector) =
+        postgres_tls_config(&options.postgres_url, &options.postgres_ssl_root_cert)
+            .map_err(CliError::critical)?;
+    let (mut psql_client, psql_conn) = config.connect(connector).await.map_err(pg_transient)?;
     tokio::spawn(async move {
         if let Err(err) = psql_conn.await {
             log::error!("PSQL connection terminated: {err}");

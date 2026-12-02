@@ -1,8 +1,6 @@
-use super::common::{pg_transient, read_yaml_input, CommonStoreOptions};
+use super::common::{pg_transient, postgres_tls_config, read_yaml_input, CommonStoreOptions};
 
 use jiff::Timestamp;
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use std::collections::{BTreeMap, HashMap};
 use tokio_postgres::{types::ToSql, Client, Row};
 use validator_bonds_common::cli_result::CliError;
@@ -203,13 +201,10 @@ pub async fn store_collected_stake(options: CommonStoreOptions) -> anyhow::Resul
     let records: Vec<CollectedStakeRecord> = read_yaml_input(&options.input_path)?;
     let epoch = collection_epoch(&records).map_err(CliError::critical)?;
 
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&options.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (mut psql_client, psql_conn) = tokio_postgres::connect(&options.postgres_url, connector)
-        .await
-        .map_err(pg_transient)?;
+    let (config, connector) =
+        postgres_tls_config(&options.postgres_url, &options.postgres_ssl_root_cert)
+            .map_err(CliError::critical)?;
+    let (mut psql_client, psql_conn) = config.connect(connector).await.map_err(pg_transient)?;
     tokio::spawn(async move {
         if let Err(err) = psql_conn.await {
             log::error!("PSQL connection terminated: {err}");

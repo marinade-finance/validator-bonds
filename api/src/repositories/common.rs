@@ -1,5 +1,8 @@
 use clap::Args;
+use openssl::ssl::{SslConnector, SslMethod};
+use postgres_openssl::MakeTlsConnector;
 use serde::de::DeserializeOwned;
+use tokio_postgres::config::SslMode;
 use tokio_postgres::error::SqlState;
 use validator_bonds_common::cli_result::CliError;
 
@@ -68,6 +71,25 @@ fn is_transient_io_kind(io: &std::io::Error) -> bool {
     )
 }
 
+/// The URL's own `sslmode` is overridden: a server that declines TLS must fail the connection.
+pub fn postgres_tls_config(
+    postgres_url: &str,
+    ssl_root_cert: &str,
+) -> anyhow::Result<(tokio_postgres::Config, MakeTlsConnector)> {
+    let mut builder = SslConnector::builder(SslMethod::tls())?;
+    builder.set_ca_file(ssl_root_cert)?;
+    Ok((
+        require_tls(postgres_url)?,
+        MakeTlsConnector::new(builder.build()),
+    ))
+}
+
+fn require_tls(postgres_url: &str) -> anyhow::Result<tokio_postgres::Config> {
+    let mut config: tokio_postgres::Config = postgres_url.parse()?;
+    config.ssl_mode(SslMode::Require);
+    Ok(config)
+}
+
 #[derive(Debug, Args)]
 pub struct CommonStoreOptions {
     #[arg(long = "input-file")]
@@ -83,6 +105,27 @@ pub struct CommonStoreOptions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sslmode_is_forced_to_require() {
+        for url in [
+            "postgresql://u:p@localhost:5432/db",
+            "postgresql://u:p@localhost:5432/db?sslmode=disable",
+            "postgresql://u:p@localhost:5432/db?sslmode=prefer",
+            "postgresql://u:p@localhost:5432/db?sslmode=require",
+        ] {
+            assert_eq!(
+                require_tls(url).unwrap().get_ssl_mode(),
+                SslMode::Require,
+                "{url}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_invalid_url_is_an_error() {
+        assert!(require_tls("postgresql://u:p@localhost:notaport/db").is_err());
+    }
     use validator_bonds_common::dto::CollectedStakeRecord;
 
     fn temp_file(name: &str, content: &[u8]) -> std::path::PathBuf {
