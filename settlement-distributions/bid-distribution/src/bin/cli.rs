@@ -284,12 +284,13 @@ fn main() -> anyhow::Result<()> {
         }
 
         info!("Generating PSR settlements...");
-        let psr_settlements = generate_psr_settlements(
+        let (psr_settlements, psr_skipped) = generate_psr_settlements(
             &stake_meta_index,
             &protected_event_collection,
             &stake_authority_filter,
             &psr_configs,
         )?;
+        skipped_validators.extend(psr_skipped);
         info!("Generated {} PSR settlements", psr_settlements.len());
         total_staker_psr_settlements = calculate_total_psr_staker_claims(&psr_settlements);
         all_settlements.extend(psr_settlements);
