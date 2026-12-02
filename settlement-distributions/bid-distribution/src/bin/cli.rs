@@ -393,7 +393,7 @@ fn main() -> anyhow::Result<()> {
 
         // Generate penalty settlements first — total_staker_penalties is needed for target_pmpe derivation.
         info!("Generating penalty settlements...");
-        let penalty_settlements = generate_penalty_settlements(
+        let (penalty_settlements, penalty_skipped) = generate_penalty_settlements(
             &stake_meta_index,
             &sam_validator_metas,
             bid_too_low_penalty_config,
@@ -402,6 +402,7 @@ fn main() -> anyhow::Result<()> {
             &bid_distribution_config.fee_config,
             &*stake_authority_filter,
         )?;
+        skipped_validators.extend(penalty_skipped);
         info!(
             "Generated {} penalty settlements",
             penalty_settlements.len()
@@ -466,7 +467,7 @@ fn main() -> anyhow::Result<()> {
         info!("Generated {} bid settlements", bid.settlements.len());
         adj_max_fee_bps = Some(bid.adj_max_fee_bps);
         adj_min_fee_bps = Some(bid.adj_min_fee_bps);
-        skipped_validators = bid.skipped_validators;
+        skipped_validators.extend(bid.skipped_validators);
         all_settlements.extend(bid.settlements);
     } else {
         // No SAM configs — fail if SAM inputs were partially provided (likely a mistake)

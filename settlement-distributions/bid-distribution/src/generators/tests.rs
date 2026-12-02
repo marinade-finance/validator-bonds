@@ -3,6 +3,7 @@ use crate::generators::fee_optimizer::{
 };
 use crate::generators::psr_events::generate_psr_settlements;
 use crate::generators::sam_penalties::{calculate_total_penalties, generate_penalty_settlements};
+use crate::generators::SkippedValidators;
 use crate::rewards::{
     check_rewards_dir, has_sam_configs, has_vat_unadmitted_config, RewardsCollection,
     VoteAccountRewards,
@@ -33,6 +34,15 @@ use solana_sdk::native_token::LAMPORTS_PER_SOL;
 use solana_sdk::pubkey::Pubkey;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
+
+fn no_skips(result: anyhow::Result<(Vec<Settlement>, SkippedValidators)>) -> Vec<Settlement> {
+    let (settlements, skipped) = result.unwrap();
+    assert!(
+        skipped.is_empty(),
+        "unexpected skipped validators: {skipped:?}"
+    );
+    settlements
+}
 
 fn accept_all(_: &Pubkey) -> bool {
     true
@@ -619,6 +629,79 @@ fn test_generate_bid_settlements_varying_rewards() {
 }
 
 #[test]
+fn test_penalty_failing_validator_skipped_other_settled() {
+    let epoch = 100;
+    let failing = test_vote_account(1);
+    let healthy = test_vote_account(2);
+    let stake_meta_collection = StakeMetaCollection {
+        epoch,
+        slot: 1000,
+        stake_metas: vec![
+            create_stake_meta(
+                test_stake_account(1),
+                failing,
+                test_withdraw_authority(1),
+                test_stake_authority(1),
+                100 * LAMPORTS_PER_SOL,
+            ),
+            create_stake_meta(
+                test_stake_account(2),
+                healthy,
+                test_withdraw_authority(2),
+                test_stake_authority(2),
+                100 * LAMPORTS_PER_SOL,
+            ),
+        ],
+    };
+    let stake_meta_index = StakeMetaIndex::new(&stake_meta_collection);
+    let sam = |vote_account: Pubkey, bid_too_low_penalty: f64| {
+        SamMetaParams::new(vote_account, epoch as u32)
+            .effective_bid(0.2)
+            .bid_pmpe(0.3)
+            .static_bid(0.001)
+            .bid_too_low_penalty(bid_too_low_penalty)
+            .build()
+    };
+    let config = |kind: SamSettlementKind| {
+        SettlementConfig::Sam(SamSettlementConfig {
+            meta: SettlementMeta {
+                funder: SettlementFunder::ValidatorBond,
+            },
+            kind,
+        })
+    };
+    let fee_config = create_test_fee_config(950, 500);
+    let generate = |metas: &[ValidatorSamMeta]| {
+        generate_penalty_settlements(
+            &stake_meta_index,
+            metas,
+            &config(SamSettlementKind::BidTooLowPenalty),
+            &config(SamSettlementKind::BlacklistPenalty),
+            &config(SamSettlementKind::BondRiskFee),
+            &fee_config,
+            &accept_all,
+        )
+        .unwrap()
+    };
+
+    let (settlements, skipped) = generate(&[sam(failing, -0.16), sam(healthy, 0.16)]);
+    let (healthy_alone, _) = generate(&[sam(healthy, 0.16)]);
+
+    assert_eq!(skipped.len(), 1, "{skipped:?}");
+    assert_eq!(skipped[0].0, failing);
+    assert!(
+        skipped[0].1.starts_with("penalty settlements: "),
+        "{skipped:?}"
+    );
+    assert!(!settlements.is_empty());
+    assert!(settlements.iter().all(|s| s.vote_account == healthy));
+    assert_eq!(
+        serde_json::to_value(&settlements).unwrap(),
+        serde_json::to_value(&healthy_alone).unwrap()
+    );
+}
+
+#[test]
 fn test_generate_penalty_settlements() {
     let epoch = 100;
     let vote_account = test_vote_account(1);
@@ -674,7 +757,7 @@ fn test_generate_penalty_settlements() {
         kind: SamSettlementKind::BondRiskFee,
     });
 
-    let settlements = generate_penalty_settlements(
+    let settlements = no_skips(generate_penalty_settlements(
         &stake_meta_index,
         &[sam_meta],
         &bid_too_low_config,
@@ -682,8 +765,7 @@ fn test_generate_penalty_settlements() {
         &bond_risk_fee_config,
         &fee_config,
         &accept_all,
-    )
-    .unwrap();
+    ));
 
     let has_bid_penalty = settlements
         .iter()
@@ -751,7 +833,7 @@ fn test_generate_bond_risk_fee_settlements() {
                 ..AuctionValidatorValues::default()
             })
             .build();
-        generate_penalty_settlements(
+        no_skips(generate_penalty_settlements(
             &stake_meta_index,
             &[sam],
             &bid_cfg,
@@ -759,11 +841,11 @@ fn test_generate_bond_risk_fee_settlements() {
             &brf_cfg,
             &fee_config,
             &accept_all,
-        )
+        ))
     };
 
     // zero fee -> no settlement
-    let s = run(Decimal::ZERO).unwrap();
+    let s = run(Decimal::ZERO);
     assert!(
         !s.iter()
             .any(|s| matches!(s.reason, SettlementReason::BondRiskFee)),
@@ -771,7 +853,7 @@ fn test_generate_bond_risk_fee_settlements() {
     );
 
     // 10 SOL fee -> proportional 75/25 distribution
-    let s = run(Decimal::from(10)).unwrap();
+    let s = run(Decimal::from(10));
     let brf: Vec<_> = s
         .iter()
         .filter(|s| matches!(s.reason, SettlementReason::BondRiskFee))
@@ -801,7 +883,7 @@ fn test_generate_bond_risk_fee_settlements() {
 
     // values: None -> no settlement
     let sam_no_values = SamMetaParams::new(vote_account, epoch as u32).build();
-    let s = generate_penalty_settlements(
+    let s = no_skips(generate_penalty_settlements(
         &stake_meta_index,
         &[sam_no_values],
         &bid_cfg,
@@ -809,8 +891,7 @@ fn test_generate_bond_risk_fee_settlements() {
         &brf_cfg,
         &fee_config,
         &accept_all,
-    )
-    .unwrap();
+    ));
     assert!(
         !s.iter()
             .any(|s| matches!(s.reason, SettlementReason::BondRiskFee)),
@@ -1859,7 +1940,7 @@ fn test_fee_claims_identified_by_authority_pair_across_all_kinds() {
     );
     assert!(find_fee_claim_by_authority(priority, &TEST_PUBKEY_DAO, &TEST_PUBKEY_DAO).is_some());
 
-    let penalty_settlements = generate_penalty_settlements(
+    let penalty_settlements = no_skips(generate_penalty_settlements(
         &stake_meta_index,
         &sam_metas,
         &SettlementConfig::Sam(SamSettlementConfig {
@@ -1882,8 +1963,7 @@ fn test_fee_claims_identified_by_authority_pair_across_all_kinds() {
         }),
         &fee_config,
         &accept_all,
-    )
-    .unwrap();
+    ));
 
     let bid_too_low = find_settlement_by_reason(&penalty_settlements, |r| {
         matches!(r, SettlementReason::BidTooLowPenalty)
@@ -1948,7 +2028,7 @@ fn test_bid_too_low_penalty_fee_claims_split_between_marinade_and_dao() {
         kind: SamSettlementKind::BondRiskFee,
     });
 
-    let settlements = generate_penalty_settlements(
+    let settlements = no_skips(generate_penalty_settlements(
         &stake_meta_index,
         &[sam_meta],
         &bid_too_low_config,
@@ -1956,8 +2036,7 @@ fn test_bid_too_low_penalty_fee_claims_split_between_marinade_and_dao() {
         &bond_risk_fee_config,
         &fee_config,
         &only(staker_auth),
-    )
-    .unwrap();
+    ));
 
     let bid_too_low = find_settlement_by_reason(&settlements, |r| {
         matches!(r, SettlementReason::BidTooLowPenalty)

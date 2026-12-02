@@ -13,6 +13,8 @@ use settlement_common::settlement_details::SettlementDetails;
 use settlement_common::utils::sort_claims_deterministically;
 use solana_sdk::pubkey::Pubkey;
 
+pub type SkippedValidators = Vec<(Pubkey, String)>;
+
 pub fn add_to_settlement_collection(
     settlement_collections: &mut Vec<Settlement>,
     mut claims: Vec<SettlementClaim>,
