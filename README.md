@@ -58,7 +58,7 @@ pnpm fix                                           # auto-fix formatting + clipp
 
 cargo test --features no-entrypoint -- --nocapture # Rust unit tests
 pnpm test:unit                                     # TS unit tests
-pnpm test:litesvm                                  # LiteSVM integration tests (pinned mainnet stake program + feature set)
+pnpm test:litesvm                                  # LiteSVM integration tests (pinned mainnet stake program + feature set; rent is LiteSVM's default)
 FILE=path/to/test.spec.ts pnpm test:litesvm        # single LiteSVM file
 pnpm check:mainnet-fixture                         # exits 1 when mainnet drifted (refresh: pnpm fixture:mainnet)
 pnpm test:validator                                # solana-test-validator suites, fresh validator per file (slow)
@@ -107,8 +107,15 @@ delegation. It fails with `InsufficientDelegation` when the request is below the
 the delegation plus the minimum delegation. No funds are lost: cancel the request and create one at
 least as large as the stake account to withdraw it whole, at the cost of a restarted lockup. The fix
 is deferred to a later contract upgrade (https://github.com/marinade-finance/validator-bonds/pull/159).
-`cancel_settlement` fails in the epoch its settlement was funded by a split, because the split stake
-is not yet withdrawable; it succeeds in the next epoch.
+`cancel_settlement` can fail in the epoch its settlement was funded by a split, because the split
+stake is not yet withdrawable; it can succeed when the refund account holds a withdrawn surplus, and
+always succeeds in the next epoch. `close_settlement_v2` refunds the split rent from whichever
+funded stake account its permissionless caller passes; taken from an account near the minimal size
+it leaves too little to delegate, so `reset_stake` with a live vote account fails with
+`InsufficientDelegation` until lamports are transferred to it or another stake account of the same
+closed settlement is merged into it (`merge_stake` requires the same staker authority). The close
+pipeline skips the reset of such an account even under a closed vote account, where it would
+succeed; it needs a manual `reset_stake`.
 
 A BondProduct commission is checked only against its upper bound, so it may be any negative value,
 down to `i64::MIN`. Such a value is a misconfiguration of the bond owner's own bond, not a security
@@ -120,6 +127,32 @@ A settlement claim whose amount equals the funded stake account's whole balance 
 entirely, minimum-size reserve included, and closes the account. Each claim stays capped by its
 merkle leaf and the settlement's `max_total_claim`, so no claimant is paid more than the settlement
 owes.
+
+A bond whose vote account is closed (gone, system-owned, vote-owned with zeroed data, or re-created
+under another owner) is still funded. Split and withdraw never read the vote account, so the stake
+account splits as usual and the leftover stays delegated to the closed address, fundable by the
+bond's other settlements. Only a split whose withdrawn surplus would need a new delegation funds the
+whole stake account instead: a fully inactive account, or an active one whose surplus is plain
+lamports, which the validator can arrange. The bond's other settlements get nothing from it until
+the settlement expires and is closed and reset, so settlements created meanwhile may stay unfunded.
+A withdraw request requires a vote-owned vote account, so only under the zeroed variant can the
+validator withdraw; under the others the stake stays in the bond. The fund pipeline funds a bond's largest settlement first; the
+operator can `cancel_settlement` and `reset_stake` to fund another one, dropping the unclaimed
+leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded
+excess returns to the bond once the settlement closes. A live vote account is funded and reset as
+before. A vote-owned address with zeroed data can be initialized by anyone, who then passes as the
+bond's validator identity; only the vote account's withdraw authority can leave it in that state.
+
+A returned account can still be cooling down while holding fewer lamports than its recorded stake,
+because claims withdrew from it; funding it then picks a split the stake program rejects with
+`InsufficientFunds`, and it funds normally once fully inactive. The fund pipeline does not skip such
+an account, so each run uses up its retries until then. While a rate-limited cooldown leaves stake
+effective, `reset_stake` under a live vote account fails with `TooSoonToRedelegate`; it succeeds
+once the stake is fully inactive.
+
+`config.minimum_stake_lamports` is set by the admin and must not be below the stake program's
+minimum delegation (1 SOL on mainnet). A lower value makes the delegated split in `fund_settlement`
+and the re-delegation in `reset_stake` fail; setting it correctly is the admin's responsibility.
 
 ## Contract Audits
 

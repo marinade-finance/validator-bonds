@@ -23,9 +23,9 @@ use settlement_pipelines::settlement_data::{
     SettlementRecord,
 };
 use settlement_pipelines::stake_accounts::{
-    fetch_stake_account_rent, fund_settlement_split_underflow, get_delegated_amount,
-    get_stake_state_type, prepare_merge_instructions, settlement_funded_claimable_lamports,
-    StakeAccountStateType, STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
+    fetch_stake_account_rent, get_delegated_amount, get_stake_state_type,
+    prepare_merge_instructions, settlement_funded_claimable_lamports, StakeAccountStateType,
+    STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
 };
 use solana_cli_output::display::build_balance_message;
 use solana_client::nonblocking::rpc_client::RpcClient;
@@ -42,7 +42,7 @@ use solana_stake_interface::state::{Authorized, Lockup, StakeStateV2};
 use solana_transaction_builder::{group, Group};
 use solana_transaction_builder_executor::RunConfig;
 use solana_transaction_executor::TransactionExecutor;
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
@@ -227,8 +227,7 @@ async fn prepare_funding(
         .map_err(CliError::retry_able)?;
     let minimal_stake_lamports =
         config.minimum_stake_lamports + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
-    // what the on-chain `split_stake_account` will be created with, mirroring Anchor's `init`
-    let split_stake_rent_exempt = fetch_stake_account_rent(rpc_client.clone())
+    let split_stake_rent = fetch_stake_account_rent(rpc_client.clone())
         .await
         .map_err(CliError::retry_able)?;
 
@@ -240,12 +239,13 @@ async fn prepare_funding(
     .await?;
 
     let epochs_pending_init = epochs_pending_on_chain_init(settlement_records);
+    let mut leftover_pending_votes: HashSet<Pubkey> = HashSet::new();
 
     // Merging stake accounts to fit for validator bonds funding
-    for settlement_record in settlement_records
-        .iter_mut()
-        .flat_map(|(_, r)| r.iter_mut())
-    {
+    for (epoch_key, index) in funding_order(settlement_records) {
+        let settlement_record = &mut settlement_records
+            .get_mut(&epoch_key)
+            .expect("funding order is built from the records")[index];
         let epoch = settlement_record.epoch;
 
         if settlement_record.settlement_account.is_none() {
@@ -377,37 +377,12 @@ async fn prepare_funding(
                 let funding_stake_accounts = fund_bond_stake_accounts
                     .get_mut(&settlement_record.vote_account_address)
                     .unwrap_or(&mut empty_vec);
-                let amount_needed = amount_to_fund + minimal_stake_lamports;
-                let underwater_stake_accounts = underwater_split_stake_accounts(
-                    funding_stake_accounts,
-                    amount_needed,
-                    minimal_stake_lamports,
-                    split_stake_rent_exempt,
-                );
-                for underwater in underwater_stake_accounts.iter() {
-                    reporting.warning().with_msg(format!(
-                        "Settlement {} (vote account {}, epoch {}, reason: {}): skipping stake account {} holding {} SOLs below its recorded delegation {} SOLs (deactivated with withdrawn lamports); funding it would split and underflow fund_settlement, awaiting reset",
-                        settlement_record.settlement_address,
-                        settlement_record.vote_account_address,
-                        epoch,
-                        reason_display(&settlement_record.reason),
-                        underwater.stake_account,
-                        build_balance_message(underwater.lamports, false, false),
-                        build_balance_message(underwater.delegation_stake, false, false),
-                    )).with_vote(settlement_record.vote_account_address).add();
-                }
                 // prioritize the biggest undelegated (inactive) amounts first
                 funding_stake_accounts.sort_by_cached_key(|account| {
                     let delegated_amount = get_delegated_amount(&account.state, &stake_activation);
                     account.lamports.saturating_sub(delegated_amount)
                 });
                 funding_stake_accounts.reverse();
-                let fundable_stake_accounts = funding_stake_accounts
-                    .iter()
-                    .filter(|account| {
-                        !is_underwater(&underwater_stake_accounts, &account.stake_account)
-                    })
-                    .collect::<Vec<&FundBondStakeAccount>>();
                 info!(
                         "Settlement {} (vote account {}, bond {}, reason {}, max claim {} SOLS, epoch {}) is to be funded by validator by {} SOLs. Available {} stake accounts ({}) with {} SOLs.",
                         settlement_record.settlement_address,
@@ -417,21 +392,21 @@ async fn prepare_funding(
                         build_balance_message(settlement_record.max_total_claim_sum, false, false),
                         epoch,
                         build_balance_message(amount_to_fund, false, false),
-                        fundable_stake_accounts.len(),
-                    fundable_stake_accounts
+                        funding_stake_accounts.len(),
+                    funding_stake_accounts
                         .iter()
                         .map(|s| s.stake_account.to_string())
                         .collect::<Vec<String>>()
                         .join(","),
-                        build_balance_message(fundable_stake_accounts
+                        build_balance_message(funding_stake_accounts
                         .iter()
                         .map(|s| s.lamports)
                         .sum::<u64>(), false, false)
                     );
                 let mut stake_accounts_to_fund = take_stake_accounts_to_fund(
                     funding_stake_accounts,
-                    &underwater_stake_accounts,
-                    amount_needed,
+                    amount_to_fund,
+                    minimal_stake_lamports,
                 );
                 let funding_lamports_accumulated: u64 =
                     stake_accounts_to_fund.iter().map(|s| s.lamports).sum();
@@ -450,8 +425,6 @@ async fn prepare_funding(
                 if let Some((
                     FundBondStakeAccount {
                         stake_account: destination_stake,
-                        split_stake_account: destination_split_stake,
-                        state: destination_stake_state,
                         ..
                     },
                     destination_stake_state_type,
@@ -541,42 +514,38 @@ async fn prepare_funding(
                         });
                     }
 
-                    match funding_lamports_accumulated
-                        .cmp(&(amount_to_fund + minimal_stake_lamports))
-                    {
+                    match published_funding_lamports.cmp(&amount_to_fund) {
                         Ordering::Less => {
-                            reporting.warning().with_msg( format!(
-                                "Cannot fully fund settlement {} (vote account {}, epoch {}, reason: {}, max claim {} SOLs, funder: ValidatorBond). To fund {} SOLs, to fund with min stake amount {}, only {} SOLs were found in stake accounts",
-                                settlement_record.settlement_address,
+                            report_bond_settlement_short(
+                                reporting,
+                                format!(
+                                    "Cannot fully fund settlement {} (vote account {}, epoch {}, reason: {}, max claim {} SOLs, funder: ValidatorBond). To fund {} SOLs, only {} SOLs are fundable from {} SOLs found in stake accounts",
+                                    settlement_record.settlement_address,
+                                    settlement_record.vote_account_address,
+                                    epoch,
+                                    reason_display(&settlement_record.reason),
+                                    build_balance_message(settlement_record.max_total_claim_sum, false, false),
+                                    build_balance_message(amount_to_fund, false, false),
+                                    build_balance_message(published_funding_lamports, false, false),
+                                    build_balance_message(funding_lamports_accumulated, false, false)
+                                ),
                                 settlement_record.vote_account_address,
-                                epoch,
-                                reason_display(&settlement_record.reason),
-                                build_balance_message(settlement_record.max_total_claim_sum, false, false),
-                                build_balance_message(amount_to_fund, false, false),
-                                build_balance_message(amount_to_fund + minimal_stake_lamports, false, false),
-                                build_balance_message(funding_lamports_accumulated, false, false)
-                            )).with_vote(settlement_record.vote_account_address).add();
+                                leftover_pending_votes
+                                    .contains(&settlement_record.vote_account_address),
+                            );
                         }
-                        Ordering::Equal => {}
-                        Ordering::Greater => {
-                            // the stake account has got (or having after merging) more lamports than needed for the settlement in the current for-loop,
-                            // the rest of lamports will be available in the split stake account
-                            // and that can be used as a source for funding of next settlement when vote account is part of multiple settlements
-                            // WARN: this REQUIRES that the merge stake transactions are executed in sequence!
-                            let lamports_available_after_split = destination_merged_lamports
-                                .saturating_sub(amount_to_fund)
-                                .saturating_sub(minimal_stake_lamports);
-                            // the program splits only when the leftover also covers the split account's own rent
+                        // a leftover split off the destination exists on chain only after this run, a retry funds it
+                        Ordering::Equal | Ordering::Greater => {
                             if fund_destination
-                                && lamports_available_after_split
-                                    >= minimal_stake_lamports + split_stake_rent_exempt
+                                && leaves_fundable_leftover(
+                                    destination_merged_lamports,
+                                    amount_to_fund,
+                                    minimal_stake_lamports,
+                                    split_stake_rent,
+                                )
                             {
-                                funding_stake_accounts.push(FundBondStakeAccount {
-                                    lamports: lamports_available_after_split,
-                                    stake_account: destination_split_stake.pubkey(),
-                                    split_stake_account: Arc::new(Keypair::new()),
-                                    state: destination_stake_state,
-                                });
+                                leftover_pending_votes
+                                    .insert(settlement_record.vote_account_address);
                             }
                         }
                     }
@@ -587,16 +556,21 @@ async fn prepare_funding(
                             .add_funded_settlement(settlement_record, published_funding);
                     }
                 } else {
-                    reporting.warning().with_msg(format!(
-                        "Settlement {} (vote account {}, epoch {}, reason: {}, max claim {} SOLs, funder: ValidatorBond) not funded: available stake {} SOLs does not exceed the minimum stake size {} SOLs required to fund",
-                        settlement_record.settlement_address,
+                    report_bond_settlement_short(
+                        reporting,
+                        format!(
+                            "Settlement {} (vote account {}, epoch {}, reason: {}, max claim {} SOLs, funder: ValidatorBond) not funded: available stake {} SOLs does not exceed the minimum stake size {} SOLs required to fund",
+                            settlement_record.settlement_address,
+                            settlement_record.vote_account_address,
+                            epoch,
+                            reason_display(&settlement_record.reason),
+                            build_balance_message(settlement_record.max_total_claim_sum, false, false),
+                            build_balance_message(funding_lamports_accumulated, false, false),
+                            build_balance_message(minimal_stake_lamports, false, false),
+                        ),
                         settlement_record.vote_account_address,
-                        epoch,
-                        reason_display(&settlement_record.reason),
-                        build_balance_message(settlement_record.max_total_claim_sum, false, false),
-                        build_balance_message(funding_lamports_accumulated, false, false),
-                        build_balance_message(minimal_stake_lamports, false, false),
-                    )).with_vote(settlement_record.vote_account_address).add();
+                        leftover_pending_votes.contains(&settlement_record.vote_account_address),
+                    );
                 }
                 // we've got to place in code where we wanted to fund something
                 // it does not matter if it was successful or not (e.g., no stake account is available)
@@ -690,7 +664,8 @@ async fn fund_settlements(
     //       Funding works with ordered stake accounts where one stake account can be used for multiple settlements
     //       and number of available SOLs needs to be reduced one by one in the planned order
 
-    for settlement_record in settlement_records.values().flat_map(|r| r.iter()) {
+    for (epoch, index) in funding_order(settlement_records) {
+        let settlement_record = &settlement_records[&epoch][index];
         if !is_for_funding(settlement_record) {
             debug!(
                 "Settlement {} (vote account {}, bond {}, epoch {}, reason: {}, funder {:?}) is not planned for funding",
@@ -816,7 +791,6 @@ async fn fund_settlements(
 struct FundBondStakeAccount {
     lamports: u64,
     stake_account: Pubkey,
-    split_stake_account: Arc<Keypair>,
     state: StakeStateV2,
 }
 
@@ -830,63 +804,76 @@ impl From<&FundBondStakeAccount> for CollectedStakeAccount {
     }
 }
 
-struct UnderwaterStakeAccount {
-    stake_account: Pubkey,
-    lamports: u64,
-    delegation_stake: u64,
-}
-
-fn underwater_split_stake_accounts(
-    stake_accounts: &[FundBondStakeAccount],
-    amount_needed: u64,
-    minimal_stake_lamports: u64,
-    split_stake_rent_exempt: u64,
-) -> Vec<UnderwaterStakeAccount> {
-    stake_accounts
+/// Settlement positions, largest claim first; both funding passes must walk the same order.
+fn funding_order(settlement_records: &HashMap<u64, Vec<SettlementRecord>>) -> Vec<(u64, usize)> {
+    let mut order: Vec<(u64, usize)> = settlement_records
         .iter()
-        .filter_map(|account| {
-            fund_settlement_split_underflow(
-                &account.state,
-                account.lamports,
-                amount_needed,
-                minimal_stake_lamports,
-                split_stake_rent_exempt,
-            )
-            .map(|delegation_stake| UnderwaterStakeAccount {
-                stake_account: account.stake_account,
-                lamports: account.lamports,
-                delegation_stake,
-            })
-        })
-        .collect()
+        .flat_map(|(epoch, records)| (0..records.len()).map(move |index| (*epoch, index)))
+        .collect();
+    order.sort_by_key(|(epoch, index)| {
+        (
+            Reverse(settlement_records[epoch][*index].max_total_claim_sum),
+            *epoch,
+            *index,
+        )
+    });
+    order
 }
 
-fn is_underwater(underwater: &[UnderwaterStakeAccount], stake_account: &Pubkey) -> bool {
-    underwater
-        .iter()
-        .any(|account| &account.stake_account == stake_account)
-}
-
+// counts what each account funds on its own, so undersized accounts cannot stand in for real stake
 fn take_stake_accounts_to_fund(
     stake_accounts_pool: &mut Vec<FundBondStakeAccount>,
-    underwater: &[UnderwaterStakeAccount],
-    amount_needed: u64,
+    amount_to_fund: u64,
+    minimal_stake_lamports: u64,
 ) -> Vec<FundBondStakeAccount> {
-    let mut lamports_accumulated: u64 = 0;
+    let mut fundable_accumulated: u64 = 0;
     let mut to_fund: Vec<FundBondStakeAccount> = vec![];
     stake_accounts_pool.retain(|stake_account| {
-        // the split underflow depends on this settlement's amount, another one may fund the account safely
-        if is_underwater(underwater, &stake_account.stake_account)
-            || lamports_accumulated >= amount_needed
-        {
+        if fundable_accumulated >= amount_to_fund {
             true // keep in pool, available for other settlements
         } else {
-            lamports_accumulated += stake_account.lamports;
+            fundable_accumulated += stake_account
+                .lamports
+                .saturating_sub(minimal_stake_lamports);
             to_fund.push(stake_account.clone());
             false // remove from pool, it will be used for funding
         }
     });
     to_fund
+}
+
+// the program splits only when the leftover also covers the split account's rent
+fn leaves_fundable_leftover(
+    destination_lamports: u64,
+    amount_to_fund: u64,
+    minimal_stake_lamports: u64,
+    split_stake_rent: u64,
+) -> bool {
+    destination_lamports.saturating_sub(amount_to_fund + minimal_stake_lamports)
+        >= minimal_stake_lamports + split_stake_rent
+}
+
+// not vote-tagged when retryable, transform_on_finalize would downgrade it to a warning
+fn report_bond_settlement_short(
+    reporting: &mut ReportHandler<FundSettlementsReport>,
+    message: String,
+    vote_account: Pubkey,
+    leftover_pending: bool,
+) {
+    if leftover_pending {
+        reporting
+            .retryable()
+            .with_msg(format!(
+                "{message}; this run split the bond's stake, a retry funds it from the leftover unless the program funded the whole account"
+            ))
+            .add();
+    } else {
+        reporting
+            .warning()
+            .with_msg(message)
+            .with_vote(vote_account)
+            .add();
+    }
 }
 
 /// Filtering stake accounts and creating a Map of vote account to stake accounts
@@ -923,7 +910,6 @@ async fn get_on_chain_bond_stake_accounts(
                     .map(|(stake_account, lamports, state)| FundBondStakeAccount {
                         lamports,
                         stake_account,
-                        split_stake_account: Arc::new(Keypair::new()),
                         state,
                     })
                     .collect(),
@@ -1261,9 +1247,6 @@ mod tests {
     use validator_bonds::state::settlement::Settlement;
 
     const SOL: u64 = 1_000_000_000;
-    const MIN: u64 = SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
-    // SIMD-0437 step 1: Anchor funds the split account below the pinned reserve
-    const LIVE_RENT: u64 = 2_077_224;
 
     fn on_chain_settlement() -> Settlement {
         Settlement {
@@ -1328,15 +1311,93 @@ mod tests {
         assert!(epochs_pending_on_chain_init(&records).is_empty());
     }
 
-    fn stake_account(lamports: u64, delegation_stake: u64) -> FundBondStakeAccount {
-        FundBondStakeAccount {
+    #[test]
+    fn sibling_waiting_for_split_leftover_is_retryable() {
+        let mut reporting = FundSettlementsReport::report_handler();
+        report_bond_settlement_short(
+            &mut reporting,
+            "not funded".to_string(),
+            Pubkey::new_unique(),
+            true,
+        );
+        let entries = &reporting.error_handler.entries;
+        assert_eq!(entries.len(), 1);
+        assert!(matches!(entries[0], Generic(_)));
+        assert_eq!(entries[0].severity(), ErrorSeverity::RetryableError);
+        let status = reporting.error_handler.get_status();
+        assert_eq!(status.retryable_error_count, 1);
+        assert_eq!(status.error_count, 0);
+        assert_eq!(status.warning_count, 0);
+    }
+
+    #[test]
+    fn settlement_of_bond_without_stake_keeps_the_warning() {
+        let mut reporting = FundSettlementsReport::report_handler();
+        let vote = Pubkey::new_unique();
+        report_bond_settlement_short(&mut reporting, "not funded".to_string(), vote, false);
+        let entries = &reporting.error_handler.entries;
+        assert_eq!(entries.len(), 1);
+        assert!(matches!(&entries[0], VoteAccount(v) if v.vote_account == vote));
+        assert_eq!(entries[0].severity(), ErrorSeverity::Warning);
+        let status = reporting.error_handler.get_status();
+        assert_eq!(status.retryable_error_count, 0);
+        assert_eq!(status.warning_count, 1);
+    }
+
+    #[test]
+    fn leftover_is_pending_only_from_the_program_split_threshold() {
+        let (to_fund, minimal) = (5 * SOL, SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE);
+        let live_rent = 1_666_240;
+        let threshold = to_fund + 2 * minimal + live_rent;
+        assert!(!leaves_fundable_leftover(
+            to_fund + minimal - 1,
+            to_fund,
+            minimal,
+            live_rent
+        ));
+        assert!(!leaves_fundable_leftover(
+            to_fund + 2 * minimal,
+            to_fund,
+            minimal,
+            live_rent
+        ));
+        assert!(!leaves_fundable_leftover(
+            threshold - 1,
+            to_fund,
+            minimal,
+            live_rent
+        ));
+        assert!(leaves_fundable_leftover(
+            threshold, to_fund, minimal, live_rent
+        ));
+        assert!(!leaves_fundable_leftover(
+            threshold,
+            to_fund,
+            minimal,
+            STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE
+        ));
+    }
+
+    fn bond_stake_account(
+        lamports: u64,
+        delegation_stake: u64,
+        voter: Pubkey,
+        authority: Pubkey,
+    ) -> CollectedStakeAccount {
+        (
+            Pubkey::new_unique(),
             lamports,
-            stake_account: Pubkey::new_unique(),
-            split_stake_account: Arc::new(Keypair::new()),
-            state: StakeStateV2::Stake(
-                Meta::default(),
+            StakeStateV2::Stake(
+                Meta {
+                    authorized: Authorized {
+                        staker: authority,
+                        withdrawer: authority,
+                    },
+                    ..Meta::default()
+                },
                 Stake {
                     delegation: Delegation {
+                        voter_pubkey: voter,
                         stake: delegation_stake,
                         ..Delegation::default()
                     },
@@ -1344,68 +1405,95 @@ mod tests {
                 },
                 StakeFlags::empty(),
             ),
+        )
+    }
+
+    #[tokio::test]
+    async fn underwater_account_is_funded_like_any_other() {
+        let (voter, authority) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let underwater = bond_stake_account(10 * SOL, 20 * SOL, voter, authority);
+        let healthy = bond_stake_account(6 * SOL, 6 * SOL, voter, authority);
+        let (underwater_address, healthy_address) = (underwater.0, healthy.0);
+
+        let mut pools = get_on_chain_bond_stake_accounts(
+            &vec![underwater, healthy],
+            &authority,
+            &Clock::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(pools.keys().collect::<Vec<_>>(), vec![&voter]);
+        let pool = pools.get_mut(&voter).unwrap();
+        assert_eq!(
+            pool.iter()
+                .map(|s| (s.stake_account, s.lamports))
+                .collect::<Vec<_>>(),
+            vec![(underwater_address, 10 * SOL), (healthy_address, 6 * SOL)]
+        );
+
+        let to_fund = take_stake_accounts_to_fund(
+            pool,
+            3 * SOL,
+            SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
+        );
+        assert_eq!(
+            to_fund.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
+            vec![underwater_address]
+        );
+        assert_eq!(
+            pool.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
+            vec![healthy_address]
+        );
+    }
+
+    fn pool_account(lamports: u64) -> FundBondStakeAccount {
+        FundBondStakeAccount {
+            lamports,
+            stake_account: Pubkey::new_unique(),
+            state: StakeStateV2::Uninitialized,
         }
     }
 
     #[test]
-    fn underwater_account_skipped_for_splitting_settlement_stays_available_for_a_bigger_one() {
-        let underwater = stake_account(10 * SOL, 20 * SOL);
-        let healthy = stake_account(6 * SOL, 6 * SOL);
-        let (underwater_address, healthy_address) =
-            (underwater.stake_account, healthy.stake_account);
-        let mut pool = vec![underwater, healthy];
+    fn undersized_accounts_do_not_shield_the_bond_stake() {
+        let minimal = SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
+        let mut pool: Vec<FundBondStakeAccount> = (0..6).map(|_| pool_account(minimal)).collect();
+        let bond_stake = pool_account(1000 * SOL);
+        pool.push(bond_stake.clone());
+        pool.push(pool_account(500 * SOL));
 
-        // 10 SOL available >= 3 + MIN + rent needed -> the program would split and underflow
-        let amount_needed_split = 3 * SOL;
-        let underwater_accounts =
-            underwater_split_stake_accounts(&pool, amount_needed_split, MIN, LIVE_RENT);
-        assert_eq!(underwater_accounts.len(), 1);
-        assert_eq!(underwater_accounts[0].stake_account, underwater_address);
-        assert_eq!(underwater_accounts[0].lamports, 10 * SOL);
-        assert_eq!(underwater_accounts[0].delegation_stake, 20 * SOL);
+        let to_fund = take_stake_accounts_to_fund(&mut pool, 5 * SOL, minimal);
+        assert_eq!(to_fund.len(), 7);
+        assert_eq!(to_fund[6].stake_account, bond_stake.stake_account);
+        assert_eq!(pool.len(), 1);
+    }
 
-        let to_fund =
-            take_stake_accounts_to_fund(&mut pool, &underwater_accounts, amount_needed_split);
-        assert_eq!(
-            to_fund.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
-            vec![healthy_address]
-        );
-        assert_eq!(
-            pool.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
-            vec![underwater_address]
-        );
-
-        // 10 SOL available < 10 + MIN + rent needed -> whole-account path, no underflow to avoid
-        let amount_needed_no_split = 10 * SOL;
-        let underwater_accounts =
-            underwater_split_stake_accounts(&pool, amount_needed_no_split, MIN, LIVE_RENT);
-        assert!(underwater_accounts.is_empty());
-
-        let to_fund =
-            take_stake_accounts_to_fund(&mut pool, &underwater_accounts, amount_needed_no_split);
-        assert_eq!(
-            to_fund.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
-            vec![underwater_address]
-        );
+    #[test]
+    fn accounts_are_taken_until_their_own_funding_covers_the_claim() {
+        let minimal = SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
+        let mut pool = vec![
+            pool_account(6 * SOL),
+            pool_account(6 * SOL),
+            pool_account(6 * SOL),
+        ];
+        let to_fund = take_stake_accounts_to_fund(&mut pool, 10 * SOL, minimal);
+        assert_eq!(to_fund.len(), 3);
         assert!(pool.is_empty());
     }
 
     #[test]
-    fn underwater_account_is_never_funded_even_as_the_only_candidate() {
-        let underwater = stake_account(10 * SOL, 20 * SOL);
-        let underwater_address = underwater.stake_account;
-        let mut pool = vec![underwater];
-
-        let amount_needed = 3 * SOL;
-        let underwater_accounts =
-            underwater_split_stake_accounts(&pool, amount_needed, MIN, LIVE_RENT);
-        assert_eq!(underwater_accounts.len(), 1);
-
-        let to_fund = take_stake_accounts_to_fund(&mut pool, &underwater_accounts, amount_needed);
-        assert!(to_fund.is_empty());
+    fn largest_claim_is_funded_first_across_epochs() {
+        let claim = |epoch, lamports| SettlementRecord {
+            max_total_claim_sum: lamports,
+            ..settlement_record(epoch, true)
+        };
+        let records = HashMap::from([
+            (1008, vec![claim(1008, SOL), claim(1008, 50 * SOL)]),
+            (1009, vec![claim(1009, 10 * SOL), claim(1009, SOL)]),
+        ]);
         assert_eq!(
-            pool.iter().map(|s| s.stake_account).collect::<Vec<_>>(),
-            vec![underwater_address]
+            funding_order(&records),
+            vec![(1008, 1), (1009, 0), (1008, 0), (1009, 1)]
         );
     }
 }

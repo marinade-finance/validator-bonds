@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file. See [standa
 
 ---
 
-## contract release (unreleased)
+## contract release v2.4.0 (unreleased)
 
 ### Breaking updates
 
@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Changes
 
+- `fund_settlement` funds underwater, inactive and small stake accounts, and stake accounts of a bond whose vote account is closed (README, Known constraints)
+- New error `StakeAccountNotBigEnoughToFund` (6084), appended last; a stake account exactly at the minimal size fails with it instead of funding 0 lamports
+- `fund_settlement` and `reset_stake` no longer return `InvalidVoteAccountProgramId` (6004) for a vote account not owned by the vote program
+- `reset_stake` returns the stake without re-delegating it when the vote account is closed
 - `fund_settlement` and `fund_bond` log the funded lamports
 
 ## contract release v2.3.0 (2026-10-30)

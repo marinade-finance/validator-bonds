@@ -626,8 +626,7 @@ describe('Validator Bonds fund settlement', () => {
     expect(stakeAccountData.Stake?.meta.authorized.withdrawer).toEqual(bondAuth)
   })
 
-  // live rent sits below the pinned 2_282_880 reserve, so fund_settlement underflows until fixed
-  it.skip('fund settlement with deactivated stake sized by live rent', async () => {
+  it('cannot fund deactivated stake sized by live rent below the recorded reserve', async () => {
     const maxTotalClaim = LAMPORTS_PER_SOL * 2
     const { settlementAccount } = await executeInitSettlement({
       configAccount,
@@ -652,10 +651,6 @@ describe('Validator Bonds fund settlement', () => {
       configAccount,
       program.programId,
     )
-    const [settlementAuth] = settlementStakerAuthority(
-      settlementAccount,
-      program.programId,
-    )
     await authorizeStakeAccount({
       provider,
       stakeAccount,
@@ -666,27 +661,31 @@ describe('Validator Bonds fund settlement', () => {
     let stakeAccountInfo =
       await provider.connection.getAccountInfo(stakeAccount)
     let stakeAccountData = deserializeStakeState(stakeAccountInfo?.data)
-    expect(stakeAccountData.Stake?.meta.authorized.staker).toEqual(bondAuth)
-    expect(stakeAccountData.Stake?.meta.authorized.withdrawer).toEqual(bondAuth)
+    const recordedReserve = stakeAccountData.Stake!.meta.rentExemptReserve
+    expect(
+      recordedReserve.toNumber() + config.minimumStakeLamports.toNumber(),
+    ).toBeGreaterThanOrEqual(stakeAccountInfo!.lamports)
 
     const { instruction, splitStakeAccount } = await fundSettlementInstruction({
       program,
       settlementAccount,
       stakeAccount,
     })
-    await provider.sendIx(
-      [signer(splitStakeAccount), operatorAuthority],
-      instruction,
-    )
+    try {
+      await provider.sendIx(
+        [signer(splitStakeAccount), operatorAuthority],
+        instruction,
+      )
+      throw new Error('failure expected; stake account below minimal size')
+    } catch (e) {
+      verifyError(e, Errors, 6084, 'not big enough to be funded')
+    }
     const settlementData = await getSettlement(program, settlementAccount)
-    // funded only 1 lamport; the lamports of the stake account is min lamports + rent exempt + 1 lamport
-    expect(settlementData.lamportsFunded).toEqual(1)
+    expect(settlementData.lamportsFunded).toEqual(0)
     await assertNotExist(provider, pubkey(splitStakeAccount))
     stakeAccountInfo = await provider.connection.getAccountInfo(stakeAccount)
     stakeAccountData = deserializeStakeState(stakeAccountInfo?.data)
-    expect(stakeAccountData.Stake?.meta.authorized.staker).toEqual(
-      settlementAuth,
-    )
+    expect(stakeAccountData.Stake?.meta.authorized.staker).toEqual(bondAuth)
     expect(stakeAccountData.Stake?.meta.authorized.withdrawer).toEqual(bondAuth)
   })
 

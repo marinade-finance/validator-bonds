@@ -5,6 +5,7 @@ import { join } from 'path'
 import { Wallet } from '@coral-xyz/anchor'
 import { U64_MAX, instanceOfWallet } from '@marinade.finance/web3js-1x'
 import {
+  AddressLookupTableAccount,
   Keypair,
   LAMPORTS_PER_SOL,
   PublicKey,
@@ -82,6 +83,8 @@ type JsonAccount = {
 export type ExecuteResult = {
   logMessages: string[]
   computeUnitsConsumed: bigint
+  returnData: Buffer
+  innerInstructions: { programId: PublicKey; data: Buffer }[]
 }
 
 function address(pubkey: PublicKey): Address {
@@ -244,6 +247,7 @@ export async function executeTx(
     provider,
     toKitTransaction(tx),
     tx.signature ?? new Uint8Array(64),
+    tx.compileMessage().accountKeys,
   )
 }
 
@@ -266,10 +270,26 @@ export function executeVersionedTx(
     messageBytes: tx.message.serialize(),
     signatures,
   } as unknown as KitTransaction
+  const addressLookupTableAccounts = tx.message.addressTableLookups.map(
+    ({ accountKey }) => {
+      const account = getAccount(provider.svm, accountKey)
+      if (account === null) {
+        throw new Error(`Lookup table ${accountKey.toBase58()} not found`)
+      }
+      return new AddressLookupTableAccount({
+        key: accountKey,
+        state: AddressLookupTableAccount.deserialize(account.data),
+      })
+    },
+  )
   return sendKitTransaction(
     provider,
     kitTx,
     tx.signatures[0] ?? new Uint8Array(64),
+    tx.message
+      .getAccountKeys({ addressLookupTableAccounts })
+      .keySegments()
+      .flat(),
   )
 }
 
@@ -277,6 +297,7 @@ function sendKitTransaction(
   provider: LiteSvmProvider,
   kitTx: KitTransaction,
   signature: Uint8Array,
+  accountKeys: PublicKey[],
 ): ExecuteResult {
   const result = provider.svm.sendTransaction(kitTx)
   // a fresh blockhash per transaction so a repeated instruction set is not rejected as a duplicate
@@ -292,6 +313,23 @@ function sendKitTransaction(
   return {
     logMessages: result.logs(),
     computeUnitsConsumed: result.computeUnitsConsumed(),
+    returnData: Buffer.from(result.returnData().data()),
+    innerInstructions: result
+      .innerInstructions()
+      .flat()
+      .map(inner => {
+        const ix = inner.instruction()
+        const programId = accountKeys[ix.programIdIndex()]
+        if (programId === undefined) {
+          throw new Error(
+            `Inner instruction program id index ${ix.programIdIndex()} is out of the account keys`,
+          )
+        }
+        return {
+          programId,
+          data: Buffer.from(ix.data()),
+        }
+      }),
   }
 }
 

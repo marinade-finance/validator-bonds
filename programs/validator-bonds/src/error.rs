@@ -257,4 +257,7 @@ pub enum ErrorCode {
 
     #[msg("Bond account has no lamports above the rent-exempt minimum")]
     RefundBondBalanceNoExcessLamports, // 6083 0x17c3
+
+    #[msg("Stake account is not big enough to be funded to settlement")]
+    StakeAccountNotBigEnoughToFund, // 6084 0x17c4
 }

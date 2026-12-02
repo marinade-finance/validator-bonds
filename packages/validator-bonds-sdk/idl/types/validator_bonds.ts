@@ -3894,6 +3894,11 @@ export type ValidatorBonds = {
       "code": 6083,
       "name": "refundBondBalanceNoExcessLamports",
       "msg": "Bond account has no lamports above the rent-exempt minimum"
+    },
+    {
+      "code": 6084,
+      "name": "stakeAccountNotBigEnoughToFund",
+      "msg": "Stake account is not big enough to be funded to settlement"
     }
   ],
   "types": [

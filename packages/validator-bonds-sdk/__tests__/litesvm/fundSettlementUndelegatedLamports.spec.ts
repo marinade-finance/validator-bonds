@@ -30,16 +30,7 @@ import type { LiteSvmProvider } from './litesvm'
 import type { ValidatorBondsProgram } from '../../src'
 import type { Keypair, PublicKey } from '@solana/web3.js'
 
-// Funding a settlement from a bond stake account that holds lamports which are
-// not delegated (refund_bond_balance, or a plain transfer to the stake account).
-//
-// fund_settlement withdraws the not delegated lamports to the split account first
-// and then splits the rest of the delegation from the funded account. The stake
-// program rejects a split when the split-off delegation is under the minimum
-// delegation (1 SOL at mainnet).
-// When delegation is in range (minimal stake + rent, minimal stake + rent + 1 SOL)
-// the split amount is under 1 SOL and the stake program fails with
-// InsufficientDelegation (0xc).
+// Funding from a bond stake account holding not delegated lamports (refund or plain transfer).
 describe('Validator Bonds fund settlement with not delegated lamports', () => {
   let provider: LiteSvmProvider
   let program: ValidatorBondsProgram
@@ -191,71 +182,51 @@ describe('Validator Bonds fund settlement with not delegated lamports', () => {
     }
   })
 
-  // KNOWN ISSUE: the tests below describe the expected behaviour, they fail now
-  // on the stake program error InsufficientDelegation (0xc) at fund_settlement.
-  // `it.failing` reports an error when the test starts passing;
-  // change it to `it` when fund_settlement is fixed.
   describe('small delegation with not delegated lamports over the claim', () => {
-    it.failing(
-      'fund settlement, delegation 1.5 SOL, refunded 10 SOL',
-      async () => {
-        const stakeAccount = await createStakeAccount({
-          delegation: 1.5 * LAMPORTS_PER_SOL,
-          notDelegated: 10 * LAMPORTS_PER_SOL,
-          viaRefund: true,
-        })
-        await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
-      },
-    )
+    it('fund settlement, delegation 1.5 SOL, refunded 10 SOL', async () => {
+      const stakeAccount = await createStakeAccount({
+        delegation: 1.5 * LAMPORTS_PER_SOL,
+        notDelegated: 10 * LAMPORTS_PER_SOL,
+        viaRefund: true,
+      })
+      await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
+    })
 
-    it.failing(
-      'fund settlement, delegation 1.5 SOL, 10 SOL transferred directly',
-      async () => {
-        const stakeAccount = await createStakeAccount({
-          delegation: 1.5 * LAMPORTS_PER_SOL,
-          notDelegated: 10 * LAMPORTS_PER_SOL,
-          viaRefund: false,
-        })
-        await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
-      },
-    )
+    it('fund settlement, delegation 1.5 SOL, 10 SOL transferred directly', async () => {
+      const stakeAccount = await createStakeAccount({
+        delegation: 1.5 * LAMPORTS_PER_SOL,
+        notDelegated: 10 * LAMPORTS_PER_SOL,
+        viaRefund: false,
+      })
+      await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
+    })
 
-    it.failing(
-      'fund settlement, delegation just over lower border',
-      async () => {
-        const stakeAccount = await createStakeAccount({
-          delegation: minimalStake + rentExemptStake + 1,
-          notDelegated: 10 * LAMPORTS_PER_SOL,
-          viaRefund: true,
-        })
-        await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
-      },
-    )
+    it('fund settlement, delegation just over lower border', async () => {
+      const stakeAccount = await createStakeAccount({
+        delegation: minimalStake + rentExemptStake + 1,
+        notDelegated: 10 * LAMPORTS_PER_SOL,
+        viaRefund: true,
+      })
+      await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
+    })
 
-    it.failing(
-      'fund settlement, delegation just under upper border',
-      async () => {
-        const stakeAccount = await createStakeAccount({
-          delegation: minimalStake + rentExemptStake + LAMPORTS_PER_SOL - 1,
-          notDelegated: 10 * LAMPORTS_PER_SOL,
-          viaRefund: true,
-        })
-        await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
-      },
-    )
+    it('fund settlement, delegation just under upper border', async () => {
+      const stakeAccount = await createStakeAccount({
+        delegation: minimalStake + rentExemptStake + LAMPORTS_PER_SOL - 1,
+        notDelegated: 10 * LAMPORTS_PER_SOL,
+        viaRefund: true,
+      })
+      await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
+    })
 
-    // stake account of a closed settlement after reset_stake:
-    // delegation is the minimal stake account size
-    it.failing(
-      'fund settlement, delegation of minimal stake account size',
-      async () => {
-        const stakeAccount = await createStakeAccount({
-          delegation: minimalStakeAccountSize,
-          notDelegated: 10 * LAMPORTS_PER_SOL,
-          viaRefund: true,
-        })
-        await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
-      },
-    )
+    // stake account of a closed settlement after reset_stake
+    it('fund settlement, delegation of minimal stake account size', async () => {
+      const stakeAccount = await createStakeAccount({
+        delegation: minimalStakeAccountSize,
+        notDelegated: 10 * LAMPORTS_PER_SOL,
+        viaRefund: true,
+      })
+      await fundSettlement(stakeAccount, 5 * LAMPORTS_PER_SOL)
+    })
   })
 })
