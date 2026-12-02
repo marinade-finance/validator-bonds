@@ -16,7 +16,13 @@ pub struct QueryParams {
 }
 
 fn json_response(body: Bytes) -> impl IntoResponse {
-    ([(header::CONTENT_TYPE, "application/json")], body)
+    (
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, "public, max-age=300"),
+        ],
+        body,
+    )
 }
 
 #[utoipa::path(
@@ -68,4 +74,19 @@ pub async fn handler_v1(
         message: "No protected events loaded from BigQuery yet".to_string(),
     })?;
     Ok(json_response(protected_events.v1.window(from_epoch)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_responses_are_cacheable() {
+        let response = json_response(Bytes::new()).into_response();
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "public, max-age=300"
+        );
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+    }
 }
