@@ -93,8 +93,8 @@ fn get_from_validator_vote_account(
     // verification if the vote account data type is known one
     // from the slice of the first 4 bytes getting the uint number that can be checked
     let type_slice: [u8; 4] = validator_vote_data
-        .get(0..4)
-        .and_then(|slice| slice.try_into().ok())
+        .first_chunk::<4>()
+        .copied()
         .ok_or_else(|| {
             msg!(
                 "Cannot get vote account type of address {} data of length {}",
