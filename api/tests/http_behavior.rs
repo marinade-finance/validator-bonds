@@ -13,10 +13,12 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use api::routes::{
-    meta_routes, with_global_middleware, with_public_rate_limit, with_trailing_slash_tolerance,
+    meta_routes, with_global_middleware, with_public_rate_limit, with_request_limits,
+    with_trailing_slash_tolerance,
 };
 use axum::extract::Request;
-use axum::ServiceExt;
+use axum::routing::get;
+use axum::{Router, ServiceExt};
 
 /// Wait until the spawned server is actually accepting connections, instead of a
 /// fixed sleep that can flake on loaded CI runners.
@@ -353,4 +355,52 @@ async fn rate_limit_trips_429_and_429_carries_cors_headers() {
         saw_429,
         "exceeding the public burst (30) from one IP must yield a 429",
     );
+}
+
+async fn spawn_slow_server(timeout: Duration, max_in_flight: usize) -> String {
+    let app = with_request_limits(
+        Router::new().route(
+            "/slow",
+            get(|| async {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                "done"
+            }),
+        ),
+        timeout,
+        max_in_flight,
+    );
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    wait_until_accepting(addr).await;
+    format!("http://{addr}/slow")
+}
+
+async fn status(url: &str) -> u16 {
+    reqwest::get(url).await.unwrap().status().as_u16()
+}
+
+#[tokio::test]
+async fn a_request_over_the_timeout_gets_408() {
+    let url = spawn_slow_server(Duration::from_millis(100), 8).await;
+    assert_eq!(status(&url).await, 408);
+}
+
+#[tokio::test]
+async fn requests_over_the_in_flight_cap_get_503() {
+    let url = spawn_slow_server(Duration::from_secs(5), 1).await;
+    let (first, second) = tokio::join!(status(&url), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        status(&url).await
+    });
+    assert_eq!((first, second), (200, 503));
+}
+
+#[tokio::test]
+async fn a_permit_is_released_after_the_response() {
+    let url = spawn_slow_server(Duration::from_secs(5), 1).await;
+    assert_eq!(status(&url).await, 200);
+    assert_eq!(status(&url).await, 200);
 }
