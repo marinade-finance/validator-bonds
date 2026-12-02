@@ -39,7 +39,7 @@ struct Args {
     #[arg(long, env)]
     output_report: String,
 
-    /// Warn when a validator's direct-staking obligation exceeds this share of its effective bond
+    /// Warn when a validator's direct-staking obligation exceeds this share of the bond amount it can be charged from
     #[arg(long, env, default_value_t = DEFAULT_EXPOSURE_WARNING_BPS, value_parser = clap::value_parser!(u64).range(1..=10_000))]
     exposure_warning_bps: u64,
 }
