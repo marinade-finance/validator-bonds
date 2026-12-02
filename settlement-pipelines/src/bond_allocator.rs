@@ -230,6 +230,28 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
     })
 }
 
+/// An empty bonds list next to settlements to route is a failed fetch, not a bondless epoch.
+pub fn ensure_bonds_loaded(
+    collection: &SettlementCollection,
+    bidding_bonds: &[ValidatorBondRecord],
+    institutional_bonds: &[ValidatorBondRecord],
+) -> anyhow::Result<()> {
+    if collection.settlements.is_empty() {
+        return Ok(());
+    }
+    ensure!(
+        !bidding_bonds.is_empty(),
+        "{} settlements to route but the bidding bonds list is empty",
+        collection.settlements.len()
+    );
+    ensure!(
+        !institutional_bonds.is_empty(),
+        "{} settlements to route but the institutional bonds list is empty",
+        collection.settlements.len()
+    );
+    Ok(())
+}
+
 fn derive_collection(
     source: &SettlementCollection,
     settlements: Vec<Settlement>,
@@ -683,6 +705,36 @@ mod tests {
             out.report.dropped_no_usable_bond[0].institutional_effective_amount,
             "0"
         );
+    }
+
+    #[test]
+    fn empty_bidding_bonds_with_settlements_is_rejected() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let err = ensure_bonds_loaded(&input, &[], &[bond(vote, dec!(1), BondType::Institutional)])
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("bidding bonds list is empty"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn empty_institutional_bonds_with_settlements_is_rejected() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let err = ensure_bonds_loaded(&input, &[bond(vote, dec!(1), BondType::Bidding)], &[])
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("institutional bonds list is empty"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn empty_bonds_without_settlements_are_accepted() {
+        assert!(ensure_bonds_loaded(&collection(vec![]), &[], &[]).is_ok());
     }
 
     #[test]

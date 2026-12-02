@@ -5,7 +5,7 @@ use settlement_common::revenue_expectation_meta::RevenueExpectationMetaCollectio
 use settlement_common::settlement_collection::SettlementCollection;
 use settlement_common::utils::{file_error, read_from_json_file, write_to_json_file};
 use settlement_pipelines::bond_allocator::{
-    allocate, AllocatorInput, BondsFile, DEFAULT_EXPOSURE_WARNING_BPS,
+    allocate, ensure_bonds_loaded, AllocatorInput, BondsFile, DEFAULT_EXPOSURE_WARNING_BPS,
 };
 use solana_sdk::pubkey::Pubkey;
 use std::collections::HashSet;
@@ -71,6 +71,12 @@ fn main() -> anyhow::Result<()> {
         institutional_bonds.bonds.len(),
         revenue_expectations.revenue_expectations.len()
     );
+
+    ensure_bonds_loaded(
+        &collection,
+        &bidding_bonds.bonds,
+        &institutional_bonds.bonds,
+    )?;
 
     let evaluated_vote_accounts: HashSet<Pubkey> = revenue_expectations
         .revenue_expectations
