@@ -8,8 +8,9 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
-use api::context::{Context, ProtectedEvents, WrappedContext};
+use api::context::{build_pool, Context, ProtectedEvents, WrappedContext};
 use api::handlers::MAX_EPOCH;
 use api::routes::build_app;
 use axum::extract::Request;
@@ -69,11 +70,11 @@ async fn epoch_parameters_are_bounded_on_every_endpoint() {
         .await
         .unwrap();
 
-    let (psql_client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
-    tokio::spawn(async move { connection.await.unwrap() });
+    let pool =
+        |size| build_pool(url.parse().unwrap(), NoTls, size, Duration::from_secs(30)).unwrap();
     let protected_events = Arc::new(RwLock::new(Some(ProtectedEvents::new(vec![]).unwrap())));
     let context = Arc::new(RwLock::new(
-        Context::new(psql_client, protected_events, vec![]).unwrap(),
+        Context::new(pool(2), pool(1), protected_events, vec![]).unwrap(),
     ));
     let base = serve(context).await;
 

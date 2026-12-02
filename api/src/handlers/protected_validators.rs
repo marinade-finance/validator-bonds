@@ -1,4 +1,4 @@
-use crate::context::WrappedContext;
+use crate::context::{db_client, WrappedContext};
 use crate::error::AppError;
 use crate::repositories::bond::get_summable_bonds;
 use crate::repositories::collected_stake::{
@@ -83,11 +83,11 @@ pub async fn handler(
     State(context): State<WrappedContext>,
     Query(_query_params): Query<QueryParams>,
 ) -> Result<Json<ProtectedValidatorsResponse>, AppError> {
-    let context = context.read().await;
+    let psql_client = db_client(&context).await?;
 
     // Without stake data every validator reads as zero stake, so the floor alone would protect a
     // whale's dust bond.
-    let snapshot = get_collected_stake(&context.psql_client)
+    let snapshot = get_collected_stake(&psql_client)
         .await
         .map_err(|error| AppError {
             message: format!("Failed to fetch collected stake. Error: {error:?}"),
@@ -96,7 +96,7 @@ pub async fn handler(
             message: "No collected stake stored yet".to_string(),
         })?;
 
-    let bonds = get_summable_bonds(&context.psql_client)
+    let bonds = get_summable_bonds(&psql_client)
         .await
         .map_err(|error| AppError {
             message: format!("Failed to fetch bonds. Error: {error:?}"),

@@ -1,4 +1,4 @@
-use crate::context::WrappedContext;
+use crate::context::{db_client, WrappedContext};
 use crate::error::{ApiError, AppError};
 use crate::handlers::resolve_from_epoch;
 use crate::repositories::direct_staking_allocation::{
@@ -40,8 +40,7 @@ pub async fn handler(
 ) -> Result<Json<DirectStakingAllocationResponse>, ApiError> {
     let from_epoch = resolve_from_epoch(query_params.from_epoch)?;
 
-    let context = context.read().await;
-    let psql_client = &context.psql_client;
+    let psql_client = &db_client(&context).await?;
 
     let allocation = get_direct_staking_allocation(psql_client, from_epoch)
         .await
