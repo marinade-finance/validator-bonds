@@ -33,7 +33,7 @@ const PUBLIC_RATE_PER_SEC: u32 = 30;
 /// the limiter's keyed store. tower_governor's `DashMapStateStore` never evicts
 /// on its own, so without this sweep the map grows with every unique observed
 /// IP until process restart.
-const LIMITER_GC_INTERVAL: Duration = Duration::from_secs(600);
+const LIMITER_GC_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Routes that need no DB `Context` (also the testable middleware surface).
 pub fn meta_routes() -> Router {

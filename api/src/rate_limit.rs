@@ -16,15 +16,15 @@
 //! sends. This is why we use a custom [`CfConnectingIpKeyExtractor`] rather
 //! than `tower_governor`'s `SmartIpKeyExtractor` (which would trust them).
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use axum::extract::ConnectInfo;
 use axum::http::Request;
 use tower_governor::key_extractor::KeyExtractor;
 use tower_governor::GovernorError;
 
-/// Per-IP rate-limit key: `cf-connecting-ip` when present and parseable,
-/// otherwise the peer socket IP. See the module-level trust model.
+/// Per-client rate-limit key: `cf-connecting-ip` when present and parseable, otherwise the peer
+/// socket IP; an IPv6 address counts as its /64. See the module-level trust model.
 #[derive(Clone, Debug)]
 pub struct CfConnectingIpKeyExtractor;
 
@@ -40,7 +40,20 @@ impl KeyExtractor for CfConnectingIpKeyExtractor {
             .extensions()
             .get::<ConnectInfo<SocketAddr>>()
             .map(|ci| ci.0);
-        pick_client_ip(cf, peer).ok_or(GovernorError::UnableToExtractKey)
+        pick_client_ip(cf, peer)
+            .map(rate_limit_key)
+            .ok_or(GovernorError::UnableToExtractKey)
+    }
+}
+
+/// One subscriber usually holds a whole IPv6 /64, so per-address keys would hand it 2^64 buckets.
+fn rate_limit_key(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V4(_) => ip,
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => IpAddr::V4(v4),
+            None => IpAddr::V6(Ipv6Addr::from(u128::from(v6) & (u128::MAX << 64))),
+        },
     }
 }
 
@@ -105,6 +118,50 @@ mod tests {
     // extension, the extractor errors (tower_governor renders 500) rather than
     // failing open. Unreachable in production — the server is served via
     // `into_make_service_with_connect_info`, so `ConnectInfo` is always present.
+    fn key(ip: &str) -> IpAddr {
+        rate_limit_key(ip.parse().unwrap())
+    }
+
+    #[test]
+    fn ipv6_addresses_of_one_slash_64_share_a_key() {
+        assert_eq!(
+            key("2001:db8:1:2::1"),
+            key("2001:db8:1:2:ffff:ffff:ffff:ffff")
+        );
+        assert_eq!(
+            key("2001:db8:1:2:abcd::5"),
+            "2001:db8:1:2::".parse::<IpAddr>().unwrap()
+        );
+    }
+
+    #[test]
+    fn ipv6_addresses_of_different_slash_64_get_different_keys() {
+        assert_ne!(key("2001:db8:1:2::1"), key("2001:db8:1:3::1"));
+    }
+
+    #[test]
+    fn ipv4_addresses_keep_their_own_key() {
+        assert_eq!(key("1.2.3.4"), "1.2.3.4".parse::<IpAddr>().unwrap());
+        assert_ne!(key("1.2.3.4"), key("1.2.3.5"));
+    }
+
+    #[test]
+    fn ipv4_mapped_ipv6_uses_the_ipv4_key() {
+        assert_eq!(key("::ffff:1.2.3.4"), key("1.2.3.4"));
+    }
+
+    #[test]
+    fn extract_masks_the_cf_connecting_ip_header() {
+        let req = axum::http::Request::builder()
+            .header("cf-connecting-ip", "2001:db8:1:2:3:4:5:6")
+            .body(())
+            .unwrap();
+        assert_eq!(
+            CfConnectingIpKeyExtractor.extract(&req).unwrap(),
+            "2001:db8:1:2::".parse::<IpAddr>().unwrap()
+        );
+    }
+
     #[test]
     fn extract_errors_when_no_ip_available() {
         let req = axum::http::Request::builder().body(()).unwrap();
