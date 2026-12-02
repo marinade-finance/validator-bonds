@@ -284,7 +284,6 @@ fn exposure_bps(claims_amount: u64, effective_amount: Decimal) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use rust_decimal_macros::dec;
     use settlement_common::protected_events::ProtectedEvent;
     use settlement_common::settlement_collection::{SettlementFunder, SettlementReason};
@@ -344,7 +343,7 @@ mod tests {
             effective_amount,
             remaining_witdraw_request_amount: Decimal::ZERO,
             remainining_settlement_claim_amount: Decimal::ZERO,
-            updated_at: Utc::now(),
+            updated_at: jiff::Timestamp::now(),
             bond_type,
             inflation_commission_bps: None,
             mev_commission_bps: None,
@@ -738,5 +737,9 @@ mod tests {
         assert_eq!(parsed.bonds.len(), 1);
         assert_eq!(parsed.bonds[0].effective_amount, dec!(29784659470));
         assert_eq!(parsed.bonds[0].bond_type.as_str(), "institutional");
+        assert_eq!(
+            serde_json::to_value(&parsed.bonds[0]).unwrap()["updated_at"],
+            "2026-08-04T12:17:37.445346Z"
+        );
     }
 }

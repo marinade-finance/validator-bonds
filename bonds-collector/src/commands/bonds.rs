@@ -28,7 +28,7 @@ pub async fn collect_bonds(options: CommonCollectOptions) -> anyhow::Result<()> 
         .await
         .map_err(CliError::retry_able)?;
     let epoch = current_epoch_info.epoch;
-    let updated_at = chrono::Utc::now();
+    let updated_at = jiff::Timestamp::now();
 
     let mut bonds: Vec<ValidatorBondRecord> = vec![];
 

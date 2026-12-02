@@ -12,7 +12,7 @@
 use api::repositories::direct_staking_allocation::{
     get_direct_staking_allocation, get_latest_allocation_epoch, replace_epoch_allocation,
 };
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use tokio_postgres::{Client, NoTls};
 use validator_bonds_common::dto::{AllocationOutcome, BondType, DirectStakingAllocationRecord};
@@ -21,8 +21,8 @@ use validator_bonds_common::dto::{AllocationOutcome, BondType, DirectStakingAllo
 const FIRST: i32 = 900_001;
 const LAST: i32 = 900_002;
 
-fn stamp() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 9, 8, 12, 0, 0).unwrap()
+fn stamp() -> Timestamp {
+    "2026-09-08T12:00:00Z".parse().unwrap()
 }
 
 fn record(

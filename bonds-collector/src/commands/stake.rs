@@ -32,7 +32,7 @@ pub async fn collect_stake(options: CollectStakeOptions) -> anyhow::Result<()> {
         options.skip_locked,
     )
     .await?;
-    let updated_at = chrono::Utc::now();
+    let updated_at = jiff::Timestamp::now();
 
     let mut records: Vec<CollectedStakeRecord> = vec![];
     for authority in &stake_authorities {

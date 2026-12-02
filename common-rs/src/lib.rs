@@ -14,6 +14,7 @@ pub mod funded_bonds;
 pub mod settlement_claims;
 pub mod settlements;
 pub mod stake_accounts;
+pub mod timefmt;
 pub mod utils;
 pub mod utils_rpc_retry;
 pub mod withdraw_requests;

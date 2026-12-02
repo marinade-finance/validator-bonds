@@ -1,6 +1,6 @@
 use super::common::{pg_transient, read_json_input, CommonStoreOptions};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use openssl::ssl::{SslConnector, SslMethod};
 use postgres_openssl::MakeTlsConnector;
 use rust_decimal::Decimal;
@@ -26,7 +26,7 @@ fn parse_amount(raw: &str, vote_account: &str, field: &str) -> anyhow::Result<De
 /// the report carries no timestamp.
 fn report_records(
     report: &AllocationReport,
-    updated_at: DateTime<Utc>,
+    updated_at: Timestamp,
 ) -> anyhow::Result<Vec<DirectStakingAllocationRecord>> {
     let mut records = Vec::with_capacity(report.routed.len() + report.dropped_no_usable_bond.len());
 
@@ -293,7 +293,7 @@ pub async fn store_direct_staking_allocation(options: CommonStoreOptions) -> any
     // direct-staking run and routed nothing at all. The report's presence in GCS is the record that
     // it ran, so zero rows for the epoch is a legitimate outcome. Validated before connecting, so a
     // corrupted report cannot delete a good epoch on its way to failing.
-    let records = report_records(&report, Utc::now()).map_err(CliError::critical)?;
+    let records = report_records(&report, Timestamp::now()).map_err(CliError::critical)?;
 
     let mut builder = SslConnector::builder(SslMethod::tls())?;
     builder.set_ca_file(&options.postgres_ssl_root_cert)?;
@@ -323,11 +323,10 @@ pub async fn store_direct_staking_allocation(options: CommonStoreOptions) -> any
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use validator_bonds_common::allocation::{DroppedValidator, ReportTotals, RoutedValidator};
 
-    fn stamp() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 9, 8, 12, 0, 0).unwrap()
+    fn stamp() -> Timestamp {
+        "2026-09-08T12:00:00Z".parse().unwrap()
     }
 
     fn totals() -> ReportTotals {

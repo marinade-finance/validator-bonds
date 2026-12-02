@@ -1,7 +1,7 @@
 use crate::constants::{MARINADE_CONFIG_ADDRESS, MARINADE_INSTITUTIONAL_CONFIG_ADDRESS};
 use anchor_client::anchor_lang::prelude::Pubkey;
 use anyhow::bail;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -68,7 +68,8 @@ pub struct CollectedStakeRecord {
     pub activating: u64,
     pub deactivating: u64,
     pub stake_accounts: u32,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
 }
 
 /// Which bond paid a validator's direct-staking claims, or that none could. Modelled as an enum so
@@ -108,7 +109,8 @@ pub struct DirectStakingAllocationRecord {
     pub institutional_bonds_epoch: Option<u64>,
     #[serde(flatten)]
     pub outcome: AllocationOutcome,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -123,7 +125,8 @@ pub struct ValidatorBondRecord {
     pub effective_amount: Decimal,
     pub remaining_witdraw_request_amount: Decimal,
     pub remainining_settlement_claim_amount: Decimal,
-    pub updated_at: DateTime<Utc>,
+    #[serde(serialize_with = "crate::timefmt::serialize_utc")]
+    pub updated_at: Timestamp,
     pub bond_type: BondType,
     pub inflation_commission_bps: Option<i64>,
     pub mev_commission_bps: Option<i64>,
@@ -133,11 +136,10 @@ pub struct ValidatorBondRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use rust_decimal_macros::dec;
 
-    fn stamp() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 9, 8, 12, 0, 0).unwrap()
+    fn stamp() -> Timestamp {
+        "2026-09-08T12:00:00Z".parse().unwrap()
     }
 
     fn record(outcome: AllocationOutcome) -> DirectStakingAllocationRecord {
@@ -216,6 +218,77 @@ mod tests {
             let parsed: DirectStakingAllocationRecord = serde_json::from_str(&written).unwrap();
             assert_eq!(serde_json::to_string(&parsed).unwrap(), written);
         }
+    }
+
+    fn ts(s: &str) -> Timestamp {
+        s.parse().unwrap()
+    }
+
+    fn assert_updated_at_bytes<T: Serialize + serde::de::DeserializeOwned>(
+        build: impl Fn(&str) -> T,
+        updated_at: impl Fn(&T) -> Timestamp,
+    ) {
+        let (input, expected) = (
+            "2026-01-02T03:04:05.445340+00:00",
+            "2026-01-02T03:04:05.445340Z",
+        );
+        let mut json = serde_json::to_value(build(input)).unwrap();
+        assert_eq!(json["updated_at"], expected);
+        let parsed: T = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(updated_at(&parsed), updated_at(&build(input)));
+        json["updated_at"] = input.into();
+        let parsed: T = serde_json::from_value(json).unwrap();
+        assert_eq!(updated_at(&parsed), updated_at(&build(input)));
+    }
+
+    // `updated_at` reaches API clients and the collector YAML; its bytes are a published contract.
+    #[test]
+    fn updated_at_keeps_its_serialized_bytes() {
+        assert_updated_at_bytes(
+            |input| DirectStakingAllocationRecord {
+                updated_at: ts(input),
+                ..record(AllocationOutcome::Dropped {
+                    bidding_effective_amount: Decimal::ZERO,
+                    institutional_effective_amount: Decimal::ZERO,
+                })
+            },
+            |r| r.updated_at,
+        );
+        assert_updated_at_bytes(
+            |input| CollectedStakeRecord {
+                epoch: 1030,
+                slot: 445_356_003,
+                label: "direct".to_string(),
+                stake_authority: "authority".to_string(),
+                vote_account: "voteA".to_string(),
+                effective: 1,
+                activating: 0,
+                deactivating: 0,
+                stake_accounts: 1,
+                updated_at: ts(input),
+            },
+            |r| r.updated_at,
+        );
+        assert_updated_at_bytes(
+            |input| ValidatorBondRecord {
+                pubkey: "bond".to_string(),
+                vote_account: "voteA".to_string(),
+                authority: "authority".to_string(),
+                cpmpe: Decimal::ZERO,
+                max_stake_wanted: Decimal::ZERO,
+                epoch: 1030,
+                funded_amount: Decimal::ZERO,
+                effective_amount: Decimal::ZERO,
+                remaining_witdraw_request_amount: Decimal::ZERO,
+                remainining_settlement_claim_amount: Decimal::ZERO,
+                updated_at: ts(input),
+                bond_type: BondType::Bidding,
+                inflation_commission_bps: None,
+                mev_commission_bps: None,
+                block_commission_bps: None,
+            },
+            |r| r.updated_at,
+        );
     }
 
     #[test]

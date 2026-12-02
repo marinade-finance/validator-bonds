@@ -12,15 +12,16 @@ use api::repositories::collected_stake::{
     get_collected_stake, get_collected_stake_range, get_distinct_labels,
     get_latest_collected_epoch, CollectedStakeQuery,
 };
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use tokio_postgres::{Client, NoTls};
 
 /// Far above any real epoch, so a run against a populated database cannot disturb it.
 const FIRST: i32 = 900_001;
 const LAST: i32 = 900_004;
 
-fn stamp(epoch: i32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 9, 1, 0, 0, (epoch - FIRST) as u32)
+fn stamp(epoch: i32) -> Timestamp {
+    format!("2026-09-01T00:00:{:02}Z", epoch - FIRST)
+        .parse()
         .unwrap()
 }
 
@@ -194,4 +195,38 @@ async fn collected_stake_queries_run_against_postgres() {
         )
         .await
         .unwrap();
+}
+
+// A stored timestamp must keep its microseconds as written today: truncated, never rounded up.
+#[tokio::test]
+async fn timestamptz_keeps_truncated_microseconds() {
+    let Ok(url) = std::env::var("TEST_POSTGRES_URL") else {
+        eprintln!("TEST_POSTGRES_URL not set, skipping");
+        return;
+    };
+
+    let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
+    tokio::spawn(async move { connection.await.unwrap() });
+
+    client
+        .execute("CREATE TEMP TABLE stamp (at timestamptz)", &[])
+        .await
+        .unwrap();
+    let written: Timestamp = "2026-09-01T00:00:00.123456789Z".parse().unwrap();
+    client
+        .execute("INSERT INTO stamp (at) VALUES ($1)", &[&written])
+        .await
+        .unwrap();
+    let row = client
+        .query_one(
+            "SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') AS text, at FROM stamp",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, String>("text"), "2026-09-01T00:00:00.123456");
+    assert_eq!(
+        row.get::<_, Timestamp>("at"),
+        "2026-09-01T00:00:00.123456Z".parse::<Timestamp>().unwrap()
+    );
 }

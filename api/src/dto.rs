@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use merkle_tree::serde_serialize::pubkey_string_conversion;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -181,7 +181,8 @@ pub struct ValidatorBondRecordSchema {
     remaining_witdraw_request_amount: Decimal,
     #[schema(value_type = f64)]
     remainining_settlement_claim_amount: Decimal,
-    updated_at: DateTime<Utc>,
+    #[schema(value_type = String, format = DateTime)]
+    updated_at: Timestamp,
     bond_type: String, // Using String to represent BondType
     inflation_commission_bps: Option<i64>,
     mev_commission_bps: Option<i64>,
@@ -225,7 +226,8 @@ pub struct DirectStakingAllocationRecordSchema {
     /// other config, and these fields are the only record of which was used.
     bidding_bonds_epoch: Option<u64>,
     institutional_bonds_epoch: Option<u64>,
-    updated_at: DateTime<Utc>,
+    #[schema(value_type = String, format = DateTime)]
+    updated_at: Timestamp,
 }
 
 #[cfg(test)]
@@ -235,7 +237,7 @@ mod tests {
         SettlementMeta, SettlementReason,
     };
     use crate::api_docs::ApiDoc;
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
     use rust_decimal::Decimal;
     use settlement_common::protected_events::ProtectedEvent;
     use solana_sdk::pubkey::Pubkey;
@@ -290,7 +292,7 @@ mod tests {
             effective_amount: Decimal::new(7, 0),
             remaining_witdraw_request_amount: Decimal::new(11, 0),
             remainining_settlement_claim_amount: Decimal::new(13, 0),
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
             bond_type: BondType::Bidding,
             inflation_commission_bps: commissions,
             mev_commission_bps: commissions,
@@ -392,7 +394,7 @@ mod tests {
             bidding_bonds_epoch: bonds_epoch,
             institutional_bonds_epoch: bonds_epoch,
             outcome,
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
         };
 
         let outcomes = [
@@ -582,6 +584,30 @@ mod tests {
     }
 
     #[test]
+    fn every_updated_at_is_a_required_date_time() {
+        let docs = serde_json::to_value(ApiDoc::openapi()).unwrap();
+        for component in [
+            "ValidatorBondRecord",
+            "DirectStakingAllocationRecord",
+            "CollectedStakeResponse",
+        ] {
+            let schema = &docs["components"]["schemas"][component];
+            assert_eq!(
+                schema["properties"]["updated_at"],
+                serde_json::json!({"type": "string", "format": "date-time"}),
+                "{component}",
+            );
+            assert!(
+                schema["required"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&"updated_at".into()),
+                "{component}",
+            );
+        }
+    }
+
+    #[test]
     fn bond_record_schema_matches_serialized_json() {
         let docs = serde_json::to_value(ApiDoc::openapi()).unwrap();
         let schema = &docs["components"]["schemas"]["ValidatorBondRecord"];
@@ -625,7 +651,10 @@ mod tests {
             "updated_at must publish the registered `date-time` format; a custom spelling makes generators fall back to a plain string",
         );
         assert!(
-            DateTime::parse_from_rfc3339(serialized["updated_at"].as_str().unwrap_or_default())
+            serialized["updated_at"]
+                .as_str()
+                .unwrap_or_default()
+                .parse::<Timestamp>()
                 .is_ok(),
             "updated_at serialized as {:?}, expected RFC 3339",
             serialized["updated_at"],

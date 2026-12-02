@@ -8,8 +8,8 @@ edition = "2021"
 agave-feature-set = { workspace = true }
 anchor-client = { workspace = true }
 anyhow = { workspace = true }
-chrono = { workspace = true, features = ["serde"] }
 bincode = { workspace = true }
+jiff = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true }
 solana-sdk = { workspace = true }

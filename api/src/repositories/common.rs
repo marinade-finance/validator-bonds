@@ -145,6 +145,60 @@ mod tests {
         assert_logged_and_not_retried(&error);
     }
 
+    fn ts(s: &str) -> jiff::Timestamp {
+        s.parse().unwrap()
+    }
+
+    // bonds-collector writes this YAML and `store-*` reads it back; the stamp must survive both.
+    #[test]
+    fn collector_yaml_keeps_its_timestamp_bytes() {
+        for (input, line) in [
+            (
+                "2026-01-02T03:04:05.123456789Z",
+                "updated_at: 2026-01-02T03:04:05.123456789Z\n",
+            ),
+            (
+                "2026-01-02T03:04:05.100Z",
+                "updated_at: 2026-01-02T03:04:05.100Z\n",
+            ),
+        ] {
+            let records = vec![CollectedStakeRecord {
+                epoch: 1030,
+                slot: 445_356_003,
+                label: "direct".to_string(),
+                stake_authority: "authority".to_string(),
+                vote_account: "voteA".to_string(),
+                effective: 1,
+                activating: 0,
+                deactivating: 0,
+                stake_accounts: 1,
+                updated_at: ts(input),
+            }];
+            let yaml = serde_yaml::to_string(&records).unwrap();
+            assert!(yaml.contains(line), "{yaml}");
+
+            let path = temp_file("collected-stamp.yaml", yaml.as_bytes());
+            let read: Vec<CollectedStakeRecord> = read_yaml_input(path.to_str().unwrap()).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            assert_eq!(read[0].updated_at, ts(input));
+        }
+    }
+
+    #[test]
+    fn timestamptz_encoding_truncates_toward_the_postgres_epoch() {
+        use tokio_postgres::types::{private::BytesMut, ToSql, Type};
+        for (input, micros_since_2000) in [
+            ("2026-01-02T03:04:05.999999999Z", 820_638_245_999_999i64),
+            ("2026-01-02T03:04:05.000000500Z", 820_638_245_000_000),
+            ("1999-12-31T23:59:59.999999900Z", 0),
+            ("1999-12-31T23:59:59.123456789Z", -876_543),
+        ] {
+            let mut buf = BytesMut::new();
+            ts(input).to_sql(&Type::TIMESTAMPTZ, &mut buf).unwrap();
+            assert_eq!(buf.as_ref(), micros_since_2000.to_be_bytes(), "{input}");
+        }
+    }
+
     #[test]
     fn a_well_formed_input_parses() {
         let path = temp_file("empty-list.yaml", b"[]\n");
