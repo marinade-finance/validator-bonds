@@ -60,6 +60,12 @@ if [ -z "$MERKLE_TREES_JSON_FILE" ] || [ -z "$CLAIM_TYPE" ]; then
     exit 1
 fi
 
+# arithmetic evaluates its operands as expressions, so only plain JSON integers may reach it
+if ! jq -e '(.epoch | type == "number") and ([.merkle_trees[] | .max_total_claim_sum, .max_total_claims, (.tree_nodes[] | .claim)] | all(type == "number" and . >= 0 and . == floor))' "$MERKLE_TREES_JSON_FILE" > /dev/null; then
+    echo "Error: $MERKLE_TREES_JSON_FILE has a non-integer epoch, max_total_claim_sum, max_total_claims or claim"
+    exit 1
+fi
+
 SCRIPT_DIR=$(dirname "${BASH_SOURCE[0]}")
 CONFIG_PUBKEY=$("$SCRIPT_DIR"/bonds-config-pubkey.sh "$CLAIM_TYPE")
 [[ -z "$CONFIG_PUBKEY" ]] && echo "Error: Bond config pubkey was not defined" && exit 2
@@ -87,7 +93,7 @@ NUMBER_OF_CLAIMS=$(echo "$merkle_trees" | jq -r '.tree_nodes | length' |  paste 
 echo "Number of all claims: $NUMBER_OF_CLAIMS"
 echo -n "Sum of max total claim at '$(basename "$MERKLE_TREES_JSON_FILE")': "
 LAMPORTS=$(echo "$merkle_trees" | jq -r '.max_total_claim_sum' | paste -s -d+ | bc)
-solsdecimal $LAMPORTS
+solsdecimal "$LAMPORTS"
 echo '----------------'
 
 echo "Num.  | Vote Account                                 | Max Claim Sum | Claims Sum    | Claims"
@@ -126,7 +132,7 @@ echo 'Summary of claims:'
 STAKE_ACCOUNT_RENT=$(echo "scale=4; ${total_claims_count} * $STAKE_ACCOUNT_MINIMAL_SIZE" | bc)
 STAKE_ACCOUNT_RENT=$(solsdecimal $STAKE_ACCOUNT_RENT)
 echo -n "Total ${total_claims_count} claims (+/- stake account 'rent': ${STAKE_ACCOUNT_RENT}): "
-solsdecimal ${total_claims_amount}
+solsdecimal "${total_claims_amount}"
 echo '========================='
 
 

@@ -55,3 +55,93 @@ describe('gh_curl.bash', () => {
     )
   })
 })
+
+describe('settlement-json-listing.sh', () => {
+  let tmpDir: string
+  let marker: string
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'settlement-listing-'))
+    marker = join(tmpDir, 'marker')
+    const stub = join(tmpDir, 'curl')
+    writeFileSync(stub, '#!/bin/bash\nexit 7\n')
+    chmodSync(stub, 0o755)
+  })
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true })
+  })
+
+  function run(tree: Record<string, unknown>): {
+    status: number
+    output: string
+  } {
+    const file = join(tmpDir, 'merkle-trees.json')
+    writeFileSync(
+      file,
+      JSON.stringify({
+        epoch: 900,
+        merkle_trees: [
+          {
+            vote_account: 'vote',
+            max_total_claim_sum: 10,
+            max_total_claims: 1,
+            tree_nodes: [{ claim: 10 }],
+            ...tree,
+          },
+        ],
+      }),
+    )
+    try {
+      const output = execFileSync(
+        'bash',
+        [
+          join(SCRIPTS_DIR, 'settlement-json-listing.sh'),
+          '--merkle-trees',
+          file,
+          '--claim-type',
+          'unified',
+        ],
+        {
+          env: { PATH: `${tmpDir}:${process.env.PATH ?? ''}` },
+          encoding: 'utf-8',
+          stdio: 'pipe',
+        },
+      )
+      return { status: 0, output }
+    } catch (error) {
+      const failed = error as { status: number; stdout: string }
+      return { status: failed.status, output: failed.stdout }
+    }
+  }
+
+  const rejected = 'has a non-integer epoch'
+
+  it('rejects a string in max_total_claim_sum', () => {
+    const result = run({ max_total_claim_sum: `a[$(touch ${marker})]` })
+    expect(result.status).not.toEqual(0)
+    expect(result.output).toContain(rejected)
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('rejects a string in max_total_claims', () => {
+    const result = run({ max_total_claims: `a[$(touch ${marker})]` })
+    expect(result.status).not.toEqual(0)
+    expect(result.output).toContain(rejected)
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('rejects a negative claim', () => {
+    expect(run({ tree_nodes: [{ claim: -1 }] }).output).toContain(rejected)
+  })
+
+  it('rejects a fractional claim', () => {
+    expect(run({ tree_nodes: [{ claim: 1.5 }] }).output).toContain(rejected)
+  })
+
+  it('accepts integer values past validation', () => {
+    const { output } = run({})
+    expect(output).not.toContain(rejected)
+    expect(output).toContain('EPOCH: 900')
+  })
+})
