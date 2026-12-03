@@ -11,6 +11,8 @@ import {
   findBonds,
   findConfigStakeAccounts,
   bondsWithdrawerAuthority,
+  getConfig,
+  getRentExemptStake,
   getStakeAccount,
 } from '../../src'
 import { getSecureRandomInt } from '../utils/helpers'
@@ -197,8 +199,15 @@ describe('Validator Bonds api call to stake accounts', () => {
     expect(bondsFunding.length).toEqual(bondAccounts.length)
     expect(bondsFunding.length).toEqual(NUMBER_OF_BONDS)
 
+    const { minimumStakeLamports } = await getConfig(program, configAccount)
+    const floor =
+      (await getRentExemptStake(provider)) + minimumStakeLamports.toNumber()
+    const fundableStakeAccounts =
+      lamportsStakeAccounts - floor * numberStakeAccounts
+
     let {
       amountActive,
+      amountFundable,
       amountAtSettlements,
       amountToWithdraw,
       expectedAmountToWithdraw,
@@ -209,6 +218,7 @@ describe('Validator Bonds api call to stake accounts', () => {
       voteAccounts,
     )
     expect(amountActive).toEqual(lamportsStakeAccounts)
+    expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(0)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
     expect(amountAtSettlements).toEqual(0)
@@ -237,6 +247,7 @@ describe('Validator Bonds api call to stake accounts', () => {
 
     ;({
       amountActive,
+      amountFundable,
       amountAtSettlements,
       amountToWithdraw,
       expectedAmountToWithdraw,
@@ -249,6 +260,7 @@ describe('Validator Bonds api call to stake accounts', () => {
     expect(amountActive).toEqual(
       lamportsStakeAccounts - totalWithdrawRequestAmount,
     )
+    expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
     expect(amountAtSettlements).toEqual(0)
 
@@ -271,6 +283,7 @@ describe('Validator Bonds api call to stake accounts', () => {
     })
     ;({
       amountActive,
+      amountFundable,
       amountAtSettlements,
       amountToWithdraw,
       expectedAmountToWithdraw,
@@ -283,6 +296,7 @@ describe('Validator Bonds api call to stake accounts', () => {
     expect(amountActive).toEqual(
       lamportsStakeAccounts - totalWithdrawRequestAmount,
     )
+    expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
     expect(amountAtSettlements).toEqual(settlementLamports)
 
@@ -301,6 +315,7 @@ describe('Validator Bonds api call to stake accounts', () => {
     })
     ;({
       amountActive,
+      amountFundable,
       amountAtSettlements,
       amountToWithdraw,
       expectedAmountToWithdraw,
@@ -313,6 +328,7 @@ describe('Validator Bonds api call to stake accounts', () => {
     expect(amountActive).toEqual(
       lamportsStakeAccounts - totalWithdrawRequestAmount,
     )
+    expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
     expect(amountAtSettlements).toEqual(settlementLamports)
   })
@@ -332,6 +348,10 @@ async function calculateFunding(
   })
   const amountActive = bondsFundingWithWithdraws.reduce(
     (acc, { amountActive }) => acc.add(amountActive),
+    new BN(0),
+  )
+  const amountFundable = bondsFundingWithWithdraws.reduce(
+    (acc, { amountFundable }) => acc.add(amountFundable),
     new BN(0),
   )
   const amountToWithdraw = bondsFundingWithWithdraws.reduce(
@@ -354,6 +374,7 @@ async function calculateFunding(
   )
   return {
     amountActive,
+    amountFundable,
     amountToWithdraw,
     expectedAmountToWithdraw,
     amountAtSettlements,
