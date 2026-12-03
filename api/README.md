@@ -44,6 +44,9 @@ cargo run --bin validator-bonds-api-cli -- store-bonds \
     --postgres-url "$POSTGRES_URL"
 ```
 
+Requires migration `0016-add-fundable-amount.sql`. Apply it before deploying the API or running
+`store-bonds`: both read or write `bonds.fundable_amount` and fail without the column.
+
 ### Accessing API
 
 ```bash

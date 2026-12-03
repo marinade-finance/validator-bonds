@@ -18,7 +18,11 @@ use validator_bonds::state::bond_product::{
     CommissionProductConfig, ProductType, ProductTypeConfig,
 };
 use validator_bonds::state::withdraw_request::WithdrawRequest;
-use validator_bonds::state::{bond::Bond, config::find_bonds_withdrawer_authority};
+use validator_bonds::state::{
+    bond::Bond,
+    config::{find_bonds_withdrawer_authority, Config},
+};
+use validator_bonds::utils::minimal_size_stake_account;
 
 #[derive(Default, Clone, Debug)]
 pub struct Funds {
@@ -39,13 +43,12 @@ fn outstanding_withdraw_amount(requested: u64, withdrawn: u64, available: u64) -
 }
 
 // Funds come only from unlocked bond-staked stake; settlement stake is counted to offset its claim.
-#[allow(deprecated)] // stored rent_exempt_reserve, as fund_settlement's minimal_size_stake_account
 fn delegated_unlocked_stake(
     stake_accounts: CollectedStakeAccounts,
     clock: &Clock,
     withdraw_authority: &Pubkey,
     settlement_stakers: &HashSet<(Pubkey, Pubkey)>,
-    minimum_stake_lamports: u64,
+    config: &Config,
 ) -> Vec<(Pubkey, u64, u64)> {
     let mut delegated_stake: Vec<(Pubkey, u64, u64)> = vec![];
     let mut locked_accounts = 0usize;
@@ -76,10 +79,7 @@ fn delegated_unlocked_stake(
             continue;
         }
         let fundable = if authorized.staker == *withdraw_authority {
-            lamports_available.saturating_sub(
-                meta.rent_exempt_reserve
-                    .saturating_add(minimum_stake_lamports),
-            )
+            lamports_available.saturating_sub(minimal_size_stake_account(&meta, config))
         } else {
             0
         };
@@ -215,7 +215,7 @@ pub async fn collect_validator_bonds_with_funds(
         &clock,
         &withdraw_authority,
         &settlement_stakers,
-        config.minimum_stake_lamports,
+        &config,
     );
 
     let validator_funds = aggregate_funds(
@@ -251,6 +251,7 @@ mod tests {
     use solana_stake_interface::stake_flags::StakeFlags;
     use solana_stake_interface::state::{Delegation, Meta, Stake, StakeStateV2};
     use std::collections::HashSet;
+    use validator_bonds::state::config::Config;
 
     const EPOCH: u64 = 1078;
 
@@ -297,7 +298,7 @@ mod tests {
             &clock(),
             &Pubkey::default(),
             &HashSet::new(),
-            0,
+            &config(0),
         );
         assert_eq!(stake, vec![(vote_account, 100, 100)]);
     }
@@ -310,7 +311,7 @@ mod tests {
             &clock(),
             &Pubkey::default(),
             &HashSet::new(),
-            0,
+            &config(0),
         );
         assert_eq!(stake, vec![(vote_account, 100, 100)]);
     }
@@ -359,7 +360,7 @@ mod tests {
             &clock(),
             &withdraw_authority,
             &settlement_stakers,
-            0,
+            &config(0),
         );
         assert_eq!(
             stake,
@@ -456,6 +457,23 @@ mod tests {
             );
         }
     }
+
+    fn config(minimum_stake_lamports: u64) -> Config {
+        Config {
+            admin_authority: Pubkey::default(),
+            operator_authority: Pubkey::default(),
+            epochs_to_claim_settlement: 0,
+            withdraw_lockup_epochs: 0,
+            minimum_stake_lamports,
+            bonds_withdrawer_authority_bump: 0,
+            pause_authority: Pubkey::default(),
+            paused: false,
+            slots_to_start_settlement_claiming: 0,
+            min_bond_max_stake_wanted: 0,
+            reserved: [0; 463],
+        }
+    }
+
     const RENT: u64 = 2_282_880;
     const MIN_STAKE: u64 = 1_000_000_000;
     const FLOOR: u64 = RENT + MIN_STAKE;
@@ -482,7 +500,7 @@ mod tests {
             &clock(),
             withdraw_authority,
             settlement_stakers,
-            MIN_STAKE,
+            &config(MIN_STAKE),
         )
     }
 

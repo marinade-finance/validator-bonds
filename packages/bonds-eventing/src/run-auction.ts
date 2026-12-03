@@ -7,8 +7,7 @@ import {
   loadSamConfig,
 } from '@marinade.finance/ds-sam-sdk'
 
-import { fetchJson } from './fetch-json'
-import { toLamports } from './run-institutional'
+import { fetchJson, toLamportsOrNull } from './fetch-json'
 
 import type { AuctionMeta } from './calc-relay'
 import type { EventingConfig } from './types'
@@ -71,7 +70,7 @@ export async function fetchBiddingFundable(
   return new Map(
     bonds.map(bond => [
       bond.vote_account,
-      bond.fundable_amount == null ? null : toLamports(bond.fundable_amount),
+      toLamportsOrNull(bond.fundable_amount),
     ]),
   )
 }
