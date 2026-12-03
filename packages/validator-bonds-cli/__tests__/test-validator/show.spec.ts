@@ -3,7 +3,10 @@ import assert from 'assert'
 import { formatYaml } from '@marinade.finance/cli-common'
 import { extendJestWithShellMatchers } from '@marinade.finance/jest-shell-matcher'
 import { jsonStringify } from '@marinade.finance/ts-common'
-import { loadTestingVoteAccount } from '@marinade.finance/validator-bonds-cli-core'
+import {
+  formatToSol,
+  loadTestingVoteAccount,
+} from '@marinade.finance/validator-bonds-cli-core'
 import {
   initConfigInstruction,
   getWithdrawRequest,
@@ -11,6 +14,8 @@ import {
   bondsWithdrawerAuthority,
   claimWithdrawRequestInstruction,
   bondMintAddress,
+  getConfig,
+  getRentExemptStake,
 } from '@marinade.finance/validator-bonds-sdk'
 import { retryOnEpochRewardsPeriod } from '@marinade.finance/validator-bonds-sdk/__tests__/utils/staking'
 import {
@@ -345,6 +350,7 @@ describe('Show command using CLI', () => {
       voteAccount: voteAccountShow,
       amountOwned: '0 SOL',
       amountActive: '0 SOL',
+      amountFundable: '0 SOL',
       numberActiveStakeAccounts: 0,
       amountAtSettlements: '0 SOL',
       numberSettlementStakeAccounts: 0,
@@ -357,6 +363,7 @@ describe('Show command using CLI', () => {
       configs: configsMulti,
       amountOwned: '0 SOL',
       amountActive: '0 SOL',
+      amountFundable: '0 SOL',
       numberActiveStakeAccounts: 0,
       amountAtSettlements: '0 SOL',
       numberSettlementStakeAccounts: 0,
@@ -616,6 +623,11 @@ describe('Show command using CLI', () => {
       validatorIdentity.publicKey,
       program.programId,
     )[0].toBase58()
+    const { minimumStakeLamports } = await getConfig(program, configAccount)
+    const stakeAccountFloor =
+      (await getRentExemptStake(provider)) + minimumStakeLamports.toNumber()
+    const fundableLamports =
+      sumLamports - stakeAccountFloor * stakeAccountLamports.length
 
     const expectedDataNoFunding = {
       programId: program.programId,
@@ -638,6 +650,7 @@ describe('Show command using CLI', () => {
       voteAccount: voteAccountShow,
       amountOwned: '0 SOL',
       amountActive: '0 SOL',
+      amountFundable: '0 SOL',
       numberActiveStakeAccounts: stakeAccountLamports.length,
       amountAtSettlements: '0 SOL',
       numberSettlementStakeAccounts: 0,
@@ -674,6 +687,7 @@ describe('Show command using CLI', () => {
         ...expectedData,
         amountOwned: `${sumLamports / LAMPORTS_PER_SOL} SOLs`,
         amountActive: `${sumLamports / LAMPORTS_PER_SOL} SOLs`,
+        amountFundable: formatToSol(fundableLamports),
       }),
     })
 
@@ -705,6 +719,7 @@ describe('Show command using CLI', () => {
       amountActive: `${
         (sumLamports - withdrawRequestAmount) / LAMPORTS_PER_SOL
       } SOLs`,
+      amountFundable: formatToSol(fundableLamports),
       numberActiveStakeAccounts: stakeAccountLamports.length,
       amountAtSettlements: '0 SOL',
       numberSettlementStakeAccounts: 0,
@@ -876,6 +891,7 @@ describe('Show command using CLI', () => {
         ...expectedData,
         amountOwned: `${sumLamports / LAMPORTS_PER_SOL} SOLs`,
         amountActive: `${sumLamports / LAMPORTS_PER_SOL} SOLs`,
+        amountFundable: formatToSol(fundableLamports),
       }),
     })
 
@@ -953,6 +969,9 @@ describe('Show command using CLI', () => {
           .muln(-1)
           .toString()
           .padStart(9, '0')} SOLs`,
+        amountFundable: formatToSol(
+          fundableLamports - (withdrawingAmount - stakeAccountFloor),
+        ),
         amountToWithdraw: `${leftStakeAccountAmount.toString()} SOLs`,
         numberActiveStakeAccounts: stakeAccountLamports.length - 1,
         withdrawRequest: {
