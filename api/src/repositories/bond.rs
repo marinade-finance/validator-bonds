@@ -3,7 +3,7 @@ use crate::dto::SqlSerializableBondType;
 
 use rust_decimal::Decimal;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tokio_postgres::{types::ToSql, Client};
 use validator_bonds_common::cli_result::CliError;
 use validator_bonds_common::dto::{BondType, ValidatorBondRecord};
@@ -163,6 +163,10 @@ fn collection_totals(bonds: &[ValidatorBondRecord]) -> anyhow::Result<(BondType,
         "Bonds span multiple epochs, expected only {}",
         first.epoch
     );
+    let mut pubkeys = HashSet::new();
+    if let Some(duplicate) = bonds.iter().find(|bond| !pubkeys.insert(&bond.pubkey)) {
+        anyhow::bail!("Bond {} appears more than once", duplicate.pubkey);
+    }
     Ok((
         first.bond_type.clone(),
         i32::try_from(first.epoch)?,
@@ -363,6 +367,12 @@ mod tests {
             record(BondType::Bidding, 901, Decimal::from(1)),
         ];
         assert!(collection_totals(&bonds).is_err());
+    }
+
+    #[test]
+    fn duplicate_pubkeys_are_rejected() {
+        let bond = record(BondType::Bidding, 900, Decimal::from(1));
+        assert!(collection_totals(&[bond.clone(), bond]).is_err());
     }
 
     #[test]

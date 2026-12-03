@@ -147,6 +147,7 @@ run_spec() {
   last_change=$started
   while kill -0 "$pid" 2> /dev/null; do
     sleep 5
+    kill -0 "$pid" 2> /dev/null || break
     now=$(date +%s)
     slot=$(current_slot)
     if [[ -n "$slot" && "$slot" != "$last_slot" ]]; then
@@ -161,6 +162,8 @@ run_spec() {
     if [[ -n "$SPEC_FAILURE" ]]; then
       echo "ERROR: $SPEC_FAILURE, killing $spec" >&2
       kill -- "-$pid" 2> /dev/null || true
+      sleep 10
+      kill -KILL -- "-$pid" 2> /dev/null || true
       break
     fi
   done

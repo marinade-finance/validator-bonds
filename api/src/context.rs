@@ -137,10 +137,12 @@ where
     T::TlsConnect: Sync + Send,
     <T::TlsConnect as TlsConnect<Socket>>::Future: Send,
 {
-    config.options(format!(
-        "-c statement_timeout={}",
-        statement_timeout.as_millis()
-    ));
+    let timeout = format!("-c statement_timeout={}", statement_timeout.as_millis());
+    let options = match config.get_options() {
+        Some(existing) => format!("{existing} {timeout}"),
+        None => timeout,
+    };
+    config.options(options);
     Pool::builder(Manager::new(config, tls))
         .max_size(max_size)
         .wait_timeout(Some(POOL_WAIT_TIMEOUT))

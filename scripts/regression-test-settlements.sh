@@ -328,6 +328,7 @@ run_direct_staking_stage() {
   local ds_bonds_bidding="$inputs_dir/direct-staking-bonds-bidding.json"
   local ds_bonds_institutional="$inputs_dir/direct-staking-bonds-institutional.json"
   local main_settlements="$actual_dir/bid-distribution-settlements.json"
+  rm -f "$ds_settlements" "$ds_events" "$ds_bidding" "$ds_institutional" "$ds_report"
 
   if ! gcs_cached_download "$GS_BUCKET/$epoch/direct-staking-bonds-bidding.json" \
        "$ds_bonds_bidding" > /dev/null \
@@ -341,7 +342,6 @@ run_direct_staking_stage() {
   echo "Running bid-distribution-cli (direct staking config)..."
   local main_checksum_before
   main_checksum_before=$(md5sum "$main_settlements" | cut -d' ' -f1)
-  rm -f "$ds_settlements" "$ds_events" "$ds_bidding" "$ds_institutional" "$ds_report"
 
   if ! "$BID_CLI" \
       --settlement-config "$REPO_ROOT/settlement-config-direct-staking.yaml" \
