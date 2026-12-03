@@ -24,6 +24,10 @@ All notable changes to this project will be documented in this file. See [standa
 - `reset_stake` returns the stake without re-delegating it when the vote account is closed
 - `fund_settlement` and `fund_bond` log the funded lamports
 
+### Deployment
+
+- After the upgrade, remove the default `FUND_SETTLEMENT_REF` in `.buildkite/fund-settlements.yml`; until then the fund pipeline builds `fund-settlement` from the pre-v2.4.0 commit, as the new one panics the old program
+
 ## contract release v2.3.0 (2026-10-30)
 
 - address: [`vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4`](https://explorer.solana.com/address/vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4)
