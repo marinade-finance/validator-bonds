@@ -32,6 +32,7 @@ use snapshot_parser::stake_meta::StakeMetaCollection;
 use snapshot_parser_validator_cli::inflation_rewards_points::AlpenglowEpochType;
 use snapshot_parser_validator_cli::validator_meta::ValidatorMetaCollection;
 use solana_sdk::native_token::LAMPORTS_PER_SOL;
+use solana_sdk::pubkey::Pubkey;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use {
@@ -188,6 +189,7 @@ fn main() -> anyhow::Result<()> {
     let mut adj_min_fee_bps: Option<u64> = None;
     let mut collection_ssr_pmpe: Option<f64> = None;
     let mut skipped_validators = vec![];
+    let mut skipped_charges = vec![];
 
     // ===== PSR Settlements (Protected Events) =====
     let psr_configs = bid_distribution_config.psr_settlements();
@@ -290,7 +292,7 @@ fn main() -> anyhow::Result<()> {
             &stake_authority_filter,
             &psr_configs,
         )?;
-        skipped_validators.extend(psr_skipped);
+        skipped_charges.extend(psr_skipped);
         info!("Generated {} PSR settlements", psr_settlements.len());
         total_staker_psr_settlements = calculate_total_psr_staker_claims(&psr_settlements);
         all_settlements.extend(psr_settlements);
@@ -403,7 +405,7 @@ fn main() -> anyhow::Result<()> {
             &bid_distribution_config.fee_config,
             &*stake_authority_filter,
         )?;
-        skipped_validators.extend(penalty_skipped);
+        skipped_charges.extend(penalty_skipped);
         info!(
             "Generated {} penalty settlements",
             penalty_settlements.len()
@@ -501,6 +503,7 @@ fn main() -> anyhow::Result<()> {
         "Writing settlement collection to {}",
         args.output_settlement_collection
     );
+    ensure_no_skipped_charges(&skipped_charges)?;
     write_to_json_file(&settlement_collection, &args.output_settlement_collection).map_err(
         file_error(
             "output-settlement-collection",
@@ -520,4 +523,30 @@ fn main() -> anyhow::Result<()> {
     }
     info!("Finished.");
     Ok(())
+}
+
+/// PSR and penalty totals price every validator's bid fee, so a partial set must not be written.
+fn ensure_no_skipped_charges(skipped_charges: &[(Pubkey, String)]) -> anyhow::Result<()> {
+    for (vote_account, err) in skipped_charges {
+        error!("Skipped validator {vote_account}: settlement computation failed: {err}");
+    }
+    anyhow::ensure!(
+        skipped_charges.is_empty(),
+        "PSR or penalty settlement computation failed for {} validator(s), nothing written",
+        skipped_charges.len()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_skipped_psr_or_penalty_validator_fails_the_run() {
+        assert!(ensure_no_skipped_charges(&[]).is_ok());
+        let err =
+            ensure_no_skipped_charges(&[(Pubkey::new_unique(), "u64".to_string())]).unwrap_err();
+        assert!(err.to_string().contains("1 validator(s)"), "{err}");
+    }
 }
