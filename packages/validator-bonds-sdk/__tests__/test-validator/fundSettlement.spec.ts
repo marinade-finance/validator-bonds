@@ -22,7 +22,7 @@ import {
   executeInitConfigInstruction,
   executeInitSettlement,
 } from '../utils/testTransactions'
-import { initTest } from '../utils/testValidator'
+import { initTest, previousEpoch } from '../utils/testValidator'
 
 import type { ValidatorBondsProgram } from '../../src'
 import type { AnchorExtendedProvider } from '@marinade.finance/anchor-common'
@@ -47,7 +47,7 @@ describe('Validator Bonds fund settlement', () => {
       {
         program,
         provider,
-        epochsToClaimSettlement: 0,
+        epochsToClaimSettlement: 3,
       },
     ))
     ;({ voteAccount, bondAccount } = await executeInitBondInstruction({
@@ -60,7 +60,7 @@ describe('Validator Bonds fund settlement', () => {
 
   it('fund settlement', async () => {
     const rentCollector = Keypair.generate()
-    const epoch = (await provider.connection.getEpochInfo()).epoch + 100
+    const epoch = await previousEpoch(provider.connection)
     const { settlementAccount } = await executeInitSettlement({
       configAccount,
       program,

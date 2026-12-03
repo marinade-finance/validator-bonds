@@ -13,7 +13,6 @@ use crate::utils::{minimal_size_stake_account, return_unused_split_stake_account
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::program::invoke_signed;
 use anchor_spl::stake::{authorize, Authorize, Stake, StakeAccount};
-use solana_sdk_ids::vote::ID as vote_program_id;
 use solana_stake_interface as stake;
 use solana_stake_interface::state::{StakeAuthorize, StakeStateV2};
 
@@ -39,10 +38,7 @@ pub struct ClaimWithdrawRequest<'info> {
     )]
     pub bond: Box<Account<'info, Bond>>,
 
-    /// CHECK: deserialization of the vote account in the code
-    #[account(
-        owner = vote_program_id @ ErrorCode::InvalidVoteAccountProgramId,
-    )]
+    /// CHECK: may be closed or not vote-owned; the key is bound by the bond
     pub vote_account: UncheckedAccount<'info>,
 
     /// validator vote account node identity or bond authority may claim

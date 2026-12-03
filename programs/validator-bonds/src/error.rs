@@ -260,4 +260,10 @@ pub enum ErrorCode {
 
     #[msg("Stake account is not big enough to be funded to settlement")]
     StakeAccountNotBigEnoughToFund, // 6084 0x17c4
+
+    #[msg("Arithmetic overflow")]
+    ArithmeticOverflow, // 6085 0x17c5
+
+    #[msg("Settlement epoch is in the future")]
+    SettlementEpochInFuture, // 6086 0x17c6
 }

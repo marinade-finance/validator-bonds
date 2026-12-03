@@ -59,7 +59,7 @@ use validator_bonds_common::settlements::{
     get_settlement_claims_for_settlement_pubkeys, get_settlements_for_pubkeys,
 };
 use validator_bonds_common::stake_accounts::{
-    collect_stake_accounts, CollectedStakeAccounts, StakeActivation,
+    collect_stake_accounts, filter_settlement_sources, CollectedStakeAccounts, StakeActivation,
 };
 
 #[derive(Parser, Debug)]
@@ -318,7 +318,8 @@ async fn merge_stake_accounts(
                 Some(&stake_authority),
             )
             .await?;
-            s.stake_accounts = stake_accounts;
+            s.stake_accounts =
+                filter_settlement_sources(stake_accounts, &s.vote_account, stake_activation);
         }
     }
     Ok(())

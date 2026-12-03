@@ -11,7 +11,11 @@ use crate::state::settlement::find_settlement_staker_authority;
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::program::invoke_signed;
 use anchor_spl::stake::{authorize, Authorize, Stake, StakeAccount};
-use solana_stake_interface::{self as stake, state::StakeAuthorize, sysvar::stake_history};
+use solana_stake_interface::{
+    self as stake,
+    state::{StakeAuthorize, StakeStateV2},
+    sysvar::stake_history,
+};
 
 /// Resetting the stake authority of a funded stake account belonging to a removed settlement.
 /// I.e., for the provided stake account, it changes the stake authority from the settlement stake authority to the bonds withdrawer authority.
@@ -124,6 +128,14 @@ impl ResetStake<'_> {
         if delegation.deactivation_epoch == u64::MAX {
             msg!(
                 "Stake account {} is not deactivated, skipping delegation",
+                ctx.accounts.stake_account.key()
+            );
+        } else if ctx.accounts.stake_account.get_lamports()
+            < Rent::get()?.minimum_balance(StakeStateV2::size_of())
+                + ctx.accounts.config.minimum_stake_lamports
+        {
+            msg!(
+                "Stake account {} is below the minimal size, skipping delegation",
                 ctx.accounts.stake_account.key()
             );
         } else if is_vote_account_delegatable(&ctx.accounts.vote_account) {

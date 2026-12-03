@@ -34,6 +34,7 @@ describe('Fund bond account using CLI', () => {
   let configAccount: PublicKey
   let bondAccount: PublicKey
   let voteAccount: PublicKey
+  let validatorIdentity: Keypair
   let stakeWithdrawerPath: string
   let stakeWithdrawerKeypair: Keypair
   let stakeWithdrawerCleanup: () => Promise<void>
@@ -56,9 +57,9 @@ describe('Fund bond account using CLI', () => {
       withdrawLockupEpochs: 2,
     }))
     assert((await provider.connection.getAccountInfo(configAccount)) != null)
-    const { voteAccount: voteAccountAddress, validatorIdentity } =
-      await createVoteAccount({ provider })
-    voteAccount = voteAccountAddress
+    ;({ voteAccount, validatorIdentity } = await createVoteAccount({
+      provider,
+    }))
     ;({ bondAccount } = await executeInitBondInstruction({
       program,
       provider,
@@ -120,6 +121,8 @@ describe('Fund bond account using CLI', () => {
           program.programId.toBase58(),
           'fund-bond',
           bondAccount.toBase58(),
+          '--config',
+          configAccount.toBase58(),
           '--stake-account',
           stakeAccount1.toBase58(),
           '--stake-authority',
@@ -152,6 +155,8 @@ describe('Fund bond account using CLI', () => {
           program.programId.toBase58(),
           'fund-bond',
           bondAccount.toBase58(),
+          '--config',
+          configAccount.toBase58(),
           '--stake-account',
           stakeAccount1.toBase58(),
           '--stake-authority',
@@ -225,6 +230,8 @@ describe('Fund bond account using CLI', () => {
         program.programId.toBase58(),
         'fund-bond',
         bondAccount.toBase58(),
+        '--config',
+        configAccount.toBase58(),
         '--stake-account',
         stakeAccount.toBase58(),
         '--stake-authority',
@@ -236,6 +243,55 @@ describe('Fund bond account using CLI', () => {
       // stderr: '',
       stdout: dryRunOutput(/successfully funded/),
     })
+
+    const stakeAccountData = await getStakeAccount(provider, stakeAccount)
+    expect(stakeAccountData.staker).toEqual(staker.publicKey)
+    expect(stakeAccountData.withdrawer).toEqual(withdrawer.publicKey)
+  })
+
+  it('refuses to fund a bond of another config', async () => {
+    const { configAccount: otherConfig } = await executeInitConfigInstruction({
+      program,
+      provider,
+    })
+    const { bondAccount: otherBond } = await executeInitBondInstruction({
+      program,
+      provider,
+      configAccount: otherConfig,
+      voteAccount,
+      validatorIdentity,
+    })
+    const { stakeAccount, staker, withdrawer } = await delegatedStakeAccount({
+      provider,
+      lamports: LAMPORTS_PER_SOL * 2,
+      voteAccountToDelegate: voteAccount,
+      withdrawer: stakeWithdrawerKeypair,
+    })
+
+    for (const configArgs of [['--config', configAccount.toBase58()], []]) {
+      await expect([
+        'pnpm',
+        [
+          'cli',
+          '--keypair',
+          getAnchorWalletPath(),
+          '-u',
+          provider.connection.rpcEndpoint,
+          '--program-id',
+          program.programId.toBase58(),
+          'fund-bond',
+          otherBond.toBase58(),
+          ...configArgs,
+          '--stake-account',
+          stakeAccount.toBase58(),
+          '--stake-authority',
+          stakeWithdrawerPath,
+        ],
+      ]).toHaveMatchingSpawnOutput({
+        code: 200,
+        stdout: new RegExp(`--config ${otherConfig.toBase58()}`),
+      })
+    }
 
     const stakeAccountData = await getStakeAccount(provider, stakeAccount)
     expect(stakeAccountData.staker).toEqual(staker.publicKey)

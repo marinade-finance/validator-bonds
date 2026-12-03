@@ -328,23 +328,20 @@ run_direct_staking_stage() {
   local ds_bonds_bidding="$inputs_dir/direct-staking-bonds-bidding.json"
   local ds_bonds_institutional="$inputs_dir/direct-staking-bonds-institutional.json"
   local main_settlements="$actual_dir/bid-distribution-settlements.json"
+  rm -f "$ds_settlements" "$ds_events" "$ds_bidding" "$ds_institutional" "$ds_report"
 
-  # the pre-rollout placeholder stays out of $inputs_dir: there gcs_cached_download would treat it as a cache hit and never fetch a later published archive
   if ! gcs_cached_download "$GS_BUCKET/$epoch/direct-staking-bonds-bidding.json" \
-       "$ds_bonds_bidding" > /dev/null; then
-    ds_bonds_bidding="$actual_dir/.empty-bonds-bidding.json"
-    echo '{"bonds":[]}' > "$ds_bonds_bidding"
-  fi
-  if ! gcs_cached_download "$GS_BUCKET/$epoch/direct-staking-bonds-institutional.json" \
+       "$ds_bonds_bidding" > /dev/null \
+     || ! gcs_cached_download "$GS_BUCKET/$epoch/direct-staking-bonds-institutional.json" \
        "$ds_bonds_institutional" > /dev/null; then
-    ds_bonds_institutional="$actual_dir/.empty-bonds-institutional.json"
-    echo '{"bonds":[]}' > "$ds_bonds_institutional"
+    echo "  SKIP direct staking: no archived bonds for epoch $epoch"
+    direct_staking_status="SKIP"
+    return 0
   fi
 
   echo "Running bid-distribution-cli (direct staking config)..."
   local main_checksum_before
   main_checksum_before=$(md5sum "$main_settlements" | cut -d' ' -f1)
-  rm -f "$ds_settlements" "$ds_events" "$ds_bidding" "$ds_institutional" "$ds_report"
 
   if ! "$BID_CLI" \
       --settlement-config "$REPO_ROOT/settlement-config-direct-staking.yaml" \

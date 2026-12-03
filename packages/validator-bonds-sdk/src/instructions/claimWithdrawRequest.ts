@@ -7,6 +7,7 @@ import {
   SYSVAR_STAKE_HISTORY_PUBKEY,
   StakeProgram,
   SystemProgram,
+  VoteProgram,
 } from '@solana/web3.js'
 
 import { getBond, getWithdrawRequest } from '../api'
@@ -30,7 +31,8 @@ import type { Signer, TransactionInstruction } from '@solana/web3.js'
  * Withdrawing is possible only when lockup time elapses (configured in config)
  * from the withdraw request creation.
  *
- * Default withdrawer is validator identity pubkey of the vote account.
+ * Default withdrawer is validator identity pubkey of the vote account,
+ * or the authority when the vote account is closed, zeroed or not owned by the vote program.
  */
 export async function claimWithdrawRequestInstruction({
   program,
@@ -121,18 +123,24 @@ export async function claimWithdrawRequestInstruction({
     programId: program.programId,
   })
 
+  authority = authority instanceof PublicKey ? authority : authority.publicKey
   if (withdrawer === undefined) {
     withdrawRequestData =
       withdrawRequestData ??
       (await getWithdrawRequest(program, withdrawRequestAccount))
-    const voteAccountData = await getVoteAccount(
-      program,
+    const voteAccountInfo = await program.provider.connection.getAccountInfo(
       withdrawRequestData.voteAccount,
     )
-    withdrawer = voteAccountData.account.data.nodePubkey
+    const nodePubkey = voteAccountInfo?.owner.equals(VoteProgram.programId)
+      ? (await getVoteAccount(program, withdrawRequestData.voteAccount)).account
+          .data.nodePubkey
+      : undefined
+    withdrawer =
+      nodePubkey === undefined || nodePubkey.equals(PublicKey.default)
+        ? authority
+        : nodePubkey
   }
 
-  authority = authority instanceof PublicKey ? authority : authority.publicKey
   splitStakeRentPayer =
     splitStakeRentPayer instanceof PublicKey
       ? splitStakeRentPayer

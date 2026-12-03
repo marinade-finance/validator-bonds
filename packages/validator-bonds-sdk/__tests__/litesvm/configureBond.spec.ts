@@ -9,7 +9,11 @@ import {
   getConfig,
   initBondInstruction,
 } from '../../src'
-import { createVoteAccount } from '../utils/staking'
+import {
+  CLOSED_VOTE_VARIANTS,
+  createVoteAccount,
+  setVoteAccountVariant,
+} from '../utils/staking'
 import {
   executeConfigureConfigInstruction,
   executeInitBondInstruction,
@@ -231,4 +235,52 @@ describe('Validator Bonds configure bond account', () => {
     bondData = await getBond(program, bond.publicKey)
     expect(bondData.maxStakeWanted).toEqual(configData.minBondMaxStakeWanted)
   })
+
+  it.each(CLOSED_VOTE_VARIANTS)(
+    'bond authority configures bond with %s vote account',
+    async variant => {
+      const voteKeypair = Keypair.generate()
+      const { authorizedWithdrawer, validatorIdentity: identity } =
+        await createVoteAccount({ provider, voteAccount: voteKeypair })
+      const { bondAccount, bondAuthority: authority } =
+        await executeInitBondInstruction({
+          program,
+          provider,
+          configAccount,
+          voteAccount: voteKeypair.publicKey,
+          validatorIdentity: identity,
+        })
+      await setVoteAccountVariant({
+        provider,
+        voteAccount: voteKeypair,
+        authorizedWithdrawer,
+        variant,
+      })
+      const newBondAuthority = Keypair.generate().publicKey
+
+      const { instruction: identityIx } = await configureBondInstruction({
+        program,
+        bondAccount,
+        authority: identity,
+        newBondAuthority,
+      })
+      try {
+        await provider.sendIx([identity], identityIx)
+        throw new Error('failure expected as wrong authority')
+      } catch (e) {
+        verifyError(e, Errors, 6018, 'Wrong authority')
+      }
+
+      const { instruction } = await configureBondInstruction({
+        program,
+        bondAccount,
+        authority,
+        newBondAuthority,
+      })
+      await provider.sendIx([authority], instruction)
+      expect((await getBond(program, bondAccount)).authority).toEqual(
+        newBondAuthority,
+      )
+    },
+  )
 })

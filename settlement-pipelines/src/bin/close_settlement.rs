@@ -50,7 +50,9 @@ use validator_bonds_common::cli_result::{CliError, CliResult};
 use validator_bonds_common::config::get_config;
 use validator_bonds_common::constants::find_event_authority;
 use validator_bonds_common::settlements::get_settlements;
-use validator_bonds_common::stake_accounts::{collect_stake_accounts, get_clock};
+use validator_bonds_common::stake_accounts::{
+    collect_stake_accounts, is_locked, settlement_source, SettlementSource, StakeActivation,
+};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -196,15 +198,20 @@ async fn close_settlements(
     } else {
         0
     };
+    let stake_activation = StakeActivation::fetch(rpc_client.clone())
+        .await
+        .map_err(CliError::retry_able)?;
     let mut closed_settlements: Vec<(String, Pubkey, Settlement)> = vec![];
     let mut groups: Vec<Group> = vec![];
-    for (settlement_address, settlement, _) in expired_settlements.iter() {
+    for (settlement_address, settlement, bond) in expired_settlements.iter() {
         let (split_rent_collector, split_rent_refund_account) =
             match obtain_settlement_closing_refunds(
                 rpc_client.clone(),
                 settlement_address,
                 settlement,
                 &bonds_withdrawer_authority,
+                bond.as_ref().map(|bond| &bond.vote_account),
+                &stake_activation,
                 stake_account_rent,
             )
             .await
@@ -299,7 +306,7 @@ async fn reset_stake_accounts(
             .map(|(k, v)| (k, v.settlement))
             .collect::<Vec<(&Pubkey, Pubkey)>>()
     );
-    let clock = get_clock(rpc_client.clone())
+    let stake_activation = StakeActivation::fetch(rpc_client.clone())
         .await
         .map_err(CliError::retry_able)?;
     let all_bonds_stake_accounts =
@@ -307,7 +314,7 @@ async fn reset_stake_accounts(
             .await
             .map_err(CliError::retry_able)?;
     let settlement_funded_stake_accounts =
-        filter_settlement_funded(all_bonds_stake_accounts, &clock);
+        filter_settlement_funded(all_bonds_stake_accounts, &stake_activation.clock);
     let minimal_stake_lamports =
         config.minimum_stake_lamports + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
     let mut groups: Vec<Group> = vec![];
@@ -356,73 +363,85 @@ async fn reset_stake_accounts(
             continue;
         };
 
-        if let StakeStateV2::Initialized(_) = stake_state {
-            // Initialized non-delegated can be withdrawn by operator
-            let req = program
-                .request()
-                .accounts(validator_bonds::accounts::WithdrawStake {
-                    config: *config_address,
-                    operator_authority: operator_authority_keypair.pubkey(),
-                    settlement: reset_data.settlement,
-                    stake_account: stake_pubkey,
-                    bonds_withdrawer_authority,
-                    withdraw_to: *marinade_wallet,
-                    stake_history: stake_history_sysvar_id,
-                    clock: clock_sysvar_id,
-                    stake_program: stake_program_id,
-                    program: validator_bonds_id,
-                    event_authority: find_event_authority().0,
-                })
-                .args(validator_bonds::instruction::WithdrawStake {});
-            let id = format!("withdraw {stake_pubkey}");
-            groups.push(group(id.clone(), req.instructions())?);
-            withdraws.insert(id, (reset_data.settlement, reset_data.epoch, lamports));
-        } else if let Some(settlement_vote_account) = reset_data.vote_account {
-            // Delegated stake account can be reset to a bond.
-            // ResetStake re-delegates the stake; the on-chain DelegateStake CPI rejects a stake
-            // whose delegatable amount is below the network minimum delegation (custom error 0xc).
-            if lamports < minimal_stake_lamports {
-                reporting.warning().with_msg(format!(
-                    "Skipping reset of stake account {stake_pubkey} (settlement {}, vote account {settlement_vote_account}): its stake balance {} is below the minimum stake size {} required to re-delegate. Manual intervention needed.",
-                    reset_data.settlement,
-                    build_balance_message(lamports, false, false),
-                    build_balance_message(minimal_stake_lamports, false, false),
-                )).add();
-                continue;
+        let action = reset_action(
+            &stake_state,
+            reset_data.vote_account.as_ref(),
+            &stake_activation,
+        );
+        match action {
+            ResetAction::Skip => {
+                info!(
+                    "Stake account {stake_pubkey} (settlement {}) is deactivating, locked or not delegated to the bond's vote account, skipping it",
+                    reset_data.settlement
+                );
             }
-            let req = program
-                .request()
-                .accounts(validator_bonds::accounts::ResetStake {
-                    config: *config_address,
-                    bond: reset_data.bond,
-                    settlement: reset_data.settlement,
-                    stake_account: stake_pubkey,
-                    bonds_withdrawer_authority,
-                    vote_account: settlement_vote_account,
-                    stake_history: stake_history_sysvar_id,
-                    stake_config: stake_config_id,
-                    clock: clock_sysvar_id,
-                    stake_program: stake_program_id,
-                    program: validator_bonds_id,
-                    event_authority: find_event_authority().0,
-                })
-                .args(validator_bonds::instruction::ResetStake {});
-            let id = format!("reset {stake_pubkey}");
-            groups.push(group(id.clone(), req.instructions())?);
-            resets.insert(
-                id,
-                (
-                    reset_data.settlement,
-                    settlement_vote_account,
-                    reset_data.epoch,
-                    lamports,
-                ),
-            );
-        } else {
-            reporting.error().with_msg(format!(
-                "To reset stake account {} (bond: {}, staker authority: {}) is required to know vote account address but that was lost. Manual intervention needed.",
-                stake_pubkey, reset_data.bond, staker_authority
-            )).add();
+            ResetAction::Withdraw => {
+                // Initialized non-delegated can be withdrawn by operator
+                let req = program
+                    .request()
+                    .accounts(validator_bonds::accounts::WithdrawStake {
+                        config: *config_address,
+                        operator_authority: operator_authority_keypair.pubkey(),
+                        settlement: reset_data.settlement,
+                        stake_account: stake_pubkey,
+                        bonds_withdrawer_authority,
+                        withdraw_to: *marinade_wallet,
+                        stake_history: stake_history_sysvar_id,
+                        clock: clock_sysvar_id,
+                        stake_program: stake_program_id,
+                        program: validator_bonds_id,
+                        event_authority: find_event_authority().0,
+                    })
+                    .args(validator_bonds::instruction::WithdrawStake {});
+                let id = format!("withdraw {stake_pubkey}");
+                groups.push(group(id.clone(), req.instructions())?);
+                withdraws.insert(id, (reset_data.settlement, reset_data.epoch, lamports));
+            }
+            ResetAction::Reset(settlement_vote_account) => {
+                let deactivated = matches!(&stake_state, StakeStateV2::Stake(_, stake, _) if stake.delegation.deactivation_epoch != u64::MAX);
+                if deactivated && lamports < minimal_stake_lamports {
+                    info!(
+                        "Stake account {stake_pubkey} (settlement {}) balance {} is below the minimum stake size {}; the reset returns it to the bond undelegated",
+                        reset_data.settlement,
+                        build_balance_message(lamports, false, false),
+                        build_balance_message(minimal_stake_lamports, false, false),
+                    );
+                }
+                let req = program
+                    .request()
+                    .accounts(validator_bonds::accounts::ResetStake {
+                        config: *config_address,
+                        bond: reset_data.bond,
+                        settlement: reset_data.settlement,
+                        stake_account: stake_pubkey,
+                        bonds_withdrawer_authority,
+                        vote_account: settlement_vote_account,
+                        stake_history: stake_history_sysvar_id,
+                        stake_config: stake_config_id,
+                        clock: clock_sysvar_id,
+                        stake_program: stake_program_id,
+                        program: validator_bonds_id,
+                        event_authority: find_event_authority().0,
+                    })
+                    .args(validator_bonds::instruction::ResetStake {});
+                let id = format!("reset {stake_pubkey}");
+                groups.push(group(id.clone(), req.instructions())?);
+                resets.insert(
+                    id,
+                    (
+                        reset_data.settlement,
+                        settlement_vote_account,
+                        reset_data.epoch,
+                        lamports,
+                    ),
+                );
+            }
+            ResetAction::VoteAccountLost => {
+                reporting.error().with_msg(format!(
+                    "To reset stake account {} (bond: {}, staker authority: {}) is required to know vote account address but that was lost. Manual intervention needed.",
+                    stake_pubkey, reset_data.bond, staker_authority
+                )).add();
+            }
         }
     }
 
@@ -454,6 +473,41 @@ async fn reset_stake_accounts(
     reporting.add_tx_execution_result(&summary, "Reset/WithdrawStakeAccounts");
 
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResetAction {
+    Reset(Pubkey),
+    Withdraw,
+    Skip,
+    VoteAccountLost,
+}
+
+fn reset_action(
+    stake_state: &StakeStateV2,
+    vote_account: Option<&Pubkey>,
+    stake_activation: &StakeActivation,
+) -> ResetAction {
+    match (stake_state, vote_account) {
+        (StakeStateV2::Initialized(_), _) if !is_locked(stake_state, &stake_activation.clock) => {
+            ResetAction::Withdraw
+        }
+        (StakeStateV2::Stake(..), None) => ResetAction::VoteAccountLost,
+        (StakeStateV2::Stake(_, stake, _), Some(vote_account))
+            if stake.delegation.deactivation_epoch == u64::MAX
+                && stake.delegation.voter_pubkey == *vote_account
+                && !is_locked(stake_state, &stake_activation.clock) =>
+        {
+            ResetAction::Reset(*vote_account)
+        }
+        (_, Some(vote_account))
+            if settlement_source(stake_state, vote_account, stake_activation)
+                == Some(SettlementSource::Deactivated) =>
+        {
+            ResetAction::Reset(*vote_account)
+        }
+        _ => ResetAction::Skip,
+    }
 }
 
 async fn get_expired_settlements(
@@ -786,5 +840,90 @@ impl ReportSerializable for CloseSettlementReport {
             serde_json::to_value(summary)
                 .unwrap_or_else(|e| serde_json::json!({"error": e.to_string()}))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solana_stake_interface::stake_flags::StakeFlags;
+    use solana_stake_interface::stake_history::StakeHistory;
+    use solana_stake_interface::state::{Delegation, Meta, Stake};
+
+    const EPOCH: u64 = 1014;
+
+    fn delegated(voter: Pubkey, deactivation_epoch: u64, lockup_epoch: u64) -> StakeStateV2 {
+        let mut meta = Meta::default();
+        meta.lockup.epoch = lockup_epoch;
+        StakeStateV2::Stake(
+            meta,
+            Stake {
+                delegation: Delegation {
+                    voter_pubkey: voter,
+                    stake: 1_000_000_000,
+                    activation_epoch: EPOCH - 10,
+                    deactivation_epoch,
+                    ..Delegation::default()
+                },
+                ..Stake::default()
+            },
+            StakeFlags::empty(),
+        )
+    }
+
+    fn action(state: &StakeStateV2, vote_account: Option<&Pubkey>) -> ResetAction {
+        reset_action(
+            state,
+            vote_account,
+            &StakeActivation {
+                clock: solana_sdk::clock::Clock {
+                    epoch: EPOCH,
+                    ..Default::default()
+                },
+                stake_history: StakeHistory::default(),
+                new_rate_activation_epoch: Some(EPOCH - 1),
+            },
+        )
+    }
+
+    #[test]
+    fn reset_action_follows_the_settlement_source() {
+        let vote = Pubkey::new_unique();
+        assert_eq!(
+            action(&StakeStateV2::Initialized(Meta::default()), None),
+            ResetAction::Withdraw
+        );
+        assert_eq!(
+            action(&delegated(vote, EPOCH - 2, 0), Some(&vote)),
+            ResetAction::Reset(vote)
+        );
+        assert_eq!(
+            action(&delegated(vote, u64::MAX, 0), Some(&vote)),
+            ResetAction::Reset(vote)
+        );
+        assert_eq!(
+            action(&delegated(vote, u64::MAX, EPOCH + 1), Some(&vote)),
+            ResetAction::Skip
+        );
+        assert_eq!(
+            action(&delegated(Pubkey::new_unique(), u64::MAX, 0), Some(&vote)),
+            ResetAction::Skip
+        );
+        assert_eq!(
+            action(&delegated(vote, EPOCH, 0), Some(&vote)),
+            ResetAction::Skip
+        );
+        assert_eq!(
+            action(&delegated(Pubkey::new_unique(), EPOCH - 2, 0), Some(&vote)),
+            ResetAction::Skip
+        );
+        assert_eq!(
+            action(&delegated(vote, EPOCH - 2, EPOCH + 1), Some(&vote)),
+            ResetAction::Skip
+        );
+        assert_eq!(
+            action(&delegated(vote, EPOCH - 2, 0), None),
+            ResetAction::VoteAccountLost
+        );
     }
 }

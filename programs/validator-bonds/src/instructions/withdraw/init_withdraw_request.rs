@@ -5,7 +5,6 @@ use crate::state::bond::Bond;
 use crate::state::config::Config;
 use crate::state::withdraw_request::WithdrawRequest;
 use anchor_lang::prelude::*;
-use solana_sdk_ids::vote::ID as vote_program_id;
 
 #[derive(AnchorDeserialize, AnchorSerialize)]
 pub struct InitWithdrawRequestArgs {
@@ -31,10 +30,7 @@ pub struct InitWithdrawRequest<'info> {
     )]
     pub bond: Account<'info, Bond>,
 
-    /// CHECK: check&deserialize of the validator vote account in the code
-    #[account(
-        owner = vote_program_id @ ErrorCode::InvalidVoteAccountProgramId,
-    )]
+    /// CHECK: may be closed or not vote-owned; the key is bound by the bond
     pub vote_account: UncheckedAccount<'info>,
 
     /// validator vote account node identity or bond authority may ask for the withdrawal

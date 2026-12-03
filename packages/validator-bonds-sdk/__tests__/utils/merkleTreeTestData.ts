@@ -1,9 +1,10 @@
 import { bs58 } from '@coral-xyz/anchor/dist/cjs/utils/bytes'
 import { createUserAndFund } from '@marinade.finance/web3js-1x'
+import { sha256 } from '@noble/hashes/sha2'
 import { Keypair, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 import BN from 'bn.js'
 
-import { MerkleTreeNode } from '../../src'
+import { INTERMEDIATE_NODE_PREFIX_BUF, MerkleTreeNode } from '../../src'
 
 import type { ExtendedProvider } from '@marinade.finance/web3js-1x'
 
@@ -569,5 +570,36 @@ export async function createWithdrawerUsers(provider: ExtendedProvider) {
       lamports: LAMPORTS_PER_SOL,
       user: withdrawer3Keypair,
     })
+  }
+}
+
+/**
+ * Builds a merkle tree of one or two leaves the way the program verifies proofs.
+ * @returns the root and a proof per tree node, in the input order
+ */
+export function buildSmallMerkleTree(treeNodes: MerkleTreeNode[]): {
+  root: Buffer
+  items: MerkleTreeNodeWithProof[]
+} {
+  const leaves = treeNodes.map(node => node.hashLeafNode().buffer)
+  if (leaves.length === 1) {
+    return { root: leaves[0]!, items: [{ treeNode: treeNodes[0]!, proof: [] }] }
+  }
+  if (leaves.length !== 2) {
+    throw new Error('buildSmallMerkleTree supports one or two leaves')
+  }
+  const [left, right] =
+    Buffer.compare(leaves[0]!, leaves[1]!) <= 0
+      ? [leaves[0]!, leaves[1]!]
+      : [leaves[1]!, leaves[0]!]
+  const root = Buffer.from(
+    sha256(Buffer.concat([INTERMEDIATE_NODE_PREFIX_BUF, left, right])),
+  )
+  return {
+    root,
+    items: [
+      { treeNode: treeNodes[0]!, proof: [Array.from(leaves[1]!)] },
+      { treeNode: treeNodes[1]!, proof: [Array.from(leaves[0]!)] },
+    ],
   }
 }

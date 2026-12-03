@@ -42,9 +42,8 @@ pub struct AllocatorOutput {
 /// Splits a direct-staking settlement collection into one collection per bond config, keeping only
 /// validators whose chosen bond can actually pay. Pure: same inputs give byte-identical outputs.
 pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
-    let bidding_effective = effective_amounts(input.bidding_bonds, BondType::Bidding)?;
-    let institutional_effective =
-        effective_amounts(input.institutional_bonds, BondType::Institutional)?;
+    let bidding_bonds = bond_amounts(input.bidding_bonds, BondType::Bidding)?;
+    let institutional_bonds = bond_amounts(input.institutional_bonds, BondType::Institutional)?;
 
     let mut per_vote_account: BTreeMap<Pubkey, Vec<&Settlement>> = BTreeMap::new();
     for settlement in &input.collection.settlements {
@@ -71,11 +70,11 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
 
     for (vote_account, settlements) in per_vote_account {
         let claims_amount: u64 = settlements.iter().map(|s| s.claims_amount).sum();
-        let bidding_amount = bidding_effective
+        let bidding = bidding_bonds
             .get(&vote_account)
             .copied()
             .unwrap_or_default();
-        let institutional_amount = institutional_effective
+        let institutional = institutional_bonds
             .get(&vote_account)
             .copied()
             .unwrap_or_default();
@@ -92,19 +91,21 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
         // larger bond still takes them — dropping would pay the stakers nothing at all.
         let obligation = Decimal::from(claims_amount);
         let covers = |amount: Decimal| amount > Decimal::ZERO && amount >= obligation;
-        let routing = if covers(bidding_amount) {
-            Some((BondType::Bidding, bidding_amount))
-        } else if covers(institutional_amount) {
-            Some((BondType::Institutional, institutional_amount))
-        } else if bidding_amount > Decimal::ZERO && bidding_amount >= institutional_amount {
-            Some((BondType::Bidding, bidding_amount))
-        } else if institutional_amount > Decimal::ZERO {
-            Some((BondType::Institutional, institutional_amount))
+        let routing = if covers(bidding.chargeable) {
+            Some((BondType::Bidding, bidding))
+        } else if covers(institutional.chargeable) {
+            Some((BondType::Institutional, institutional))
+        } else if bidding.chargeable > Decimal::ZERO
+            && bidding.chargeable >= institutional.chargeable
+        {
+            Some((BondType::Bidding, bidding))
+        } else if institutional.chargeable > Decimal::ZERO {
+            Some((BondType::Institutional, institutional))
         } else {
             None
         };
 
-        let Some((bond_type, effective_amount)) = routing else {
+        let Some((bond_type, amounts)) = routing else {
             warn!(
                 "Dropping {} direct-staking settlement(s) for vote account {vote_account}: no usable bond ({claims_amount} lamports unprotected)",
                 settlements.len()
@@ -113,22 +114,35 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
                 vote_account: vote_account.to_string(),
                 settlements: settlements.len(),
                 claims_amount,
-                bidding_effective_amount: bidding_amount.to_string(),
-                institutional_effective_amount: institutional_amount.to_string(),
+                bidding_effective_amount: bidding.effective.to_string(),
+                institutional_effective_amount: institutional.effective.to_string(),
             });
             continue;
         };
 
-        let exposure_bps = exposure_bps(claims_amount, effective_amount);
-        if exceeds_exposure(claims_amount, effective_amount, input.exposure_warning_bps) {
+        if amounts.chargeable != amounts.effective {
+            info!(
+                "Vote account {vote_account} {} bond: chargeable {}, effective {}",
+                bond_type.as_str(),
+                amounts.chargeable,
+                amounts.effective
+            );
+        }
+        let exposure_bps = exposure_bps(claims_amount, amounts.chargeable);
+        if exceeds_exposure(
+            claims_amount,
+            amounts.chargeable,
+            input.exposure_warning_bps,
+        ) {
             warn!(
-                "Vote account {vote_account} owes {claims_amount} lamports of direct-staking PSR against an effective bond of {effective_amount} ({exposure_bps} bps)"
+                "Vote account {vote_account} owes {claims_amount} lamports of direct-staking PSR against a chargeable bond amount of {} ({exposure_bps} bps)",
+                amounts.chargeable
             );
             exposure_warnings.push(ExposureWarning {
                 vote_account: vote_account.to_string(),
                 bond_type: bond_type.as_str().to_string(),
                 claims_amount,
-                effective_amount: effective_amount.to_string(),
+                effective_amount: amounts.effective.to_string(),
                 exposure_bps,
                 threshold_bps: input.exposure_warning_bps,
             });
@@ -139,7 +153,7 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
             bond_type: bond_type.as_str().to_string(),
             settlements: settlements.len(),
             claims_amount,
-            effective_amount: effective_amount.to_string(),
+            effective_amount: amounts.effective.to_string(),
             exposure_bps,
         });
 
@@ -216,6 +230,28 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
     })
 }
 
+/// An empty bonds list next to settlements to route is a failed fetch, not a bondless epoch.
+pub fn ensure_bonds_loaded(
+    collection: &SettlementCollection,
+    bidding_bonds: &[ValidatorBondRecord],
+    institutional_bonds: &[ValidatorBondRecord],
+) -> anyhow::Result<()> {
+    if collection.settlements.is_empty() {
+        return Ok(());
+    }
+    ensure!(
+        !bidding_bonds.is_empty(),
+        "{} settlements to route but the bidding bonds list is empty",
+        collection.settlements.len()
+    );
+    ensure!(
+        !institutional_bonds.is_empty(),
+        "{} settlements to route but the institutional bonds list is empty",
+        collection.settlements.len()
+    );
+    Ok(())
+}
+
 fn derive_collection(
     source: &SettlementCollection,
     settlements: Vec<Settlement>,
@@ -230,10 +266,16 @@ fn derive_collection(
     }
 }
 
-fn effective_amounts(
+#[derive(Clone, Copy, Debug, Default)]
+struct BondAmounts {
+    effective: Decimal,
+    chargeable: Decimal,
+}
+
+fn bond_amounts(
     records: &[ValidatorBondRecord],
     expected_type: BondType,
-) -> anyhow::Result<BTreeMap<Pubkey, Decimal>> {
+) -> anyhow::Result<BTreeMap<Pubkey, BondAmounts>> {
     let mut amounts = BTreeMap::new();
     for record in records {
         ensure!(
@@ -252,7 +294,15 @@ fn effective_amounts(
         })?;
         ensure!(
             amounts
-                .insert(vote_account, record.effective_amount)
+                .insert(
+                    vote_account,
+                    BondAmounts {
+                        effective: record.effective_amount,
+                        chargeable: (record.funded_amount
+                            - record.remainining_settlement_claim_amount)
+                            .max(Decimal::ZERO),
+                    }
+                )
                 .is_none(),
             "{} bonds list vote account {vote_account} more than once",
             expected_type.as_str()
@@ -265,17 +315,17 @@ fn bonds_epoch(records: &[ValidatorBondRecord]) -> Option<u64> {
     records.iter().map(|record| record.epoch).max()
 }
 
-fn exceeds_exposure(claims_amount: u64, effective_amount: Decimal, threshold_bps: u64) -> bool {
+fn exceeds_exposure(claims_amount: u64, chargeable_amount: Decimal, threshold_bps: u64) -> bool {
     Decimal::from(claims_amount) * Decimal::from(BPS)
-        > effective_amount * Decimal::from(threshold_bps)
+        > chargeable_amount * Decimal::from(threshold_bps)
 }
 
 /// Share of the bond this product alone claims; the epoch's SAM claims on the same bond are invisible here.
-fn exposure_bps(claims_amount: u64, effective_amount: Decimal) -> u64 {
-    if effective_amount <= Decimal::ZERO {
+fn exposure_bps(claims_amount: u64, chargeable_amount: Decimal) -> u64 {
+    if chargeable_amount <= Decimal::ZERO {
         return u64::MAX;
     }
-    (Decimal::from(claims_amount) * Decimal::from(BPS) / effective_amount)
+    (Decimal::from(claims_amount) * Decimal::from(BPS) / chargeable_amount)
         .ceil()
         .to_u64()
         .unwrap_or(u64::MAX)
@@ -490,18 +540,201 @@ mod tests {
         assert!(out.report.dropped_no_usable_bond.is_empty());
     }
 
+    fn reserved_bond(
+        vote: Pubkey,
+        bond_type: BondType,
+        funded: Decimal,
+        settlement_claims: Decimal,
+        withdraw_request: Decimal,
+    ) -> ValidatorBondRecord {
+        let mut record = bond(
+            vote,
+            (funded - settlement_claims - withdraw_request).max(Decimal::ZERO),
+            bond_type,
+        );
+        record.funded_amount = funded;
+        record.remainining_settlement_claim_amount = settlement_claims;
+        record.remaining_witdraw_request_amount = withdraw_request;
+        record
+    }
+
     #[test]
-    fn funded_but_zero_effective_is_dropped() {
+    fn fully_reserved_bond_is_dropped() {
         let vote = vote_account(1);
         let input = collection(vec![downtime_settlement(vote, 1_000)]);
-        let mut funded = bond(vote, Decimal::ZERO, BondType::Bidding);
-        funded.funded_amount = dec!(4574317);
+        let funded = reserved_bond(
+            vote,
+            BondType::Bidding,
+            dec!(4574317),
+            dec!(4574317),
+            Decimal::ZERO,
+        );
         let out = run(&input, &[funded], &[]);
 
         assert!(out.bidding.settlements.is_empty());
         assert!(out.institutional.settlements.is_empty());
         assert_eq!(out.report.dropped_no_usable_bond.len(), 1);
         assert_eq!(out.report.dropped_no_usable_bond[0].claims_amount, 1_000);
+    }
+
+    #[test]
+    fn open_withdraw_request_does_not_drop_the_charge() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let requested = reserved_bond(vote, BondType::Bidding, dec!(100), Decimal::ZERO, dec!(100));
+        let out = run(&input, &[requested], &[]);
+
+        assert_eq!(out.bidding.settlements.len(), 1);
+        assert!(out.report.dropped_no_usable_bond.is_empty());
+        assert_eq!(out.report.routed[0].effective_amount, "0");
+        assert_eq!(out.report.routed[0].exposure_bps, 5_000);
+    }
+
+    #[test]
+    fn withdraw_request_does_not_change_routing() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let institutional = [bond(vote, dec!(80), BondType::Institutional)];
+        let plain = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                Decimal::ZERO,
+                Decimal::ZERO,
+            )],
+            &institutional,
+        );
+        let requested = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                Decimal::ZERO,
+                dec!(90),
+            )],
+            &institutional,
+        );
+
+        assert_eq!(
+            serde_json::to_value(&plain.bidding).unwrap(),
+            serde_json::to_value(&requested.bidding).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(&plain.institutional).unwrap(),
+            serde_json::to_value(&requested.institutional).unwrap()
+        );
+        assert_eq!(plain.bidding.settlements.len(), 1);
+        assert_eq!(
+            plain.report.routed[0].exposure_bps,
+            requested.report.routed[0].exposure_bps
+        );
+    }
+
+    #[test]
+    fn settlement_reservation_reduces_the_chargeable_amount() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let out = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                dec!(60),
+                Decimal::ZERO,
+            )],
+            &[bond(vote, dec!(50), BondType::Institutional)],
+        );
+
+        assert!(out.bidding.settlements.is_empty());
+        assert_eq!(out.institutional.settlements.len(), 1);
+    }
+
+    #[test]
+    fn the_report_carries_the_effective_amount_not_the_chargeable_one() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 35)]);
+        let out = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                dec!(30),
+                dec!(20),
+            )],
+            &[],
+        );
+
+        assert_eq!(out.report.routed[0].effective_amount, "50");
+        assert_eq!(out.report.routed[0].exposure_bps, 5_000);
+        assert_eq!(out.report.exposure_warnings[0].effective_amount, "50");
+    }
+
+    #[test]
+    fn a_dropped_validator_reports_both_effective_amounts() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let out = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                dec!(100),
+                Decimal::ZERO,
+            )],
+            &[reserved_bond(
+                vote,
+                BondType::Institutional,
+                dec!(70),
+                dec!(70),
+                Decimal::ZERO,
+            )],
+        );
+
+        assert!(out.report.routed.is_empty());
+        assert_eq!(
+            out.report.dropped_no_usable_bond[0].bidding_effective_amount,
+            "0"
+        );
+        assert_eq!(
+            out.report.dropped_no_usable_bond[0].institutional_effective_amount,
+            "0"
+        );
+    }
+
+    #[test]
+    fn empty_bidding_bonds_with_settlements_is_rejected() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let err = ensure_bonds_loaded(&input, &[], &[bond(vote, dec!(1), BondType::Institutional)])
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("bidding bonds list is empty"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn empty_institutional_bonds_with_settlements_is_rejected() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let err = ensure_bonds_loaded(&input, &[bond(vote, dec!(1), BondType::Bidding)], &[])
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("institutional bonds list is empty"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn empty_bonds_without_settlements_are_accepted() {
+        assert!(ensure_bonds_loaded(&collection(vec![]), &[], &[]).is_ok());
     }
 
     #[test]
