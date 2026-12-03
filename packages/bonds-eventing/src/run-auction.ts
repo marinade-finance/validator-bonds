@@ -7,6 +7,9 @@ import {
   loadSamConfig,
 } from '@marinade.finance/ds-sam-sdk'
 
+import { fetchJson } from './fetch-json'
+import { toLamports } from './run-institutional'
+
 import type { AuctionMeta } from './calc-relay'
 import type { EventingConfig } from './types'
 import type { LoggerWrapper } from '@marinade.finance/ts-common'
@@ -57,4 +60,18 @@ export async function runAuction(
       blacklist: [...result.auctionData.blacklist],
     },
   }
+}
+
+export async function fetchBiddingFundable(
+  bondsApiUrl: string,
+): Promise<Map<string, bigint | null>> {
+  const { bonds } = await fetchJson<{
+    bonds: { vote_account: string; fundable_amount?: number | null }[]
+  }>(`${bondsApiUrl}/bonds/bidding`)
+  return new Map(
+    bonds.map(bond => [
+      bond.vote_account,
+      bond.fundable_amount == null ? null : toLamports(bond.fundable_amount),
+    ]),
+  )
 }
