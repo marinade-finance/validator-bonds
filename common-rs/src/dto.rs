@@ -123,6 +123,7 @@ pub struct ValidatorBondRecord {
     pub epoch: u64,
     pub funded_amount: Decimal,
     pub effective_amount: Decimal,
+    pub fundable_amount: Option<Decimal>,
     pub remaining_witdraw_request_amount: Decimal,
     pub remainining_settlement_claim_amount: Decimal,
     #[serde(serialize_with = "crate::timefmt::serialize_utc")]
@@ -279,6 +280,7 @@ mod tests {
                 epoch: 1030,
                 funded_amount: Decimal::ZERO,
                 effective_amount: Decimal::ZERO,
+                fundable_amount: None,
                 remaining_witdraw_request_amount: Decimal::ZERO,
                 remainining_settlement_claim_amount: Decimal::ZERO,
                 updated_at: ts(input),
