@@ -103,7 +103,15 @@ stop_validator() {
   fi
   VALIDATOR_PID=""
 }
-trap stop_validator EXIT
+SPEC_PID=""
+TAIL_PID=""
+stop_spec() {
+  [[ -n "$SPEC_PID" ]] && kill -- "-$SPEC_PID" 2> /dev/null || true
+  [[ -n "$TAIL_PID" ]] && kill "$TAIL_PID" 2> /dev/null || true
+  SPEC_PID=""
+  TAIL_PID=""
+}
+trap 'stop_spec; stop_validator' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -127,11 +135,13 @@ current_slot() {
 run_spec() {
   local spec=$1 log=$2
   SPEC_FAILURE=""
+  # own process group, so a stall can kill pnpm with every jest child; perl runs on Linux and macOS
   ANCHOR_PROVIDER_URL="$RPC_URL" ANCHOR_WALLET="$WALLET" FILE="$spec" \
-    setsid pnpm _test > "$log" 2>&1 &
-  local pid=$!
-  tail -n +1 -f --pid="$pid" "$log" &
-  local tail_pid=$!
+    perl -e 'setpgrp(0, 0); exec @ARGV' pnpm _test > "$log" 2>&1 &
+  SPEC_PID=$!
+  local pid=$SPEC_PID
+  tail -n +1 -f "$log" &
+  TAIL_PID=$!
   local started last_change slot last_slot="" now
   started=$(date +%s)
   last_change=$started
@@ -156,7 +166,9 @@ run_spec() {
   done
   local status=0
   wait "$pid" || status=$?
-  wait "$tail_pid" 2> /dev/null || true
+  sleep 1
+  SPEC_PID=""
+  stop_spec
   [[ -z "$SPEC_FAILURE" && $status -eq 0 ]]
 }
 

@@ -532,7 +532,7 @@ fn ensure_no_skipped_charges(skipped_charges: &[(Pubkey, String)]) -> anyhow::Re
     }
     anyhow::ensure!(
         skipped_charges.is_empty(),
-        "PSR or penalty settlement computation failed for {} validator(s), nothing written",
+        "PSR or penalty settlement computation failed for {} validator(s), settlement collection not written",
         skipped_charges.len()
     );
     Ok(())
