@@ -196,6 +196,10 @@ Gate, shared with institutional-staking `collectVatUnadmitted`: the admission-ti
 
 In epochs 1065–1072 (`FIRST_LEADER_WINDOW_SKIP_EPOCHS`) Agave skips each validator's first leader window of the epoch (agave#16302), and Alpenglow pays the leader half of a slot's reward into the leader's credits. Expected Alpenglow credits therefore drop that window, `n − min(4, n)` per vote account with the same slots removed from N, while actual credits stay as paid; institutional-staking and ds-sam apply the same correction. A validator that produced its first window lands above 1 uptime, which is never charged. Accepted gap: the credits of a produced first window stay in the pooled Σcredits and raise every other validator's expected credits, at worst 36 bps in epoch 1065.
 
+### Fundable amount
+
+`fund_settlement` never moves a bond stake account's floor, `rent_exempt_reserve + minimum_stake_lamports` (1.00228288 SOL on mainnet), so `fundable_amount` sums each free bond-staked account above it: settlement stake is excluded, the withdraw request is not subtracted, and no merge is simulated. Bond alerts (bonds-eventing, institutional-staking `check-bonds`) stay clear only when both the balance and `fundable_amount` reach the required level; ds-sam stake decisions keep `effective_amount`.
+
 ### mSOL claim destination
 
 A leaf whose withdrawer is the liquid withdraw PDA `9eG63CdHjsfhHmobHgLtESGC8GabbmRcaSpHAZrtmhco` can be claimed only into a stake account listed in the Marinade liquid stake list, because the liquid program ignores stake accounts outside its list and the SOL would be stranded. The program reads the list raw (State offsets 150/182/186, `staker__` discriminator, live records below `count`) from the two optional accounts after `stake_program`. `claim_settlement_v2` keeps its name, args and account positions 0–5 byte-identical: stakes-etl (`claims.rs`) decodes args by offset from the end and staking-rewards (`processor.rs`) by strict borsh, both reading accounts 4/5 by position. Other program-owned withdrawers are out of scope (README Known constraints).
