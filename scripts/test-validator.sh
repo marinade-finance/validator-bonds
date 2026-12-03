@@ -19,7 +19,9 @@
 # The program must be built first (target/deploy/validator_bonds.so), e.g. `pnpm anchor:build`.
 # Env: ANCHOR_WALLET (default ~/.config/solana/id.json), RPC_PORT (default 8899),
 #      VALIDATOR_START_TIMEOUT seconds (default 60), LOG_DIR (default .anchor/test-validator-logs),
-#      where each failed spec file keeps <name>.jest.log and <name>.validator.log.
+#      where each failed spec file keeps <name>.jest.log and <name>.validator.log,
+#      VALIDATOR_STALL_TIMEOUT seconds without a new slot before a spec is killed (default 60),
+#      SPEC_TIMEOUT seconds one spec file may run (default 1200).
 
 set -euo pipefail
 
@@ -31,6 +33,8 @@ WALLET="${WALLET/#\~/$HOME}"
 RPC_PORT="${RPC_PORT:-8899}"
 RPC_URL="http://127.0.0.1:${RPC_PORT}"
 START_TIMEOUT="${VALIDATOR_START_TIMEOUT:-60}"
+STALL_TIMEOUT="${VALIDATOR_STALL_TIMEOUT:-60}"
+SPEC_TIMEOUT="${SPEC_TIMEOUT:-1200}"
 LEDGER_DIR=".anchor/test-ledger"
 LOG_DIR="${LOG_DIR:-.anchor/test-validator-logs}"
 PROGRAM_SO="target/deploy/validator_bonds.so"
@@ -44,6 +48,20 @@ command -v solana-test-validator > /dev/null || die "solana-test-validator not f
 command -v solana-keygen > /dev/null || die "solana-keygen not found on PATH"
 [[ -f "$WALLET" ]] || die "wallet keypair not found at $WALLET (set ANCHOR_WALLET)"
 [[ -f "$PROGRAM_SO" ]] || die "$PROGRAM_SO not found, build the program first (pnpm anchor:build)"
+
+toml_version() {
+  sed -n "s/^$1 *= *\"\(.*\)\"/\1/p" Anchor.toml
+}
+SOLANA_VERSION=$(toml_version solana_version)
+INSTALLED_SOLANA=$(solana-test-validator --version | awk '{print $2}')
+[[ "$INSTALLED_SOLANA" == "$SOLANA_VERSION" ]] ||
+  die "solana-test-validator is $INSTALLED_SOLANA, Anchor.toml solana_version is $SOLANA_VERSION"
+ANCHOR_VERSION=$(toml_version anchor_version)
+if command -v anchor > /dev/null; then
+  INSTALLED_ANCHOR=$(anchor --version | awk '{print $2}')
+  [[ "$INSTALLED_ANCHOR" == "$ANCHOR_VERSION" ]] ||
+    die "anchor is $INSTALLED_ANCHOR, Anchor.toml anchor_version is $ANCHOR_VERSION"
+fi
 
 PROGRAM_ID=$(sed -n '/^\[programs.localnet\]/,/^\[/{s/^validator_bonds *= *"\(.*\)"/\1/p}' Anchor.toml)
 [[ -n "$PROGRAM_ID" ]] || die "cannot read [programs.localnet] validator_bonds from Anchor.toml"
@@ -98,6 +116,50 @@ if rpc_up; then
   die "something already serves RPC at $RPC_URL, stop it first (another solana-test-validator?)"
 fi
 
+current_slot() {
+  curl -fsS -m 2 -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getSlot","params":[{"commitment":"processed"}]}' "$RPC_URL" 2> /dev/null |
+    sed -n 's/.*"result":\([0-9]*\).*/\1/p'
+}
+
+# runs one spec file in its own process group; kills it when the validator stops producing
+# slots or the spec runs past SPEC_TIMEOUT, and leaves the reason in SPEC_FAILURE
+run_spec() {
+  local spec=$1 log=$2
+  SPEC_FAILURE=""
+  ANCHOR_PROVIDER_URL="$RPC_URL" ANCHOR_WALLET="$WALLET" FILE="$spec" \
+    setsid pnpm _test > "$log" 2>&1 &
+  local pid=$!
+  tail -n +1 -f --pid="$pid" "$log" &
+  local tail_pid=$!
+  local started last_change slot last_slot="" now
+  started=$(date +%s)
+  last_change=$started
+  while kill -0 "$pid" 2> /dev/null; do
+    sleep 5
+    now=$(date +%s)
+    slot=$(current_slot)
+    if [[ -n "$slot" && "$slot" != "$last_slot" ]]; then
+      last_slot=$slot
+      last_change=$now
+    fi
+    if ((now - last_change >= STALL_TIMEOUT)); then
+      SPEC_FAILURE="validator stalled at slot ${last_slot:-unknown} for ${STALL_TIMEOUT}s"
+    elif ((now - started >= SPEC_TIMEOUT)); then
+      SPEC_FAILURE="spec ran past ${SPEC_TIMEOUT}s"
+    fi
+    if [[ -n "$SPEC_FAILURE" ]]; then
+      echo "ERROR: $SPEC_FAILURE, killing $spec" >&2
+      kill -- "-$pid" 2> /dev/null || true
+      break
+    fi
+  done
+  local status=0
+  wait "$pid" || status=$?
+  wait "$tail_pid" 2> /dev/null || true
+  [[ -z "$SPEC_FAILURE" && $status -eq 0 ]]
+}
+
 start_failed() {
   echo "ERROR: $1" >&2
   echo "--- solana-test-validator output" >&2
@@ -146,13 +208,14 @@ for spec in "${SPECS[@]}"; do
     stop_validator
     continue
   fi
-  if ANCHOR_PROVIDER_URL="$RPC_URL" ANCHOR_WALLET="$WALLET" FILE="$spec" pnpm _test 2>&1 |
-    tee "$LOG_DIR/$log_name.jest.log"; then
+  spec_start=$(date +%s)
+  if run_spec "$spec" "$LOG_DIR/$log_name.jest.log"; then
     rm -f "$LOG_DIR/$log_name.jest.log"
   else
-    FAILED+=("$spec")
+    FAILED+=("$spec${SPEC_FAILURE:+ ($SPEC_FAILURE)}")
     cp "$LEDGER_DIR/validator.log" "$LOG_DIR/$log_name.validator.log" 2> /dev/null || true
   fi
+  echo "--- $spec: $(($(date +%s) - spec_start))s"
   stop_validator
 done
 
