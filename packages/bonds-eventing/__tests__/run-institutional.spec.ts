@@ -76,6 +76,7 @@ describe('runInstitutional', () => {
       bondPubkey: 'bond1',
       fundedAmountLamports: 10_000_000_000n,
       effectiveAmountLamports: 8_000_000_000n,
+      fundableAmountLamports: null,
       settlementClaimsLamports: 1_000_000_000n,
       institutionalStakeLamports: 32_000_000_000_000n,
     })
@@ -105,6 +106,38 @@ describe('runInstitutional', () => {
     expect(validators[0]!.fundedAmountLamports).toBe(10_000_000_000n)
     expect(validators[0]!.effectiveAmountLamports).toBe(8_000_000_000n)
     expect(validators[0]!.settlementClaimsLamports).toBe(0n)
+  })
+
+  it('maps fundable_amount, null and a missing key to null', async () => {
+    const bond = (pubkey: string, fundable: Record<string, unknown>) => ({
+      pubkey,
+      vote_account: 'vote1',
+      epoch: 990,
+      funded_amount: 1,
+      effective_amount: 1,
+      remainining_settlement_claim_amount: 0,
+      ...fundable,
+    })
+    global.fetch = mockFetchResponses(
+      {
+        bonds: [
+          bond('number', { fundable_amount: 2_000_000_000.9 }),
+          bond('zero', { fundable_amount: 0 }),
+          bond('null', { fundable_amount: null }),
+          bond('missing', {}),
+        ],
+      },
+      stakeRows,
+    ) as unknown as typeof fetch
+
+    const { validators } = await runInstitutional(config, logger)
+
+    expect(validators.map(v => v.fundableAmountLamports)).toEqual([
+      2_000_000_000n,
+      0n,
+      null,
+      null,
+    ])
   })
 
   it('throws when the bonds list is empty', async () => {

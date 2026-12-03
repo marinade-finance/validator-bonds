@@ -10,6 +10,7 @@ interface BondsResponse {
     epoch: number
     funded_amount: number
     effective_amount: number
+    fundable_amount?: number | null
     remainining_settlement_claim_amount: number
   }[]
 }
@@ -22,7 +23,7 @@ interface InstitutionalValidatorRow {
 }
 
 // bonds API serializes lamport amounts as f64 (api/src/dto.rs), not as integers
-function toLamports(value: number): bigint {
+export function toLamports(value: number): bigint {
   return BigInt(Math.trunc(value))
 }
 
@@ -66,6 +67,8 @@ export async function runInstitutional(
     bondPubkey: bond.pubkey,
     fundedAmountLamports: toLamports(bond.funded_amount),
     effectiveAmountLamports: toLamports(bond.effective_amount),
+    fundableAmountLamports:
+      bond.fundable_amount == null ? null : toLamports(bond.fundable_amount),
     settlementClaimsLamports: toLamports(
       bond.remainining_settlement_claim_amount,
     ),
