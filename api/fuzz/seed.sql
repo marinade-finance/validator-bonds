@@ -100,6 +100,8 @@ INSERT INTO bonds (pubkey,vote_account,authority,cpmpe,epoch,updated_at,funded_a
 ('ins1050-8maQgC4U','8maQgC4UabF6p5PKXBxKFxXb14YkkztQhGaLx7nG3uTm','4EF3jis9fFoZwSH9iCj4G26AyoJpyeL3rGb41TNvZwW1',1.500000,1050,'2026-11-15 12:00:00+00',12000000000,6000000000,5000000000,0,0,'institutional',1000,500,500),
 ('ins1050-23VgZthW','23VgZthW8xoU5kauCuaDqppCWv5fv9khEQ3HdximXWdM','BnqxDRpGehRyuDpnn2gR3NH379QFbKaPSCMvxe4B4ZNf',0.000000,1050,'2026-11-15 12:00:00+00',400000000000,360000000000,0,0,100000000000000,'institutional',NULL,NULL,NULL);
 
+UPDATE bonds SET fundable_amount = effective_amount WHERE bond_type = 'institutional';
+
 INSERT INTO collected_stake (epoch,slot,label,stake_authority,vote_account,effective,activating,deactivating,stake_accounts,updated_at) VALUES
 (1048,452736017,'liquid','4bZ6o3eUUNXhKuqjdCnCoPAoLgWiuLYixKaxoa8PpiKk','6anbDQNCcVh2f6okexjaX1VGj6tEnizJ1kV5UTBS8Zhi',150000000000000,100000000000,0,37,'2026-11-13 13:00:00+00'),
 (1048,452736017,'native','stWirqFCf2Uts1JBL1Jsd3r6VBWhgnpdPxCTe1MFjrq','6anbDQNCcVh2f6okexjaX1VGj6tEnizJ1kV5UTBS8Zhi',500000000000,0,0,196,'2026-11-13 13:00:00+00'),
