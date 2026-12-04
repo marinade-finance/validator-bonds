@@ -84,18 +84,11 @@ export async function signForSubscription(
   message: string,
 ): Promise<Buffer> {
   const programIdentifier = getCliContext().programId.toBase58()
-  if ('hardwareWallet' in wallet) {
-    const { hardwareWallet } = wallet as Web3HardwareWallet
-    if (hardwareWallet instanceof LedgerWallet) {
-      return Buffer.from(
-        await hardwareWallet.signOffchainMessage(message, programIdentifier),
-      )
-    }
-    throw new CliCommandError({
-      valueName: 'authority',
-      value: wallet.publicKey.toBase58(),
-      msg: 'Cannot sign off-chain message with this hardware wallet: use a keypair file or Ledger',
-    })
+  const { hardwareWallet } = wallet as Partial<Web3HardwareWallet>
+  if (hardwareWallet instanceof LedgerWallet) {
+    return Buffer.from(
+      await hardwareWallet.signOffchainMessage(message, programIdentifier),
+    )
   }
   if ('keypair' in wallet) {
     const keyPair = await createKeyPairFromBytes(
