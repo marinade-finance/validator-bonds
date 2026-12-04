@@ -240,7 +240,7 @@ For technical details on creating withdraw request and claiming, please refer to
 ## Support for Ledger signing
 
 For details please refer to
-[`Support for Ledger signing` in the Validator Bonds CLI README](https://github.com/marinade-finance/validator-bonds/tree/main/packages/validator-bonds-cli#support-for-ledger-signing).
+[`Support for Ledger signing` in the Validator Bonds CLI README](https://github.com/marinade-finance/validator-bonds/tree/main/packages/validator-bonds-cli#ledger-support).
 
 ## Notification Subscriptions
 
@@ -418,7 +418,7 @@ Options:
   -V, --version                                   output the version number
   -u, --url <rpc-url>                             solana RPC URL or a moniker (m/mainnet/mainnet-beta, d/devnet, t/testnet, l/localhost), see https://solana.com/rpc (default: "mainnet", env: RPC_URL)
   -c, --cluster <cluster>                         alias for "-u, --url"
-  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or ledger url in format usb://ledger/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers. (default: loaded from solana
+  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or hardware wallet url in format usb://<ledger|trezor>/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers. (default: loaded from solana
                                                   config file or ~/.config/solana/id.json)
   -s, --simulate                                  Simulate (default: false)
   -p, --print-only                                Print only mode, no execution, instructions are printed in base64 to output. This can be used for placing the admin commands to SPL Governance UI by hand. (default: false)

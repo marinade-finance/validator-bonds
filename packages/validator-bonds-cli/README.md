@@ -928,8 +928,13 @@ validator-bonds -um configure-bond \
   <bond-account-address>
 ```
 
-**Implementation:** Built on [`@marinade.finance/ledger-utils`](https://github.com/marinade-finance/marinade-ts-cli/tree/main/packages/lib/ledger-utils),
-a TypeScript wrapper around `@ledgerhq/hw-app-solana`, a behaviour compatible with the
+With several Ledger devices connected, `usb://ledger` fails and lists the wallet ids to put into the url.
+A pubkey not found at an explicit `key` path fails.
+Off-chain message signing (`subscribe`, `unsubscribe`, `subscriptions`) works with a keypair file or Ledger only.
+Trezor (`usb://trezor`) signs transactions when `@trezor/connect` and `@trezor/transport` are installed next to the CLI.
+
+**Implementation:** Built on [`@marinade.finance/solana-hw-wallet`](https://github.com/marinade-finance/ledger-utils/tree/main/packages/solana-hw-wallet),
+a behaviour compatible with the
 [Solana CLI ledger implementation](https://github.com/solana-labs/solana/blob/v1.14.19/clap-utils/src/keypair.rs#L613).
 
 ---
@@ -1034,7 +1039,7 @@ Options:
   -V, --version                                   output the version number
   -u, --url <rpc-url>                             solana RPC URL or a moniker (m/mainnet/mainnet-beta, d/devnet, t/testnet, l/localhost), see https://solana.com/rpc (default: "mainnet", env: RPC_URL)
   -c, --cluster <cluster>                         alias for "-u, --url"
-  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or ledger url in format usb://ledger/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers.
+  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or hardware wallet url in format usb://<ledger|trezor>/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers.
                                                   (default: loaded from solana config file or ~/.config/solana/id.json)
   -s, --simulate                                  Simulate (default: false)
   -p, --print-only                                Print only mode, no execution, instructions are printed in base64 to output. This can be used for placing the admin commands to SPL Governance UI by hand. (default: false)
