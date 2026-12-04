@@ -15,7 +15,7 @@ use rust_decimal::Decimal;
 use tokio_postgres::{Client, NoTls};
 use validator_bonds_common::dto::{BondType, ValidatorBondRecord};
 
-/// Far above any real epoch, so a run against a populated database cannot disturb it.
+/// Far above any real epoch, so keys never collide; bond readers serve it while the rows exist.
 const EPOCH: u64 = 900_003;
 
 fn record(pubkey: &str, fundable_amount: Option<Decimal>) -> ValidatorBondRecord {

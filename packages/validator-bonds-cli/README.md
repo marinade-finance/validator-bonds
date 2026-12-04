@@ -327,7 +327,8 @@ amountActive = amountOwned - amountAtSettlements - amountToWithdraw
 - **`amountFundable`**: The part of the bond stake accounts settlements can be funded from. Each stake
   account keeps about 1.0023 SOL (rent plus the minimum delegation) that cannot fund a settlement, so
   many small accounts fund little. Merge them, or fund the bond with one larger deposit.
-  The withdraw request does not reduce it.
+  Each further settlement funded from one account keeps one more floor, so several settlements
+  can use less than shown. The withdraw request does not reduce it.
 - **`numberActiveStakeAccounts`**: Count of stake accounts in which the active part of the bond is held.
   These accounts collectively represent the `amountActive`.
 - **`numberSettlementStakeAccounts`**: Count of stake accounts currently held in Settlements that

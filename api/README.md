@@ -144,13 +144,15 @@ Requires migration `0013-add-direct-staking-allocation.sql`.
 `api/tests/http_behavior.rs` covers routing/middleware only. `/bonds/*`, `/protected-events` and
 `readyz` are smoke-tested manually against the steps above.
 
-Two test files do run SQL against a real database. Each skips itself unless `TEST_POSTGRES_URL` is
-set, and each confines itself to epochs 900001-900004 so a run against a populated database cannot
-disturb it:
+Three test files do run SQL against a real database. Each skips itself unless `TEST_POSTGRES_URL` is
+set (`bond_queries` also needs `PG_SSLROOTCERT`), and each confines itself to epochs 900001-900004
+so its rows never collide with real ones. Use a scratch database: while the fixture rows exist, the
+readers serve them as the newest epoch, and a failed assertion leaves them behind.
 
 ```bash
 TEST_POSTGRES_URL="postgresql://${DB}:${DB}@localhost:5444/${DB}" \
-  cargo test -p api --test collected_stake_queries --test direct_staking_allocation_queries
+  PG_SSLROOTCERT=/tmp/validator-bonds-postgres-root-cert.pem \
+  cargo test -p api --test collected_stake_queries --test direct_staking_allocation_queries --test bond_queries
 ```
 
 Also database-backed, `api/tests/epoch_bounds.rs` runs the full router against the same `TEST_POSTGRES_URL`.
