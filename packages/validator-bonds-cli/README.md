@@ -969,7 +969,7 @@ When installed globally
 # Get npm global installation folder
 npm list -g
 > /usr/lib
-> +-- @marinade.finance/validator-bonds-cli@3.0.0
+> +-- @marinade.finance/validator-bonds-cli@3.1.0
 > ...
 # In this case, the `bin` folder is located at /usr/bin
 ```
@@ -989,7 +989,7 @@ npm i -g @marinade.finance/validator-bonds-cli@latest
 # Verify installation
 npm list -g
 # Output: ~/.local/share/npm/lib
-#         └── @marinade.finance/validator-bonds-cli@3.0.0
+#         └── @marinade.finance/validator-bonds-cli@3.1.0
 ```
 
 To execute the installed packages from any location,
@@ -1186,7 +1186,7 @@ Commands:
   # Get npm global installation folder
   npm list -g
   > ~/.local/share/npm/lib
-  > `-- @marinade.finance/validator-bonds-cli@3.0.0
+  > `-- @marinade.finance/validator-bonds-cli@3.1.0
   # In this case, the 'bin' folder is located at ~/.local/share/npm/bin
 
   # Get validator-bonds binary folder
