@@ -294,6 +294,7 @@ validator-bonds -u $RPC_URL show-bond <bond-or-vote-account-address> --verbose
   },
   "amountOwned": "42.407 SOLs",
   "amountActive": "42.407 SOLs",
+  "amountFundable": "37.3955856 SOLs",
   "numberActiveStakeAccounts": 5,
   "amountAtSettlements": "0 SOL",
   "numberSettlementStakeAccounts": 0,
@@ -323,6 +324,11 @@ amountActive = amountOwned - amountAtSettlements - amountToWithdraw
 - **`amountToWithdraw`**: The amount the user has requested to withdraw, which is no longer considered
   active for bond bidding. However, the funds may still be used for settlement funding
   until they are fully withdrawn from the Bonds program.
+- **`amountFundable`**: The part of the bond stake accounts settlements can be funded from. Each stake
+  account keeps about 1.0023 SOL (rent plus the minimum delegation) that cannot fund a settlement, so
+  many small accounts fund little. Merge them, or fund the bond with one larger deposit.
+  Each further settlement funded from one account keeps one more floor, so several settlements
+  can use less than shown. The withdraw request does not reduce it.
 - **`numberActiveStakeAccounts`**: Count of stake accounts in which the active part of the bond is held.
   These accounts collectively represent the `amountActive`.
 - **`numberSettlementStakeAccounts`**: Count of stake accounts currently held in Settlements that

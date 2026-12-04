@@ -23,7 +23,7 @@ import type {
   AuctionEnteredDetails,
   AuctionExitedDetails,
   CapChangedDetails,
-  BondUnderfundedChangeDetails,
+  BondUnderfundedChangeDetailsWithFundable,
   BondBalanceChangeDetails,
   SamEligibleChangeDetails,
   SettlementAppliedDetails,
@@ -92,6 +92,7 @@ function buildUnderfundedMessage(
   prevDeficitSol: number | null,
   currDeficitSol: number | null,
   newlyKnown: boolean,
+  balances: { active: number; fundable: number; required: number } | null,
 ): string {
   if (newlyKnown && currEpochs !== null) {
     return (
@@ -118,7 +119,12 @@ function buildUnderfundedMessage(
   }
   const body =
     parts.length > 0 ? parts.join(', ') : 'underfunding state changed'
-  return `Validator ${voteAccount} bond ${body}.`
+  const amounts = balances
+    ? ` Active balance ${fmtSol(balances.active)} SOL, ` +
+      `fundable balance ${fmtSol(balances.fundable)} SOL, ` +
+      `required ${fmtSol(balances.required)} SOL.`
+    : ''
+  return `Validator ${voteAccount} bond ${body}.${amounts}`
 }
 
 export function configAddressForBondType(bondType: BondType): PublicKey {
@@ -306,10 +312,20 @@ export function diffExpectedPenalties(
   }
 }
 
+function lamportsToSolOrNull(
+  lamports: bigint | null | undefined,
+): number | null {
+  return lamports == null ? null : lamportsToSol(lamports).toNumber()
+}
+
 /**
  * Compute bond deficit metrics: how much more SOL is needed for 1 full epoch of bid coverage.
+ * A known fundable amount caps the balance: stake below each account's floor cannot fund settlements.
  */
-function computeDeficitMetrics(v: AuctionValidator): {
+function computeDeficitMetrics(
+  v: AuctionValidator,
+  fundableSol: number | null,
+): {
   epoch_cost_sol: number | null
   expected_max_eff_bid_pmpe: number | null
   deficit_sol: number | null
@@ -339,7 +355,9 @@ function computeDeficitMetrics(v: AuctionValidator): {
   // Required for 1 epoch of bid coverage + on-chain obligations
   const requiredSol = onchainCostSol + epochCostSol
   const bondBalance = finiteOr(v.bondBalanceSol, 0)
-  const deficitSol = Math.max(0, requiredSol - bondBalance)
+  const usableBalance =
+    fundableSol === null ? bondBalance : Math.min(bondBalance, fundableSol)
+  const deficitSol = Math.max(0, requiredSol - usableBalance)
 
   return {
     epoch_cost_sol: epochCostSol,
@@ -502,6 +520,7 @@ export function evaluateDeltas(
   bondType: BondType,
   logger: LoggerWrapper,
   requiredEpochs?: number | null,
+  fundableByVoteAccount: ReadonlyMap<string, bigint | null> = new Map(),
 ): BondsEventV1[] {
   const configAddress = configAddressForBondType(bondType)
   const events: BondsEventV1[] = []
@@ -516,9 +535,12 @@ export function evaluateDeltas(
     const currentEffectiveLamports = solToLamports(
       v.claimableBondBalanceSol ?? v.bondBalanceSol,
     )
+    const fundableSol = lamportsToSolOrNull(
+      fundableByVoteAccount.get(v.voteAccount),
+    )
     if (!prev) {
       // First seen - new validator/bond
-      const deficitMetrics = computeDeficitMetrics(v)
+      const deficitMetrics = computeDeficitMetrics(v, fundableSol)
       const event = makeEvent(
         'first_seen',
         v,
@@ -592,7 +614,7 @@ export function evaluateDeltas(
       ).toNumber()
       const bondBalanceDeltaSol =
         bondBalanceSol !== null ? bondBalanceSol - prevBondBalanceSol : null
-      const coverageMetrics = computeDeficitMetrics(v)
+      const coverageMetrics = computeDeficitMetrics(v, fundableSol)
       events.push(
         makeEvent(
           'cap_changed',
@@ -625,7 +647,7 @@ export function evaluateDeltas(
     // The receiving side (notifications-bonds) applies relative-change and
     // direction filters; the producer emits all detected deltas.
     const currentEpochsRounded = roundEpochs(v.bondGoodForNEpochs)
-    const deficitMetrics = computeDeficitMetrics(v)
+    const deficitMetrics = computeDeficitMetrics(v, fundableSol)
     const currentDeficitSol = deficitMetrics.deficit_sol
     const currentDeficitLamports = solToLamports(currentDeficitSol)
     const previousDeficitSol = lamportsToSol(prev.deficit_lamports).toNumber()
@@ -649,6 +671,13 @@ export function evaluateDeltas(
         previousDeficitSol,
         currentDeficitSol,
         epochsNewlyKnown,
+        fundableSol !== null && deficitMetrics.required_sol !== null
+          ? {
+              active: finiteOr(v.bondBalanceSol, 0),
+              fundable: fundableSol,
+              required: deficitMetrics.required_sol,
+            }
+          : null,
       )
       events.push(
         makeEvent(
@@ -664,9 +693,12 @@ export function evaluateDeltas(
             required_epochs: requiredEpochs ?? null,
             previous_deficit_sol: previousDeficitSol,
             bond_balance_sol: v.bondBalanceSol,
+            ...(fundableSol === null
+              ? {}
+              : { fundable_balance_sol: fundableSol }),
             marinade_activated_stake_sol: v.marinadeActivatedStakeSol,
             ...deficitMetrics,
-          } satisfies BondUnderfundedChangeDetails,
+          } satisfies BondUnderfundedChangeDetailsWithFundable,
         ),
       )
     }
@@ -803,6 +835,7 @@ export function validatorToState(
   epoch: number,
   bondType: BondType,
   prev?: ValidatorState,
+  fundableLamports: bigint | null = null,
 ): ValidatorState {
   const configAddress = configAddressForBondType(bondType)
   return {
@@ -822,7 +855,10 @@ export function validatorToState(
       v.claimableBondBalanceSol ?? v.bondBalanceSol,
     ),
     auction_stake_lamports: solToLamports(v.auctionStake.marinadeSamTargetSol),
-    deficit_lamports: solToLamports(computeDeficitMetrics(v).deficit_sol),
+    deficit_lamports: solToLamports(
+      computeDeficitMetrics(v, lamportsToSolOrNull(fundableLamports))
+        .deficit_sol,
+    ),
     settlement_claims_lamports: null,
     sam_eligible: v.samEligible,
     updated_at: new Date().toISOString(),

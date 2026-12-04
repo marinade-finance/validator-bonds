@@ -17,7 +17,7 @@ use axum::ServiceExt;
 use tokio::sync::RwLock;
 use tokio_postgres::NoTls;
 
-/// Far above any real epoch, so a run against a populated database cannot disturb it.
+/// Far above any real epoch, so keys never collide; readers serve it while the rows exist.
 const EPOCH: i32 = 900_005;
 
 async fn serve(context: WrappedContext) -> String {

@@ -23,8 +23,8 @@
 ## Inspecting current bond state
 
 **Bonds API** — `GET https://validator-bonds-api.marinade.finance/bonds/bidding`  
-Fields: `vote_account`, `funded_amount`, `effective_amount`, `remaining_witdraw_request_amount`,
-`remainining_settlement_claim_amount`, `cpmpe`, `epoch`.  
+Fields: `vote_account`, `funded_amount`, `effective_amount`, `fundable_amount`,
+`remaining_witdraw_request_amount`, `remainining_settlement_claim_amount`, `cpmpe`, `epoch`.  
 `updated_at` is a batch-update timestamp — not an action time. Current epoch only, no history.
 
 **On-chain account** — Bond PDA: seeds `["bond_account", config_pubkey, vote_account_pubkey]`.

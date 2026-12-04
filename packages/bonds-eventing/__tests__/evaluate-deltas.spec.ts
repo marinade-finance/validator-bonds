@@ -18,6 +18,7 @@ import type {
   AuctionExitedDetails,
   CapChangedDetails,
   BondUnderfundedChangeDetails,
+  BondUnderfundedChangeDetailsWithFundable,
   BondBalanceChangeDetails,
   SettlementAppliedDetails,
   PenaltyExpectedDetails,
@@ -1303,5 +1304,110 @@ describe('solToLamports', () => {
     // the string path must agree with the double's printed representation.
     expect(solToLamports(8.316)).toBe(8_316_000_000n)
     expect(solToLamports(35.891)).toBe(35_891_000_000n)
+  })
+})
+
+describe('evaluateDeltas with fundable amount', () => {
+  const SOL = 1_000_000_000n
+
+  function underfunded(
+    v: AuctionValidator,
+    fundable: Map<string, bigint | null>,
+  ) {
+    return evaluateDeltas(
+      [v],
+      new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
+      930,
+      'bidding',
+      logger,
+      null,
+      fundable,
+    ).filter(e => e.inner_type === 'bond_underfunded_change')
+  }
+
+  function details(v: AuctionValidator, fundable: bigint | null) {
+    const [event] = underfunded(v, new Map([[TEST_VOTE_ACCOUNT, fundable]]))
+    return {
+      message: event!.data.message,
+      details: event!.data.details as BondUnderfundedChangeDetailsWithFundable,
+    }
+  }
+
+  it('an empty map emits no fundable key and the plain message', () => {
+    const [event] = underfunded(
+      makeValidator({ bondBalanceSol: 200 }),
+      new Map(),
+    )
+    expect('fundable_balance_sol' in event!.data.details).toBe(false)
+    expect(event!.data.message).not.toContain('fundable')
+  })
+
+  it('a null fundable behaves like an unknown one', () => {
+    const { details: d, message } = details(
+      makeValidator({ bondBalanceSol: 200 }),
+      null,
+    )
+    expect(d.deficit_sol).toBe(0)
+    expect('fundable_balance_sol' in d).toBe(false)
+    expect(message).not.toContain('fundable')
+  })
+
+  it('fundable at or above required keeps the deficit at zero', () => {
+    const { details: d, message } = details(
+      makeValidator({ bondBalanceSol: 200 }),
+      190n * SOL,
+    )
+    expect(d.deficit_sol).toBe(0)
+    expect(d.fundable_balance_sol).toBe(190)
+    expect(message).toContain(
+      'Active balance 200 SOL, fundable balance 190 SOL, required 185 SOL.',
+    )
+  })
+
+  it('only fundable short -> deficit from fundable, zero fundable is emitted', () => {
+    const { details: d } = details(makeValidator({ bondBalanceSol: 200 }), 0n)
+    expect(d.deficit_sol).toBe(185)
+    expect(d.bond_balance_sol).toBe(200)
+    expect(d.fundable_balance_sol).toBe(0)
+  })
+
+  it('fundable below a short balance -> deficit from fundable', () => {
+    const { details: d } = details(makeValidator(), 4n * SOL)
+    expect(d.deficit_sol).toBe(181)
+  })
+
+  it('fundable above a short balance -> deficit from the balance, unchanged', () => {
+    const v = makeValidator()
+    expect(
+      underfunded(v, new Map([[TEST_VOTE_ACCOUNT, 50n * SOL]])),
+    ).toHaveLength(0)
+    expect(
+      validatorToState(v, 930, 'bidding', undefined, 50n * SOL)
+        .deficit_lamports,
+    ).toBe(175n * SOL)
+  })
+
+  it('first_seen folds fundable into the deficit and carries no fundable key', () => {
+    const [event] = evaluateDeltas(
+      [makeValidator({ bondBalanceSol: 200 })],
+      new Map(),
+      930,
+      'bidding',
+      logger,
+      null,
+      new Map([[TEST_VOTE_ACCOUNT, 0n]]),
+    )
+    expect(event!.inner_type).toBe('first_seen')
+    const d = event!.data.details as FirstSeenDetails
+    expect(d.deficit_sol).toBe(185)
+    expect('fundable_balance_sol' in d).toBe(false)
+  })
+
+  it('validatorToState persists the folded deficit', () => {
+    const v = makeValidator({ bondBalanceSol: 200 })
+    expect(validatorToState(v, 930, 'bidding').deficit_lamports).toBe(0n)
+    expect(
+      validatorToState(v, 930, 'bidding', undefined, 0n).deficit_lamports,
+    ).toBe(185n * SOL)
   })
 })

@@ -4,9 +4,14 @@ import { join } from 'path'
 import pino from 'pino'
 
 import { biddingHandlers } from '../src/commands/bidding'
+import { solToLamports } from '../src/evaluate-deltas'
 
 import type { AuctionMeta } from '../src/calc-relay'
-import type { BondsEventV1, ValidatorState } from '../src/types'
+import type {
+  BondsEventV1,
+  FirstSeenDetails,
+  ValidatorState,
+} from '../src/types'
 import type { VatForecast } from '../src/vat-forecast'
 import type { AuctionValidator } from '@marinade.finance/ds-sam-sdk'
 
@@ -174,5 +179,26 @@ describe('biddingHandlers', () => {
       'penalty_expected',
     )
     expect(projectedTypes(afterPublication.events)).toEqual(['bond_risk_fee'])
+  })
+})
+
+describe('biddingHandlers with fundable amount', () => {
+  it('folds the fundable map into the first_seen deficit and the stored state', () => {
+    const { evaluate, toState } = biddingHandlers(
+      meta,
+      null,
+      logger,
+      new Map([[VOTE, 0n]]),
+    )
+    const v = validator()
+    const firstSeen = evaluate([v], new Map(), EPOCH).find(
+      e => e.inner_type === 'first_seen',
+    )
+    const details = firstSeen!.data.details as FirstSeenDetails
+    expect(details.required_sol).toBeGreaterThan(0)
+    expect(details.deficit_sol).toBe(details.required_sol)
+    expect(toState(v, EPOCH, undefined).deficit_lamports).toBe(
+      solToLamports(details.required_sol),
+    )
   })
 })

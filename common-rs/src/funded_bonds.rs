@@ -2,6 +2,7 @@ use crate::bond_products::{find_bond_products, FindBondProductsArgs};
 use crate::cli_result::CliError;
 use crate::{
     bonds::get_bonds_for_config,
+    config::get_config,
     settlements::get_settlements_for_config,
     stake_accounts::{collect_stake_accounts, get_clock, is_locked, CollectedStakeAccounts},
     withdraw_requests::get_withdraw_requests,
@@ -17,12 +18,17 @@ use validator_bonds::state::bond_product::{
     CommissionProductConfig, ProductType, ProductTypeConfig,
 };
 use validator_bonds::state::withdraw_request::WithdrawRequest;
-use validator_bonds::state::{bond::Bond, config::find_bonds_withdrawer_authority};
+use validator_bonds::state::{
+    bond::Bond,
+    config::{find_bonds_withdrawer_authority, Config},
+};
+use validator_bonds::utils::minimal_size_stake_account;
 
 #[derive(Default, Clone, Debug)]
 pub struct Funds {
     pub funded_amount: u64,
     pub effective_amount: u64,
+    pub fundable_amount: u64,
     pub remaining_witdraw_request_amount: u64,
     pub remainining_settlement_claim_amount: u64,
 }
@@ -42,8 +48,9 @@ fn delegated_unlocked_stake(
     clock: &Clock,
     withdraw_authority: &Pubkey,
     settlement_stakers: &HashSet<(Pubkey, Pubkey)>,
-) -> Vec<(Pubkey, u64)> {
-    let mut delegated_stake: Vec<(Pubkey, u64)> = vec![];
+    config: &Config,
+) -> Vec<(Pubkey, u64, u64)> {
+    let mut delegated_stake: Vec<(Pubkey, u64, u64)> = vec![];
     let mut locked_accounts = 0usize;
     let mut locked_lamports = 0u64;
     let mut foreign_staked_accounts = 0usize;
@@ -55,11 +62,11 @@ fn delegated_unlocked_stake(
             locked_lamports += lamports_available;
             continue;
         }
-        let (Some(authorized), Some(delegation)) =
-            (stake_account.authorized(), stake_account.delegation())
+        let (Some(meta), Some(delegation)) = (stake_account.meta(), stake_account.delegation())
         else {
             continue;
         };
+        let authorized = meta.authorized;
         if authorized.staker != *withdraw_authority
             && !settlement_stakers.contains(&(delegation.voter_pubkey, authorized.staker))
         {
@@ -71,7 +78,12 @@ fn delegated_unlocked_stake(
             foreign_staked_lamports += lamports_available;
             continue;
         }
-        delegated_stake.push((delegation.voter_pubkey, lamports_available));
+        let fundable = if authorized.staker == *withdraw_authority {
+            lamports_available.saturating_sub(minimal_size_stake_account(&meta, config))
+        } else {
+            0
+        };
+        delegated_stake.push((delegation.voter_pubkey, lamports_available, fundable));
     }
     if locked_accounts > 0 {
         log::warn!(
@@ -87,16 +99,17 @@ fn delegated_unlocked_stake(
 }
 
 fn aggregate_funds(
-    delegated_stake: &[(Pubkey, u64)],
+    delegated_stake: &[(Pubkey, u64, u64)],
     withdraw_requests: &[(Pubkey, u64, u64)],
     settlement_claims: &[(Pubkey, u64)],
 ) -> HashMap<Pubkey, Funds> {
     let mut validator_funds: HashMap<Pubkey, Funds> = HashMap::new();
 
-    for (vote_account, lamports) in delegated_stake {
+    for (vote_account, lamports, fundable) in delegated_stake {
         let funds = validator_funds.entry(*vote_account).or_default();
         funds.funded_amount += *lamports;
         funds.effective_amount += *lamports;
+        funds.fundable_amount += *fundable;
     }
 
     // Before the withdraw loop: settlement-funded stake is not withdrawable, so a "withdraw
@@ -135,6 +148,9 @@ pub async fn collect_validator_bonds_with_funds(
             .await
             .map_err(CliError::retry_able)?;
     let settlements = get_settlements_for_config(rpc_client.clone(), &config_address).await?;
+    let config = get_config(rpc_client.clone(), config_address)
+        .await
+        .map_err(CliError::retry_able)?;
     let withdraw_requests: Vec<(Pubkey, WithdrawRequest)> =
         get_withdraw_requests(rpc_client.clone())
             .await
@@ -199,6 +215,7 @@ pub async fn collect_validator_bonds_with_funds(
         &clock,
         &withdraw_authority,
         &settlement_stakers,
+        &config,
     );
 
     let validator_funds = aggregate_funds(
@@ -234,6 +251,7 @@ mod tests {
     use solana_stake_interface::stake_flags::StakeFlags;
     use solana_stake_interface::state::{Delegation, Meta, Stake, StakeStateV2};
     use std::collections::HashSet;
+    use validator_bonds::state::config::Config;
 
     const EPOCH: u64 = 1078;
 
@@ -280,8 +298,9 @@ mod tests {
             &clock(),
             &Pubkey::default(),
             &HashSet::new(),
+            &config(0),
         );
-        assert_eq!(stake, vec![(vote_account, 100)]);
+        assert_eq!(stake, vec![(vote_account, 100, 100)]);
     }
 
     #[test]
@@ -292,8 +311,9 @@ mod tests {
             &clock(),
             &Pubkey::default(),
             &HashSet::new(),
+            &config(0),
         );
-        assert_eq!(stake, vec![(vote_account, 100)]);
+        assert_eq!(stake, vec![(vote_account, 100, 100)]);
     }
 
     #[test]
@@ -340,13 +360,14 @@ mod tests {
             &clock(),
             &withdraw_authority,
             &settlement_stakers,
+            &config(0),
         );
         assert_eq!(
             stake,
             vec![
-                (vote_account, 100),
-                (vote_account, 60),
-                (other_vote_account, 20)
+                (vote_account, 100, 100),
+                (vote_account, 60, 0),
+                (other_vote_account, 20, 0)
             ]
         );
     }
@@ -358,7 +379,7 @@ mod tests {
     fn settlement_reserved_stake_is_not_reported_as_withdrawable() {
         let vote_account = Pubkey::new_unique();
         let funds = aggregate_funds(
-            &[(vote_account, 100)],
+            &[(vote_account, 100, 100)],
             &[(vote_account, u64::MAX, 0)],
             &[(vote_account, 60)],
         );
@@ -379,7 +400,7 @@ mod tests {
     fn sentinel_request_reconciles_against_the_funded_amount() {
         let vote_account = Pubkey::new_unique();
         let funds = aggregate_funds(
-            &[(vote_account, 100)],
+            &[(vote_account, 100, 100)],
             &[(vote_account, u64::MAX, 0)],
             &[(vote_account, 60)],
         );
@@ -435,5 +456,164 @@ mod tests {
                 "({requested}, {withdrawn}, {available}) must match the pre-refactor value",
             );
         }
+    }
+
+    fn config(minimum_stake_lamports: u64) -> Config {
+        Config {
+            admin_authority: Pubkey::default(),
+            operator_authority: Pubkey::default(),
+            epochs_to_claim_settlement: 0,
+            withdraw_lockup_epochs: 0,
+            minimum_stake_lamports,
+            bonds_withdrawer_authority_bump: 0,
+            pause_authority: Pubkey::default(),
+            paused: false,
+            slots_to_start_settlement_claiming: 0,
+            min_bond_max_stake_wanted: 0,
+            reserved: [0; 463],
+        }
+    }
+
+    const RENT: u64 = 2_282_880;
+    const MIN_STAKE: u64 = 1_000_000_000;
+    const FLOOR: u64 = RENT + MIN_STAKE;
+
+    #[allow(deprecated)]
+    fn staked(vote_account: Pubkey, staker: Pubkey, lockup_epoch: u64) -> StakeStateV2 {
+        let mut state = delegated_with_staker(vote_account, staker, lockup_epoch);
+        if let StakeStateV2::Stake(meta, _, _) = &mut state {
+            meta.rent_exempt_reserve = RENT;
+        }
+        state
+    }
+
+    fn stake_of(
+        accounts: Vec<(u64, StakeStateV2)>,
+        withdraw_authority: &Pubkey,
+        settlement_stakers: &HashSet<(Pubkey, Pubkey)>,
+    ) -> Vec<(Pubkey, u64, u64)> {
+        delegated_unlocked_stake(
+            accounts
+                .into_iter()
+                .map(|(lamports, state)| (Pubkey::new_unique(), lamports, state))
+                .collect(),
+            &clock(),
+            withdraw_authority,
+            settlement_stakers,
+            &config(MIN_STAKE),
+        )
+    }
+
+    #[test]
+    fn solana_compass_shape_funds_nothing() {
+        let vote_account = Pubkey::new_unique();
+        let withdraw_authority = Pubkey::new_unique();
+        let settlement_staker = Pubkey::new_unique();
+        let settlement_stakers: HashSet<(Pubkey, Pubkey)> =
+            [(vote_account, settlement_staker)].into_iter().collect();
+        let stake = stake_of(
+            vec![
+                (FLOOR, staked(vote_account, withdraw_authority, 0)),
+                (FLOOR, staked(vote_account, withdraw_authority, 0)),
+                (1_334_000_000, staked(vote_account, settlement_staker, 0)),
+            ],
+            &withdraw_authority,
+            &settlement_stakers,
+        );
+        let funds = aggregate_funds(&stake, &[], &[]);
+        let funds = funds.get(&vote_account).unwrap();
+
+        assert_eq!(funds.fundable_amount, 0);
+        assert_eq!(funds.funded_amount, 2 * FLOOR + 1_334_000_000);
+    }
+
+    #[test]
+    fn account_above_floor_counts_the_excess() {
+        let vote_account = Pubkey::new_unique();
+        let withdraw_authority = Pubkey::new_unique();
+        let stake = stake_of(
+            vec![
+                (FLOOR + 5, staked(vote_account, withdraw_authority, 0)),
+                (FLOOR - 1, staked(vote_account, withdraw_authority, 0)),
+            ],
+            &withdraw_authority,
+            &HashSet::new(),
+        );
+        assert_eq!(
+            stake,
+            vec![(vote_account, FLOOR + 5, 5), (vote_account, FLOOR - 1, 0)]
+        );
+    }
+
+    #[test]
+    fn settlement_stake_is_not_fundable() {
+        let vote_account = Pubkey::new_unique();
+        let settlement_staker = Pubkey::new_unique();
+        let settlement_stakers: HashSet<(Pubkey, Pubkey)> =
+            [(vote_account, settlement_staker)].into_iter().collect();
+        let stake = stake_of(
+            vec![(10 * FLOOR, staked(vote_account, settlement_staker, 0))],
+            &Pubkey::new_unique(),
+            &settlement_stakers,
+        );
+        assert_eq!(stake, vec![(vote_account, 10 * FLOOR, 0)]);
+    }
+
+    #[test]
+    fn locked_stake_is_not_fundable() {
+        let vote_account = Pubkey::new_unique();
+        let withdraw_authority = Pubkey::new_unique();
+        let stake = stake_of(
+            vec![(
+                10 * FLOOR,
+                staked(vote_account, withdraw_authority, EPOCH + 1),
+            )],
+            &withdraw_authority,
+            &HashSet::new(),
+        );
+        assert!(stake.is_empty());
+    }
+
+    #[test]
+    fn withdraw_request_does_not_reduce_fundable() {
+        let vote_account = Pubkey::new_unique();
+        let funds = aggregate_funds(
+            &[(vote_account, 100, 40)],
+            &[(vote_account, u64::MAX, 0)],
+            &[],
+        );
+        let funds = funds.get(&vote_account).unwrap();
+        assert_eq!(funds.fundable_amount, 40);
+        assert_eq!(funds.effective_amount, 0);
+
+        let funds = aggregate_funds(
+            &[(vote_account, 100, 40)],
+            &[(vote_account, u64::MAX, 0)],
+            &[(vote_account, 30)],
+        );
+        assert_eq!(funds.get(&vote_account).unwrap().fundable_amount, 40);
+    }
+
+    #[test]
+    fn fundable_sums_per_vote_account() {
+        let vote_account = Pubkey::new_unique();
+        let other_vote_account = Pubkey::new_unique();
+        let withdraw_authority = Pubkey::new_unique();
+        let stake = stake_of(
+            vec![
+                (FLOOR + 7, staked(vote_account, withdraw_authority, 0)),
+                (FLOOR + 3, staked(vote_account, withdraw_authority, 0)),
+                (FLOOR, staked(other_vote_account, withdraw_authority, 0)),
+                (
+                    FLOOR + 11,
+                    staked(other_vote_account, withdraw_authority, 0),
+                ),
+            ],
+            &withdraw_authority,
+            &HashSet::new(),
+        );
+        let funds = aggregate_funds(&stake, &[], &[]);
+        assert_eq!(funds.get(&vote_account).unwrap().fundable_amount, 10);
+        assert_eq!(funds.get(&other_vote_account).unwrap().fundable_amount, 11);
     }
 }
