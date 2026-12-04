@@ -27,7 +27,7 @@ To get info on available commands
 ```sh
 # to verify installed version
 validator-bonds-institutional --version
-3.0.0
+3.1.0
 
 # get reference of available commands
 validator-bonds-institutional --help
