@@ -1,0 +1,39 @@
+name: Program buffer
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, tag or branch to build
+        required: true
+        default: main
+      dry-run:
+        description: Build and compare with mainnet only
+        type: boolean
+        default: true
+      refund-to:
+        description: Wallet that funds the proposer and gets every refund (required unless dry run)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ inputs.dry-run && format('program-buffer-dry-run-{0}', github.run_id) || 'program-buffer' }}
+  cancel-in-progress: false
+
+jobs:
+  program-buffer:
+    uses: marinade-finance/.github/.github/workflows/program-buffer.yml@9ab70fa5e6387b1aa8a3c400a470c4a32a671e74
+    secrets: inherit
+    with:
+      ref: ${{ inputs.ref }}
+      dry-run: ${{ inputs.dry-run }}
+      refund-to: ${{ inputs.refund-to }}
+      program-id: vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
+      governance: 7iUtTuZAh2Len8LiC1u68gUMPMsKh9kce9bcbdGwtBZY
+      proposer: ''
+      library-name: validator_bonds
+      idl: anchor
+      verified-build: true
