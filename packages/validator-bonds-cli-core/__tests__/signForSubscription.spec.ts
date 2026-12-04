@@ -76,7 +76,7 @@ describe('signForSubscription', () => {
 
     await expect(
       signForSubscription(hardwareWalletOf(hardwareWallet), MESSAGE),
-    ).rejects.toThrow('use a keypair file or Ledger')
+    ).rejects.toThrow('provide a keypair file or Ledger wallet as authority')
   })
 
   it('refuses a wallet that cannot sign', async () => {

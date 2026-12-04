@@ -929,9 +929,12 @@ validator-bonds -um configure-bond \
 ```
 
 With several Ledger devices connected, `usb://ledger` fails and lists the wallet ids to put into the url.
-A pubkey not found at an explicit `key` path fails.
+In `usb://ledger/<pubkey>?key=<path>` the pubkey selects the device by its `44'/501'` key (Solana CLI wallet id) or must be the key at `<path>`;
+the wallet always signs with the key at `<path>`. A pubkey found at neither fails.
+Without `key` the pubkey is searched over `44'/501'/a'` and `44'/501'/a'/c'` for `a, c <= 20`, a deeper key needs an explicit `key`.
 Off-chain message signing (`subscribe`, `unsubscribe`, `subscriptions`) works with a keypair file or Ledger only.
-Trezor (`usb://trezor`) signs transactions when `@trezor/connect` and `@trezor/transport` are installed next to the CLI.
+Trezor (`usb://trezor`) signs transactions on Node.js 20.19+ or 22.12+ when `@trezor/connect` and `@trezor/transport` are installed next to the CLI
+(`npm install -g @trezor/connect @trezor/transport` for a global install).
 
 **Implementation:** Built on [`@marinade.finance/solana-hw-wallet`](https://github.com/marinade-finance/ledger-utils/tree/main/packages/solana-hw-wallet),
 a behaviour compatible with the
