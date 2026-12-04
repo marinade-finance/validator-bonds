@@ -325,18 +325,18 @@ async fn merge_stake_accounts(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn claim_settlement<'a>(
+async fn claim_settlement(
     program: &Program<Arc<DynSigner>>,
     rpc_client: Arc<RpcClient>,
     transaction_executor: Arc<TransactionExecutor>,
     fee_payer: &Arc<Keypair>,
     claimable_settlement: ClaimableSettlementsReturn,
-    settlement_json_data: &'a SettlementRecord,
+    settlement_json_data: &SettlementRecord,
     config_address: &Pubkey,
     run_config: &RunConfig,
     reporting: &mut ReportHandler<ClaimSettlementsReport>,
     settlement_claimed_amounts: &mut HashMap<Pubkey, u64>,
-    stake_accounts_to_cache: &mut StakeAccountsCache<'a>,
+    stake_accounts_to_cache: &mut StakeAccountsCache,
     marinade_liquid: &mut Option<anyhow::Result<MarinadeLiquidStakeList>>,
     minimal_stake_lamports: u64,
     stake_activation: &StakeActivation,
