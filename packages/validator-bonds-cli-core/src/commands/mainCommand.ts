@@ -79,7 +79,7 @@ export function launchCliProgram({
     .option('-c, --cluster <cluster>', 'alias for "-u, --url"')
     .option(
       '-k, --keypair <keypair-or-ledger>',
-      'Wallet keypair (path or ledger url in format usb://ledger/[<pubkey>][?key=<derivedPath>]). ' +
+      'Wallet keypair (path or hardware wallet url in format usb://<ledger|trezor>/[<pubkey>][?key=<derivedPath>]). ' +
         'Wallet keypair is used to pay for the transaction fees and as default value for signers. ' +
         `(default: loaded from solana config file or ${DEFAULT_KEYPAIR_PATH})`,
     )

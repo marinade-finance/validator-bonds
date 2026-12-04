@@ -19,13 +19,14 @@ minimumReleaseAgeExclude:
   - '@marinade.finance/web3js-1x-testing'
   - '@marinade.finance/web3js-1x'
   - '@marinade.finance/notifications-bonds-event-v1'
+  - '@marinade.finance/web3js-kit'
+  - '@marinade.finance/solana-hw-wallet'
+  - '@marinade.finance/ledger-hid-transport'
 overrides:
   jayson: ^5.0.0
   tmp: ^0.2.6
   toml: ^5.0.1
 peerDependencyRules:
   allowedVersions:
-    # unreleased ledger-utils 4.0.0 widens this peer to ts-common ^5 with the same API
-    '@marinade.finance/ledger-utils@3>@marinade.finance/ts-common': '5'
     # ws 7 only calls the default-exported validator function, unchanged in utf-8-validate 6
     'ws@7>utf-8-validate': '6'

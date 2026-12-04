@@ -3,13 +3,10 @@ import { exec } from 'child_process'
 import { bs58 } from '@coral-xyz/anchor/dist/cjs/utils/bytes'
 import { CliCommandError } from '@marinade.finance/cli-common'
 import {
-  LedgerWallet,
-  signOffchainMessage,
-} from '@marinade.finance/ledger-utils'
-import {
   createSubscriptionClient,
   subscribeMessage,
 } from '@marinade.finance/notifications-ts-subscription-client'
+import { LedgerWallet } from '@marinade.finance/solana-hw-wallet'
 import {
   bondAddress,
   MARINADE_CONFIG_ADDRESS,
@@ -20,6 +17,8 @@ import {
   parsePubkey,
   parseWalletOrPubkeyOption,
 } from '@marinade.finance/web3js-1x'
+import { signOffchainMessage } from '@marinade.finance/web3js-kit'
+import { createKeyPairFromBytes } from '@solana/keys'
 import { Option } from 'commander'
 
 import { withConfigOption } from './config-option'
@@ -27,6 +26,7 @@ import { getCliContext } from '../../context'
 import { formatHttpError, getBondFromAddress } from '../../utils'
 
 import type { SubscribeResponse } from '@marinade.finance/notifications-ts-subscription-client'
+import type { Web3HardwareWallet } from '@marinade.finance/solana-hw-wallet'
 import type { LoggerWrapper } from '@marinade.finance/ts-common'
 import type { ValidatorBondsProgram } from '@marinade.finance/validator-bonds-sdk'
 import type { KeypairWallet } from '@marinade.finance/web3js-1x'
@@ -57,14 +57,18 @@ export async function signForSubscription(
   message: string,
 ): Promise<Buffer> {
   const programIdentifier = getCliContext().programId.toBase58()
-  if (wallet instanceof LedgerWallet) {
-    return wallet.signOffchainMessage(message, programIdentifier)
+  const { hardwareWallet } = wallet as Partial<Web3HardwareWallet>
+  if (hardwareWallet instanceof LedgerWallet) {
+    return Buffer.from(
+      await hardwareWallet.signOffchainMessage(message, programIdentifier),
+    )
   }
   if ('keypair' in wallet) {
-    return signOffchainMessage(
-      message,
-      (wallet as KeypairWallet).keypair,
-      programIdentifier,
+    const keyPair = await createKeyPairFromBytes(
+      (wallet as KeypairWallet).keypair.secretKey,
+    )
+    return Buffer.from(
+      await signOffchainMessage(message, keyPair, programIdentifier),
     )
   }
   throw new CliCommandError({
