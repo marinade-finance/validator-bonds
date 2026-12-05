@@ -33,7 +33,7 @@ jobs:
       refund-to: ${{ inputs.refund-to }}
       program-id: vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
       governance: 7iUtTuZAh2Len8LiC1u68gUMPMsKh9kce9bcbdGwtBZY
-      proposer: ''
+      proposer: 4ESoBQ11Z7GmgnrxCPbBaryG3j1eXKrnpEqdqHwCuXcP
       library-name: validator_bonds
       idl: anchor
       verified-build: true
