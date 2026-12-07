@@ -135,6 +135,14 @@ steps:
         for file in $$output_dir_files; do
           curl -O --output-dir './outputs' "$${ds_sam_auction_download_link}$${epoch_auction_dir}/outputs/$${file}"
         done
+      # one-off: auction 1107.32761 ran before the validators API closed 1106, so it is labeled 1106
+      - |
+        results_epoch=$$(jq '.auctionData.epoch' ./outputs/results.json)
+        if [[ "$$epoch_auction_dir" == "1107.32761" && "$$results_epoch" == "1106" ]]; then
+          jq '.auctionData.epoch = 1107' ./outputs/results.json > ./outputs/results.relabeled.json
+          mv ./outputs/results.relabeled.json ./outputs/results.json
+          echo "Relabeled $$epoch_auction_dir results epoch from $$results_epoch to 1107"
+        fi
     artifact_paths:
       - "./inputs/*"
       - "./outputs/*"
@@ -278,7 +286,8 @@ steps:
           async: true
           build:
             message: "Direct Staking Scheduler triggered by Prepare Bid Distribution (epoch $$epoch)"
-            branch: $$BUILDKITE_BRANCH
+            # hotfix branch: every later stage must run on main
+            branch: main
             env:
               NOTIFY_FEED: ${NOTIFY_FEED:-false}
               gs_bucket: $gs_bucket
