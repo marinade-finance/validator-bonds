@@ -37,6 +37,6 @@ jobs:
       library-name: validator_bonds
       idl: anchor
       base-image: quay.io/ottersec/anchor:v1.2.1
-      cargo-args: "--config \"env.GIT_REV='{commit_short}'\" --config \"env.GIT_REV_NAME='v{version}'\""
+      cargo-args: '--config "env.GIT_REV=''{commit_short}''" --config "env.GIT_REV_NAME=''v{version}''"'
       idl-committed: packages/validator-bonds-sdk/idl/json/validator_bonds.json
       verified-build: true

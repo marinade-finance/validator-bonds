@@ -230,8 +230,8 @@ gh workflow run program-buffer-close.yml -f refund-to=<WALLET>
 
 A dry run builds and compares with mainnet only. A full run then waits for two approvals: `write`, once the proposer
 holds what the plan job prints, and `handoff`, which gives the buffers to the governance (the run's summary then lists
-the proposal). To stop instead, reject `handoff`; the `refund` approval then follows and closes the buffers. *Program
-buffer close* closes the proposer's buffers and returns its balance when a run is gone.
+the proposal). To stop instead, reject `handoff`; the `refund` approval then follows and closes the buffers. _Program
+buffer close_ closes the proposer's buffers and returns its balance when a run is gone.
 
 Both callers share the `program-buffer` concurrency group, and GitHub keeps one pending run per group: a newly queued
 run cancels the one already pending. Dispatch nothing while a close waits behind a run, or the close is cancelled and
