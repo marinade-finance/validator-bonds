@@ -208,8 +208,8 @@ solana-verify remote submit-job --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSd
 [marinade-finance/.github](https://github.com/marinade-finance/.github): it builds `ref` verifiably, writes the program
 and IDL buffers, hands them to the governance and renders the proposal with the steps voters use to check it.
 `.github/program-buffer.toml` holds the build settings, read at the built ref. The caller passes the same values as
-inputs, which apply only to a ref older than the file (every release tag so far); where the file exists it wins, so
-change both together. The file pins the image and the `cargo-args` setting
+inputs: a key the file sets wins, and a key it omits falls back to the input (every key, at the release tags so far,
+which have no file), so change both together. The file pins the image and the `cargo-args` setting
 `GIT_REV` and `GIT_REV_NAME` that reproduce the deployed build, as the `solana-verify` commands above do;
 move them together. `.github/workflows/verifiable-build.yml` pins another image and cannot reproduce the
 deployment (security_txt bakes in `GIT_REV`).
@@ -232,6 +232,8 @@ A dry run builds and compares with mainnet only. A full run then waits for two a
 holds what the plan job prints, and `handoff`, which gives the buffers to the governance (the run's summary then lists
 the proposal). To stop instead, reject `handoff`; the `refund` approval then follows and closes the buffers. _Program
 buffer close_ closes the proposer's buffers and returns its balance when a run is gone.
+If `write` is rejected, or its approval expires, after the proposer was funded, nothing cleans up: run
+_Program buffer close_ to return the proposer's balance.
 
 Both callers share the `program-buffer` concurrency group, and GitHub keeps one pending run per group: a newly queued
 run cancels the one already pending. Dispatch nothing while a close waits behind a run, or the close is cancelled and
