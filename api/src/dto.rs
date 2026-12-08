@@ -177,8 +177,8 @@ pub struct ValidatorBondRecordSchema {
     /// Bond stake above each stake account's `rent_exempt_reserve + minimum_stake_lamports` floor,
     /// which `fund_settlement` never moves; settlement stake excluded, withdraw request not
     /// subtracted. Summed per account without merging: a merge raises what can be funded, and each
-    /// extra settlement funded from one account keeps one more floor. `null` for rows stored
-    /// before the field existed.
+    /// settlement split from a larger account keeps one more floor until it closes. `null` for
+    /// rows stored before the field existed.
     #[schema(value_type = Option<f64>)]
     fundable_amount: Option<Decimal>,
     /// Outstanding withdraw request in lamports, `requested - withdrawn`, reported verbatim — it
