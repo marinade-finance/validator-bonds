@@ -117,7 +117,7 @@ VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\
 echo "Building version $VERSION"
 # SBPF v0 matches the deployed program; a newer arch changes the verifiable-build hash
 anchor build --verifiable --arch v0 --tools-version v1.54 --ignore-keys \
-  --env "GIT_REV=`git rev-parse --short HEAD`" --env "GIT_REV_NAME=${VERSION}"
+  --env "GIT_REV=`git rev-parse HEAD | cut -c1-7`" --env "GIT_REV_NAME=${VERSION}"
 
 # 1. DEPLOY
 ## deploy (devnet, hot wallet upgrade)
@@ -163,7 +163,7 @@ npx --yes --package=@solana-program/program-metadata@0.11.0 program-metadata \
 
 # 3. check verifiable deployment with solana-verify (<BUFFER_PUBKEY> can be verified as well)
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
-COMMIT_HASH=`git rev-parse --short HEAD`
+COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 # the image `anchor build --verifiable` uses; solana-verify builds with its default tools v1.54
 solana-verify -um verify-from-repo https://github.com/marinade-finance/validator-bonds \
   --library-name validator_bonds \
@@ -173,7 +173,7 @@ solana-verify -um verify-from-repo https://github.com/marinade-finance/validator
 
 # 3.b verify with local commit
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
-COMMIT_HASH=`git rev-parse --short HEAD`
+COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 solana-verify build --library-name validator_bonds \
   --base-image quay.io/ottersec/anchor:v1.2.1 \
   -- --config env.GIT_REV=\'${COMMIT_HASH}\' --config env.GIT_REV_NAME=\'${VERSION}\'
@@ -187,7 +187,7 @@ solana-verify -um get-buffer-hash <BUFFER_PUBKEY>
 # see https://solana.com/docs/programs/verified-builds#how-to-verify-your-program-when-its-controlled-by-a-multisig-like-squads
 # 4.a generate PDA transaction
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
-COMMIT_HASH=`git rev-parse --short HEAD`
+COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 echo "Verification version $VERSION, commit hash $COMMIT_HASH"
 solana-verify -um export-pda-tx https://github.com/marinade-finance/validator-bonds \
   --library-name validator_bonds --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4 \
@@ -209,10 +209,12 @@ solana-verify remote submit-job --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSd
 and IDL buffers, hands them to the governance and renders the proposal with the steps voters use to check it.
 `.github/program-buffer.toml` holds the build settings, read at the built ref. The caller passes the same values as
 inputs: a key the file sets wins, and a key it omits falls back to the input (every key, at the release tags so far,
-which have no file), so change both together. The file pins the image and the `cargo-args` setting
-`GIT_REV` and `GIT_REV_NAME` that reproduce the deployed build, as the `solana-verify` commands above do;
-move them together. `.github/workflows/verifiable-build.yml` pins another image and cannot reproduce the
-deployment (security_txt bakes in `GIT_REV`).
+which have no file), so change both together. The file pins the image and the `cargo-args` that bake `GIT_REV`
+(`{commit_short}`, the first 7 characters of the commit, as the steps above cut it) and `GIT_REV_NAME` into
+security_txt; the verified-build record stores those arguments, so a rebuild of a workflow release matches. Tags up to
+v2.3.0 do not reproduce through the workflow: v2.3.0 baked the 8-character `d607a311`, so a run of that tag reports a
+hash other than mainnet's; verify it with its command in `CHANGELOG.md`. `.github/workflows/verifiable-build.yml` pins
+another image and cannot reproduce a deployment (security_txt bakes in `GIT_REV`).
 
 Before the first run that is not a dry run, the repository needs (the setup script of the Program Upgrade Ceremony in
 internal-docs creates them):
