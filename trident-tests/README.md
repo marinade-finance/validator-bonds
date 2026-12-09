@@ -64,4 +64,6 @@ and match the claim bitmap.
 Per instruction: privileged instructions succeed only for the right signer and valid state (config, bond, withdraw
 request, settlement, stake operations), a claim succeeds only for a leaf of the tree with a valid proof, only once, only
 into a destination matching the leaf authorities (and the Marinade stake list for mSOL leaves), moving exactly the
-claimed amount, and a fully valid claim is not rejected (admin config values near `u64::MAX` are out of scope).
+claimed amount, and a fully valid claim is not rejected (admin config values near `u64::MAX` are out of scope). A
+bond refund (after stray lamports land on the bond account) fails with the exact error the program's check order gives
+and otherwise moves exactly the lamports above rent exempt onto the stake, leaving both accounts' data unchanged.

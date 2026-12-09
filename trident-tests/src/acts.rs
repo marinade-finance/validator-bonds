@@ -1,6 +1,7 @@
 //! Fuzz actions: each builds one (possibly invalid) instruction, runs it and checks the outcome
 //! against an oracle derived from the on-chain state read before the transaction.
 
+use solana_stake_interface::stake_history::StakeHistory;
 use solana_stake_interface::state::{Lockup, StakeStateV2};
 use trident_fuzz::fuzzing::*;
 
@@ -740,6 +741,189 @@ impl World {
             fund_bond(self.config, self.votes[vi].bond, s, owner),
         );
         e.ok.then_some(s)
+    }
+
+    // ============================ refund bond balance ===========================
+
+    /// Stray lamports on the bond account (what refund_bond_balance recovers), then a refund into a stake that is
+    /// mostly funded to the bond and otherwise fails one of the checks.
+    pub fn act_refund_bond_balance(&mut self, t: &mut Trident) {
+        let Some(vi) = self.pick_bonded(t) else {
+            return;
+        };
+        let v = self.votes[vi].clone();
+        if chance(t, 75) {
+            let amount = *[1, 1_000, SOL / 100, SOL, 50 * SOL]
+                .get(t.random_from_range(0..5usize))
+                .unwrap();
+            let mut acc = t.get_account(&v.bond);
+            acc.set_lamports(acc.lamports() + amount);
+            t.set_account_custom(&v.bond, &acc);
+        }
+        let stake = self.refund_target(t, vi);
+        let cfg = self.cfg(t);
+        let (bond_acc, stake_acc) = (t.get_account(&v.bond), t.get_account(&stake));
+        let expected = self.refund_expected_error(t, &cfg, &v.vote, &bond_acc, &stake_acc);
+        let e = self.exec(
+            t,
+            "refund_bond_balance",
+            refund_bond_balance(self.config, v.bond, stake),
+        );
+        let as_expected = match expected {
+            None => e.ok,
+            Some(code) => e.failed_with(code),
+        };
+        if !as_expected {
+            self.flag(
+                "refund_bond_balance_outcome",
+                format!(
+                    "expected error {expected:?}, got ok={} ({:?}) bond lamports={} {}",
+                    e.ok,
+                    e.code,
+                    e.pre.lamports(&v.bond),
+                    e.logs
+                ),
+            );
+        }
+        if e.ok {
+            let rent = solana_sdk::rent::Rent::default().minimum_balance(bond_acc.data().len());
+            let excess = e.pre.lamports(&v.bond).saturating_sub(rent);
+            if e.post.lamports(&v.bond) != rent
+                || e.post.lamports(&stake) != e.pre.lamports(&stake) + excess
+            {
+                self.flag(
+                    "refund_bond_balance_lamports",
+                    format!(
+                        "bond {} -> {} (rent {rent}), stake {} -> {}",
+                        e.pre.lamports(&v.bond),
+                        e.post.lamports(&v.bond),
+                        e.pre.lamports(&stake),
+                        e.post.lamports(&stake)
+                    ),
+                );
+            }
+            if e.post.get(&v.bond).data() != e.pre.get(&v.bond).data()
+                || e.post.get(&stake).data() != e.pre.get(&stake).data()
+            {
+                self.flag(
+                    "refund_bond_balance_data",
+                    "refund changed bond or stake data",
+                );
+            }
+        }
+    }
+
+    /// Stake for refund_bond_balance. Crafted stakes are not tracked, so other actions never pick them.
+    fn refund_target(&mut self, t: &mut Trident, vi: usize) -> Pubkey {
+        let pda = self.bonds_pda();
+        let clock = self.clock(t);
+        let funded = self.funded_stakes(t, vi);
+        match t.random_from_range(0..20u32) {
+            0..=10 if !funded.is_empty() => return pick(t, &funded),
+            11 => {
+                let other_vi = t.random_from_range(0..self.votes.len());
+                let other = self.funded_stakes(t, other_vi);
+                if !other.is_empty() {
+                    return pick(t, &other);
+                }
+            }
+            12 => {
+                let to_settlement: Vec<Pubkey> = self
+                    .stakes
+                    .iter()
+                    .copied()
+                    .filter(|k| {
+                        stake_meta(&t.get_account(k))
+                            .map(|m| m.authorized.withdrawer == pda && m.authorized.staker != pda)
+                            .unwrap_or(false)
+                    })
+                    .collect();
+                if !to_settlement.is_empty() {
+                    return pick(t, &to_settlement);
+                }
+            }
+            13 if !self.stakes.is_empty() => return pick(t, &self.stakes),
+            _ => {}
+        }
+        // under the bonds authority, one property at a time off the valid case
+        let vote = Some(self.votes[vi].vote);
+        let (vote, act) = match t.random_from_range(0..5u32) {
+            0 => (vote, Activation::Activating),
+            1 => (vote, Activation::Deactivated),
+            2 => (None, Activation::Active),
+            _ => (vote, Activation::Active),
+        };
+        let lockup = if chance(t, 25) {
+            Lockup {
+                unix_timestamp: clock.unix_timestamp + 1000,
+                epoch: 0,
+                custodian: pick(t, &self.actors),
+            }
+        } else {
+            Lockup::default()
+        };
+        let k = t.random_pubkey();
+        t.set_account_custom(
+            &k,
+            &make_stake(vote, pda, pda, lockup, SOL, 0, act, clock.epoch),
+        );
+        k
+    }
+
+    /// The error refund_bond_balance must fail with, in the program's check order; `None` when it must succeed.
+    pub fn refund_expected_error(
+        &self,
+        t: &mut Trident,
+        cfg: &Config,
+        vote: &Pubkey,
+        bond: &AccountSharedData,
+        stake: &AccountSharedData,
+    ) -> Option<u32> {
+        let pda = self.bonds_pda();
+        let clock = self.clock(t);
+        // Anchor loads `Account<StakeAccount>` before the handler runs (a tracked stake may be closed by now)
+        if stake.owner() == &SYSTEM && stake.lamports() == 0 {
+            return Some(3012); // AccountNotInitialized
+        }
+        if stake.owner() != &STAKE_PROGRAM {
+            return Some(3007); // AccountOwnedByWrongProgram
+        }
+        if decode_stake(stake).is_none() {
+            return Some(3003); // AccountDidNotDeserialize
+        }
+        if cfg.paused {
+            return Some(6054); // ProgramIsPaused
+        }
+        let Some(m) = stake_meta(stake) else {
+            return Some(6024); // UninitializedStake
+        };
+        if m.authorized.withdrawer != pda {
+            return Some(6012); // WrongStakeAccountWithdrawer
+        }
+        if m.authorized.staker != pda {
+            return Some(6028); // StakeAccountIsFundedToSettlement
+        }
+        let Some(d) = stake_delegation(stake) else {
+            return Some(6019); // StakeNotDelegated
+        };
+        if d.voter_pubkey != *vote {
+            return Some(6020); // BondStakeWrongDelegation
+        }
+        if m.lockup.unix_timestamp > clock.unix_timestamp || m.lockup.epoch > clock.epoch {
+            return Some(6030); // StakeLockedUp
+        }
+        // the program reads the stake history sysvar and the legacy warmup rate
+        let history: StakeHistory =
+            bincode::deserialize(t.get_account(&STAKE_HISTORY).data()).unwrap_or_default();
+        let s = d.stake_activating_and_deactivating(clock.epoch, &history, None);
+        if (s.effective == 0 && s.activating == 0) || s.deactivating > 0 {
+            return Some(6064); // NoStakeOrNotActivatingOrActivated
+        }
+        let rent = solana_sdk::rent::Rent::default().minimum_balance(bond.data().len());
+        if bond.lamports() <= rent {
+            return Some(6083); // RefundBondBalanceNoExcessLamports
+        }
+        None
     }
 
     // ============================ withdraw request ==============================
