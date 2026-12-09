@@ -23,7 +23,7 @@ All notable changes to this project will be documented in this file. See [standa
 - `fund_settlement` and `reset_stake` no longer return `InvalidVoteAccountProgramId` (6004) for a vote account not owned by the vote program
 - `reset_stake` returns the stake without re-delegating it when the vote account is closed
 - `fund_settlement` and `fund_bond` log the funded lamports
-- `init_withdraw_request`, `claim_withdraw_request`, `cancel_withdraw_request`, `configure_bond`, `init_bond_product` and `configure_bond_product` no longer return `InvalidVoteAccountProgramId` (6004); the bond authority can act when the vote account is closed
+- `init_withdraw_request`, `claim_withdraw_request`, `cancel_withdraw_request` and `configure_bond` no longer return `InvalidVoteAccountProgramId` (6004); the bond authority can act when the vote account is closed
 - New error `ArithmeticOverflow` (6085), appended last; `fund_settlement` returns it instead of panicking when `max_total_claim` overflows its amount math
 - `fund_settlement` returns `SettlementExpired` (6023) for a settlement past its claim window
 - New error `SettlementEpochInFuture` (6086), appended last; `init_settlement` rejects an epoch after the current one

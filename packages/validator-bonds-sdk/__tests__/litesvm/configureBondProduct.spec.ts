@@ -12,11 +12,6 @@ import {
   MAX_BPS,
 } from '../../src'
 import {
-  CLOSED_VOTE_VARIANTS,
-  createVoteAccount,
-  setVoteAccountVariant,
-} from '../utils/staking'
-import {
   executeInitBondInstruction,
   executeInitConfigInstruction,
   executeInitCommissionProductInstruction,
@@ -300,63 +295,6 @@ describe('Validator Bonds configure bond product account', () => {
       verifyError(e, Errors, 6076, 'Wrong authority')
     }
   })
-
-  it.each(CLOSED_VOTE_VARIANTS)(
-    'bond authority configures commission product with %s vote account',
-    async variant => {
-      const voteKeypair = Keypair.generate()
-      const { authorizedWithdrawer, validatorIdentity: identity } =
-        await createVoteAccount({ provider, voteAccount: voteKeypair })
-      const { bondAccount: closedVoteBond, bondAuthority: authority } =
-        await executeInitBondInstruction({
-          program,
-          provider,
-          configAccount,
-          voteAccount: voteKeypair.publicKey,
-          validatorIdentity: identity,
-        })
-      const { bondProduct } = await executeInitCommissionProductInstruction({
-        program,
-        provider,
-        bondAccount: closedVoteBond,
-        authority,
-        inflationBps: 500,
-      })
-      await setVoteAccountVariant({
-        provider,
-        voteAccount: voteKeypair,
-        authorizedWithdrawer,
-        variant,
-      })
-
-      const { instruction: identityIx } =
-        await configureCommissionProductInstruction({
-          program,
-          bondProductAccount: bondProduct,
-          authority: identity.publicKey,
-          inflationBps: 1000,
-        })
-      try {
-        await provider.sendIx([identity], identityIx)
-        throw new Error('failure expected as wrong authority')
-      } catch (e) {
-        verifyError(e, Errors, 6076, 'Wrong authority')
-      }
-
-      const { instruction } = await configureCommissionProductInstruction({
-        program,
-        bondProductAccount: bondProduct,
-        authority: authority.publicKey,
-        inflationBps: 1000,
-      })
-      await provider.sendIx([authority], instruction)
-      expect(
-        parseCommissionData(
-          (await getBondProduct(program, bondProduct)).configData,
-        ).inflationBps,
-      ).toEqual(1000)
-    },
-  )
 
   it('configure commission product multiple times', async () => {
     for (let i = 1; i <= 3; i++) {
