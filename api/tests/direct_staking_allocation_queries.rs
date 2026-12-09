@@ -17,7 +17,7 @@ use rust_decimal::Decimal;
 use tokio_postgres::{Client, NoTls};
 use validator_bonds_common::dto::{AllocationOutcome, BondType, DirectStakingAllocationRecord};
 
-/// Far above any real epoch, so a run against a populated database cannot disturb it.
+/// Far above any real epoch, so keys never collide; readers serve it while the rows exist.
 const FIRST: i32 = 900_001;
 const LAST: i32 = 900_002;
 

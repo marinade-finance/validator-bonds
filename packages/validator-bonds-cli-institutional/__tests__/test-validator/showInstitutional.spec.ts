@@ -68,6 +68,7 @@ describe('Show command using CLI (institutional)', () => {
       voteAccount: voteAccountShow,
       amountOwned: '0 SOL',
       amountActive: '0 SOL',
+      amountFundable: '0 SOL',
       numberActiveStakeAccounts: 0,
       amountAtSettlements: '0 SOL',
       numberSettlementStakeAccounts: 0,

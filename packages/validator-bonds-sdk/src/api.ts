@@ -660,6 +660,7 @@ export type BondDataWithFunding = {
   voteAccount: PublicKey
   amountOwned: BN
   amountActive: BN
+  amountFundable: BN
   numberActiveStakeAccounts: number
   amountAtSettlements: BN
   numberSettlementStakeAccounts: number
@@ -679,6 +680,29 @@ function calculateFundedAmount(
     .map(stakeAccount => stakeAccount.account.lamports)
     .reduce((sum, lamports) => sum.add(new BN(lamports)), ZERO_BN)
   return { amount }
+}
+
+/**
+ * Sums the lamports each stake account holds above the floor that fund_settlement never moves:
+ * its stored rent exempt reserve plus the config minimum stake.
+ * @param stakeAccounts bond-funded stake accounts
+ * @param minimumStakeLamports `minimumStakeLamports` of the bonds config
+ * @returns lamports the program can move into settlements
+ */
+export function calculateFundableAmount(
+  stakeAccounts: ProgramAccountInfo<StakeAccountParsed>[],
+  minimumStakeLamports: BN,
+): BN {
+  return stakeAccounts.reduce((sum, { account }) => {
+    const { rentExemptReserve } = account.data
+    if (rentExemptReserve === null) {
+      return sum
+    }
+    const fundable = new BN(account.lamports).sub(
+      rentExemptReserve.add(minimumStakeLamports),
+    )
+    return fundable.gtn(0) ? sum.add(fundable) : sum
+  }, ZERO_BN)
 }
 
 export async function getBondsFunding({
@@ -887,6 +911,10 @@ export async function getBondsFunding({
         voteAccount,
         amountOwned,
         amountActive,
+        amountFundable: calculateFundableAmount(
+          bondFunded,
+          configData.minimumStakeLamports,
+        ),
         numberActiveStakeAccounts: bondFunded.length,
         amountAtSettlements,
         numberSettlementStakeAccounts: settlementFunded.length,

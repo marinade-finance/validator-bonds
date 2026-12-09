@@ -1,4 +1,4 @@
-import { fetchJson } from './fetch-json'
+import { fetchJson, toLamports, toLamportsOrNull } from './fetch-json'
 
 import type { EventingConfig, InstitutionalValidatorData } from './types'
 import type { LoggerWrapper } from '@marinade.finance/ts-common'
@@ -10,6 +10,7 @@ interface BondsResponse {
     epoch: number
     funded_amount: number
     effective_amount: number
+    fundable_amount?: number | null
     remainining_settlement_claim_amount: number
   }[]
 }
@@ -19,11 +20,6 @@ interface InstitutionalValidatorRow {
   epoch: number
   institutional_active_lamports: string
   institutional_activating_lamports: string
-}
-
-// bonds API serializes lamport amounts as f64 (api/src/dto.rs), not as integers
-function toLamports(value: number): bigint {
-  return BigInt(Math.trunc(value))
 }
 
 export async function runInstitutional(
@@ -66,6 +62,7 @@ export async function runInstitutional(
     bondPubkey: bond.pubkey,
     fundedAmountLamports: toLamports(bond.funded_amount),
     effectiveAmountLamports: toLamports(bond.effective_amount),
+    fundableAmountLamports: toLamportsOrNull(bond.fundable_amount),
     settlementClaimsLamports: toLamports(
       bond.remainining_settlement_claim_amount,
     ),

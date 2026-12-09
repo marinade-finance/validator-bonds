@@ -15,7 +15,7 @@ use api::repositories::collected_stake::{
 use jiff::Timestamp;
 use tokio_postgres::{Client, NoTls};
 
-/// Far above any real epoch, so a run against a populated database cannot disturb it.
+/// Far above any real epoch, so keys never collide; readers serve it while the rows exist.
 const FIRST: i32 = 900_001;
 const LAST: i32 = 900_004;
 

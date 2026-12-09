@@ -132,6 +132,7 @@ fn map_bond_row(row: tokio_postgres::Row) -> anyhow::Result<ValidatorBondRecord>
         updated_at: row.get("updated_at"),
         funded_amount: row.get::<_, Decimal>("funded_amount"),
         effective_amount: row.get::<_, Decimal>("effective_amount"),
+        fundable_amount: row.get::<_, Option<Decimal>>("fundable_amount"),
         remaining_witdraw_request_amount: row.get::<_, Decimal>("remaining_witdraw_request_amount"),
         remainining_settlement_claim_amount: row
             .get::<_, Decimal>("remainining_settlement_claim_amount"),
@@ -144,7 +145,7 @@ fn map_bond_row(row: tokio_postgres::Row) -> anyhow::Result<ValidatorBondRecord>
 
 pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
     const CHUNK_SIZE: usize = 512;
-    const PARAMS_PER_INSERT: usize = 15;
+    const PARAMS_PER_INSERT: usize = 16;
 
     let mut builder = SslConnector::builder(SslMethod::tls())?;
     builder.set_ca_file(&options.postgres_ssl_root_cert)?;
@@ -204,13 +205,14 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
             params.push(Box::new(bond.inflation_commission_bps));
             params.push(Box::new(bond.mev_commission_bps));
             params.push(Box::new(bond.block_commission_bps));
+            params.push(Box::new(bond.fundable_amount));
         }
 
         insert_values.pop();
 
         let query = format!(
             "
-            INSERT INTO bonds (pubkey, vote_account, authority, epoch, updated_at, cpmpe, max_stake_wanted, funded_amount, effective_amount, remaining_witdraw_request_amount, remainining_settlement_claim_amount, bond_type, inflation_commission_bps, mev_commission_bps, block_commission_bps)
+            INSERT INTO bonds (pubkey, vote_account, authority, epoch, updated_at, cpmpe, max_stake_wanted, funded_amount, effective_amount, remaining_witdraw_request_amount, remainining_settlement_claim_amount, bond_type, inflation_commission_bps, mev_commission_bps, block_commission_bps, fundable_amount)
             VALUES {insert_values}
             ON CONFLICT (pubkey, epoch) DO UPDATE
             SET vote_account = EXCLUDED.vote_account,
@@ -225,7 +227,8 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
                 bond_type = EXCLUDED.bond_type,
                 inflation_commission_bps = EXCLUDED.inflation_commission_bps,
                 mev_commission_bps = EXCLUDED.mev_commission_bps,
-                block_commission_bps = EXCLUDED.block_commission_bps
+                block_commission_bps = EXCLUDED.block_commission_bps,
+                fundable_amount = EXCLUDED.fundable_amount
             "
         );
 

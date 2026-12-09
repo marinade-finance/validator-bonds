@@ -17,8 +17,13 @@ export type {
 } from '@marinade.finance/notifications-bonds-event-v1'
 import type {
   BondsEventV1,
+  BondUnderfundedChangeDetails,
   PenaltyProjectedDetails,
 } from '@marinade.finance/notifications-bonds-event-v1'
+
+// Until the schema package with fundable_balance_sol is published and pinned
+export type BondUnderfundedChangeDetailsWithFundable =
+  BondUnderfundedChangeDetails & { fundable_balance_sol?: number | null }
 
 export type BondType = BondsEventV1['bond_type']
 
@@ -42,6 +47,7 @@ export interface InstitutionalValidatorData {
   bondPubkey: string
   fundedAmountLamports: bigint
   effectiveAmountLamports: bigint
+  fundableAmountLamports: bigint | null
   settlementClaimsLamports: bigint
   institutionalStakeLamports: bigint
 }

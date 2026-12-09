@@ -14,7 +14,7 @@ import {
 import type {
   BondType,
   BondsEventV1,
-  BondUnderfundedChangeDetails,
+  BondUnderfundedChangeDetailsWithFundable,
   FirstSeenDetails,
   InstitutionalValidatorData,
   ValidatorState,
@@ -25,15 +25,19 @@ const BOND_TYPE: BondType = 'institutional'
 // Mirrors ALLOWED_STAKE_PER_BOND_RATIO in institutional-staking check-bonds.ts
 export const ALLOWED_STAKE_PER_BOND_RATIO = 2000n
 
+// Unknown fundable (rows stored before the bonds API had it) keeps the effective-only check
 export function computeFlatDeficit(
   stakeLamports: bigint,
   effectiveLamports: bigint,
+  fundableLamports: bigint | null,
 ): { requiredLamports: bigint; deficitLamports: bigint } {
   const requiredLamports = stakeLamports / ALLOWED_STAKE_PER_BOND_RATIO
+  const usableLamports =
+    fundableLamports !== null && fundableLamports < effectiveLamports
+      ? fundableLamports
+      : effectiveLamports
   const deficitLamports =
-    requiredLamports > effectiveLamports
-      ? requiredLamports - effectiveLamports
-      : 0n
+    requiredLamports > usableLamports ? requiredLamports - usableLamports : 0n
   return { requiredLamports, deficitLamports }
 }
 
@@ -52,8 +56,13 @@ export function evaluateInstitutionalDeltas(
     const { requiredLamports, deficitLamports } = computeFlatDeficit(
       v.institutionalStakeLamports,
       v.effectiveAmountLamports,
+      v.fundableAmountLamports,
     )
     const balanceSol = lamportsToSol(v.effectiveAmountLamports).toNumber()
+    const fundableSol =
+      v.fundableAmountLamports === null
+        ? null
+        : lamportsToSol(v.fundableAmountLamports).toNumber()
     const requiredSol = lamportsToSol(requiredLamports).toNumber()
     const deficitSol = lamportsToSol(deficitLamports).toNumber()
     const stakeSol = lamportsToSol(v.institutionalStakeLamports).toNumber()
@@ -97,19 +106,26 @@ export function evaluateInstitutionalDeltas(
           BOND_TYPE,
           `Validator ${v.voteAccount} Select bond top-up needed ` +
             `${fmtSol(previousDeficitSol)} → ${fmtSol(deficitSol)} SOL ` +
-            `(balance ${fmtSol(balanceSol)} SOL, required ${fmtSol(requiredSol)} SOL ` +
+            (fundableSol === null
+              ? `(balance ${fmtSol(balanceSol)} SOL, `
+              : `(active balance ${fmtSol(balanceSol)} SOL, ` +
+                `fundable balance ${fmtSol(fundableSol)} SOL, `) +
+            `required ${fmtSol(requiredSol)} SOL ` +
             `for ${fmtSol(stakeSol)} SOL institutional stake).`,
           {
             previous_epochs: null,
             current_epochs: null,
             previous_deficit_sol: previousDeficitSol,
             bond_balance_sol: balanceSol,
+            ...(fundableSol === null
+              ? {}
+              : { fundable_balance_sol: fundableSol }),
             marinade_activated_stake_sol: stakeSol,
             epoch_cost_sol: null,
             expected_max_eff_bid_pmpe: null,
             deficit_sol: deficitSol,
             required_sol: requiredSol,
-          } satisfies BondUnderfundedChangeDetails,
+          } satisfies BondUnderfundedChangeDetailsWithFundable,
         ),
       )
     }
@@ -190,6 +206,7 @@ export function institutionalValidatorToState(
     deficit_lamports: computeFlatDeficit(
       v.institutionalStakeLamports,
       v.effectiveAmountLamports,
+      v.fundableAmountLamports,
     ).deficitLamports,
     settlement_claims_lamports: v.settlementClaimsLamports,
     sam_eligible: false,

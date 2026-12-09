@@ -144,6 +144,7 @@ mod tests {
             // Max on every fixture: an excluded bond must stay excluded despite it.
             funded_amount: Decimal::from(u64::MAX),
             effective_amount: Decimal::from(effective_lamports),
+            fundable_amount: None,
             remaining_witdraw_request_amount: Decimal::ZERO,
             remainining_settlement_claim_amount: Decimal::ZERO,
             updated_at: Timestamp::now(),

@@ -18,7 +18,7 @@ import {
   projectVatPenalty,
 } from '../penalty-projections'
 import { runEventingPipeline, type PipelineHandlers } from '../pipeline'
-import { runAuction } from '../run-auction'
+import { fetchBiddingFundable, runAuction } from '../run-auction'
 import { saveAuctionMeta } from '../state'
 import { fetchVatForecastOrNull } from '../vat-forecast'
 
@@ -63,6 +63,7 @@ async function manageBidding(opts: Record<string, unknown>) {
 
   const { validators, epoch, meta } = await runAuction(config, logger)
   const vat = await fetchVatForecastOrNull(config.validatorsApiUrl, logger)
+  const fundable = await fetchBiddingFundable(config.bondsApiUrl)
 
   await runEventingPipeline({
     bondType,
@@ -71,7 +72,7 @@ async function manageBidding(opts: Record<string, unknown>) {
     validators,
     epoch,
     voteAccountOf: v => v.voteAccount,
-    ...biddingHandlers(meta, vat, logger),
+    ...biddingHandlers(meta, vat, logger, fundable),
     saveMeta: tx => saveAuctionMeta(tx, bondType, meta, logger),
   })
 }
@@ -80,6 +81,7 @@ export function biddingHandlers(
   meta: AuctionMeta,
   vat: VatForecast | null,
   logger: LoggerWrapper,
+  fundable: ReadonlyMap<string, bigint | null> = new Map(),
 ): PipelineHandlers<AuctionValidator> {
   const bondType = 'bidding'
   const configAddress = configAddressForBondType(bondType)
@@ -108,6 +110,7 @@ export function biddingHandlers(
         logger,
         // Mirrors the offset ds-sam-sdk subtracts when it computes bondGoodForNEpochs.
         1 + meta.minBondEpochs,
+        fundable,
       ),
       ...evaluateProjectedDeltas(
         vals,
@@ -125,7 +128,13 @@ export function biddingHandlers(
       ),
     ],
     toState: (v, ep, prev) => ({
-      ...validatorToState(v, ep, bondType, prev),
+      ...validatorToState(
+        v,
+        ep,
+        bondType,
+        prev,
+        fundable.get(v.voteAccount) ?? null,
+      ),
       projected_penalties: diffProjectedPenalties(
         prev?.projected_penalties,
         projectionOf(v, ep),
