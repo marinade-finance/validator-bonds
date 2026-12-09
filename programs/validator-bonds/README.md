@@ -230,6 +230,9 @@ gh workflow run program-buffer.yml -f ref=<TAG> -f dry-run=false -f refund-to=<W
 gh workflow run program-buffer-close.yml -f refund-to=<WALLET>
 ```
 
+`-f deployed-ref=<TAG>` names the deployed release: the summary lists the commits and files changed from it to `ref`.
+Without it, the commit of the program's verified-build record is used when it names this repository.
+
 A dry run builds and compares with mainnet only. A full run then waits for two approvals: `write`, once the proposer
 holds what the plan job prints, and `handoff`, which gives the buffers to the governance (the run's summary then lists
 the proposal). To stop instead, reject `handoff`; the `refund` approval then follows and closes the buffers. _Program

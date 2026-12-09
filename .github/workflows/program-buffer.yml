@@ -15,6 +15,10 @@ on:
         description: Wallet that funds the proposer and gets every refund (required unless dry run)
         required: false
         default: ''
+      deployed-ref:
+        description: Commit, tag or branch of the deployed release; the summary lists the changes from it (default the verified-build record's commit)
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -26,12 +30,13 @@ concurrency:
 
 jobs:
   program-buffer:
-    uses: marinade-finance/.github/.github/workflows/program-buffer.yml@659fe626f9c45bd1ea322a18455fdce51f2ff20f
+    uses: marinade-finance/.github/.github/workflows/program-buffer.yml@21a73a57d9208bb6e0cbb64fbad4650be5139dab
     secrets: inherit
     with:
       ref: ${{ inputs.ref }}
       dry-run: ${{ inputs.dry-run }}
       refund-to: ${{ inputs.refund-to }}
+      deployed-ref: ${{ inputs.deployed-ref }}
       program-id: vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
       governance: 7iUtTuZAh2Len8LiC1u68gUMPMsKh9kce9bcbdGwtBZY
       proposer: 4ESoBQ11Z7GmgnrxCPbBaryG3j1eXKrnpEqdqHwCuXcP
