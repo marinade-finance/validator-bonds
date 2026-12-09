@@ -386,7 +386,8 @@ export function assertBondConfig({
       value: bondAccount.toBase58(),
       msg:
         `Bond belongs to config ${bondConfig.toBase58()}, not to the expected config ` +
-        `${expected.toBase58()}. To fund a bond of another config, pass --config ${bondConfig.toBase58()}.`,
+        `${expected.toBase58()}. To fund a bond of another config, pass --config ${bondConfig.toBase58()} ` +
+        'where the CLI has that option, or use the CLI of that config.',
     })
   }
 }

@@ -415,6 +415,23 @@ describe('Validator Bonds cancel settlement', () => {
     })
     await provider.sendIx([pauseAuthority], pauseIx)
 
+    const { instruction: operatorCancelIx } = await cancelSettlementInstruction(
+      {
+        program,
+        settlementAccount,
+        splitRentRefundAccount: stakeAccount,
+        authority: operatorAuthority,
+      },
+    )
+    try {
+      await provider.sendIx([operatorAuthority], operatorCancelIx)
+      throw new Error(
+        'failure expected; only the pause authority cancels while paused',
+      )
+    } catch (e) {
+      verifyError(e, Errors, 6054, 'Pause is Active')
+    }
+
     const { instruction: cancelIx } = await cancelSettlementInstruction({
       program,
       settlementAccount,

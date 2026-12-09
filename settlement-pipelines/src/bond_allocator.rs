@@ -87,11 +87,17 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
         );
 
         // SAM config first, but only while its bond covers the obligation: a token bidding bond must
-        // not capture claims a funded institutional bond would pay in full. When neither covers, the
-        // larger bond still takes them — dropping would pay the stakers nothing at all.
+        // not capture claims a funded institutional bond would pay in full. A bond that covers even
+        // after its withdraw request goes first, as a matured request can drain the other before
+        // funding. When neither covers, the larger bond still takes them — dropping would pay the
+        // stakers nothing at all.
         let obligation = Decimal::from(claims_amount);
         let covers = |amount: Decimal| amount > Decimal::ZERO && amount >= obligation;
-        let routing = if covers(bidding.chargeable) {
+        let routing = if covers(bidding.effective) {
+            Some((BondType::Bidding, bidding))
+        } else if covers(institutional.effective) {
+            Some((BondType::Institutional, institutional))
+        } else if covers(bidding.chargeable) {
             Some((BondType::Bidding, bidding))
         } else if covers(institutional.chargeable) {
             Some((BondType::Institutional, institutional))
@@ -143,6 +149,7 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
                 bond_type: bond_type.as_str().to_string(),
                 claims_amount,
                 effective_amount: amounts.effective.to_string(),
+                chargeable_amount: amounts.chargeable.to_string(),
                 exposure_bps,
                 threshold_bps: input.exposure_warning_bps,
             });
@@ -154,6 +161,7 @@ pub fn allocate(input: AllocatorInput) -> anyhow::Result<AllocatorOutput> {
             settlements: settlements.len(),
             claims_amount,
             effective_amount: amounts.effective.to_string(),
+            chargeable_amount: amounts.chargeable.to_string(),
             exposure_bps,
         });
 
@@ -591,22 +599,10 @@ mod tests {
     }
 
     #[test]
-    fn withdraw_request_does_not_change_routing() {
+    fn a_bond_covering_despite_its_withdraw_request_is_preferred() {
         let vote = vote_account(1);
         let input = collection(vec![downtime_settlement(vote, 50)]);
-        let institutional = [bond(vote, dec!(80), BondType::Institutional)];
-        let plain = run(
-            &input,
-            &[reserved_bond(
-                vote,
-                BondType::Bidding,
-                dec!(100),
-                Decimal::ZERO,
-                Decimal::ZERO,
-            )],
-            &institutional,
-        );
-        let requested = run(
+        let out = run(
             &input,
             &[reserved_bond(
                 vote,
@@ -615,22 +611,42 @@ mod tests {
                 Decimal::ZERO,
                 dec!(90),
             )],
-            &institutional,
+            &[bond(vote, dec!(80), BondType::Institutional)],
         );
 
-        assert_eq!(
-            serde_json::to_value(&plain.bidding).unwrap(),
-            serde_json::to_value(&requested.bidding).unwrap()
+        assert!(out.bidding.settlements.is_empty());
+        assert_eq!(out.institutional.settlements.len(), 1);
+        assert_eq!(out.report.routed[0].bond_type, "institutional");
+        assert_eq!(out.report.routed[0].chargeable_amount, "80");
+    }
+
+    #[test]
+    fn withdraw_requests_on_both_bonds_keep_bidding_first() {
+        let vote = vote_account(1);
+        let input = collection(vec![downtime_settlement(vote, 50)]);
+        let out = run(
+            &input,
+            &[reserved_bond(
+                vote,
+                BondType::Bidding,
+                dec!(100),
+                Decimal::ZERO,
+                dec!(90),
+            )],
+            &[reserved_bond(
+                vote,
+                BondType::Institutional,
+                dec!(80),
+                Decimal::ZERO,
+                dec!(70),
+            )],
         );
-        assert_eq!(
-            serde_json::to_value(&plain.institutional).unwrap(),
-            serde_json::to_value(&requested.institutional).unwrap()
-        );
-        assert_eq!(plain.bidding.settlements.len(), 1);
-        assert_eq!(
-            plain.report.routed[0].exposure_bps,
-            requested.report.routed[0].exposure_bps
-        );
+
+        assert_eq!(out.bidding.settlements.len(), 1);
+        assert!(out.institutional.settlements.is_empty());
+        assert_eq!(out.report.routed[0].effective_amount, "10");
+        assert_eq!(out.report.routed[0].chargeable_amount, "100");
+        assert_eq!(out.report.routed[0].exposure_bps, 5_000);
     }
 
     #[test]
@@ -654,7 +670,7 @@ mod tests {
     }
 
     #[test]
-    fn the_report_carries_the_effective_amount_not_the_chargeable_one() {
+    fn the_report_carries_both_the_effective_and_the_chargeable_amount() {
         let vote = vote_account(1);
         let input = collection(vec![downtime_settlement(vote, 35)]);
         let out = run(
@@ -670,8 +686,10 @@ mod tests {
         );
 
         assert_eq!(out.report.routed[0].effective_amount, "50");
+        assert_eq!(out.report.routed[0].chargeable_amount, "70");
         assert_eq!(out.report.routed[0].exposure_bps, 5_000);
         assert_eq!(out.report.exposure_warnings[0].effective_amount, "50");
+        assert_eq!(out.report.exposure_warnings[0].chargeable_amount, "70");
     }
 
     #[test]

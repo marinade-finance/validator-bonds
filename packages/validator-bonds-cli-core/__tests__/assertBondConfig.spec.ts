@@ -61,12 +61,13 @@ describe('assertBondConfig', () => {
   })
 
   it('refuses a bidding bond in the institutional CLI', () => {
-    expect(() =>
+    const assertBiddingBond = () =>
       assertBondConfig({
         bondAccount,
         bondConfig: MARINADE_CONFIG_ADDRESS,
         expectedConfig: MARINADE_INSTITUTIONAL_CONFIG_ADDRESS,
-      }),
-    ).toThrow(CliCommandError)
+      })
+    expect(assertBiddingBond).toThrow(CliCommandError)
+    expect(assertBiddingBond).toThrow('or use the CLI of that config')
   })
 })

@@ -119,8 +119,8 @@ production project.
 
 ## Cancelling a settlement
 
-`cancel_settlement` is signed by the operator or the pause authority, works while the program is
-paused, and pays the rent to the recipients its signer names. `reset_stake` stays pause-gated, so
+`cancel_settlement` is signed by the operator or the pause authority, and pays the rent to the
+recipients its signer names. While the program is paused only the pause authority can cancel. `reset_stake` stays pause-gated, so
 the pause authority returns the stake with `emergency_resume`, `reset_stake` and `emergency_pause`
 in one transaction. In the epoch a settlement was funded by a split, send `split_rent_amount`
 lamports to the funded stake account in the same transaction as the cancel. There is no CLI

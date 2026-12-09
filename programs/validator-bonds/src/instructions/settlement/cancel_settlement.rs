@@ -97,6 +97,13 @@ pub struct CancelSettlement<'info> {
 
 impl CancelSettlement<'_> {
     pub fn process(ctx: Context<CancelSettlement>) -> Result<()> {
+        // the pause contains a compromised operator key, so only the pause authority cancels then
+        require!(
+            !ctx.accounts.config.paused
+                || ctx.accounts.authority.key() == ctx.accounts.config.pause_authority,
+            ErrorCode::ProgramIsPaused
+        );
+
         if ctx.accounts.settlement.split_rent_collector.is_some() {
             withdraw_refund_stake_account(
                 &ctx.accounts.split_rent_refund_account,

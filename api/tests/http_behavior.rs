@@ -383,9 +383,9 @@ async fn status(url: &str) -> u16 {
 }
 
 #[tokio::test]
-async fn a_request_over_the_timeout_gets_408() {
+async fn a_request_over_the_timeout_gets_504() {
     let url = spawn_slow_server(Duration::from_millis(100), 8).await;
-    assert_eq!(status(&url).await, 408);
+    assert_eq!(status(&url).await, 504);
 }
 
 #[tokio::test]

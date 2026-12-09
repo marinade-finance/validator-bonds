@@ -229,7 +229,7 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
         .await
         .map_err(CliError::retry_able)?;
     if let Some(reason) = collapse_reason(&previous, &incoming) {
-        return Err(CliError::retry_able(anyhow::anyhow!(
+        return Err(CliError::critical(anyhow::anyhow!(
             "Refusing to store {} bonds of epoch {epoch}: {reason}",
             bond_type.as_str()
         ))

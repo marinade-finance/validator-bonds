@@ -1,6 +1,6 @@
 import { anchorProgramWalletPubkey } from '@marinade.finance/anchor-common'
 import { createUserAndFund, pubkey, signer } from '@marinade.finance/web3js-1x'
-import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { PublicKey } from '@solana/web3.js'
 import { BN } from 'bn.js'
 
@@ -18,6 +18,11 @@ import {
 } from '../../src'
 import { customTestResult } from '../utils/helpers'
 import {
+  CLOSED_VOTE_VARIANTS,
+  createVoteAccount,
+  setVoteAccountVariant,
+} from '../utils/staking'
+import {
   executeInitBondInstruction,
   executeInitConfigInstruction,
   executeInitCommissionProductInstruction,
@@ -26,7 +31,6 @@ import {
 
 import type { LiteSvmProvider } from './litesvm'
 import type { ProductTypeConfig, ValidatorBondsProgram } from '../../src'
-import type { Keypair } from '@solana/web3.js'
 
 describe('Validator Bonds init bond product account', () => {
   let provider: LiteSvmProvider
@@ -94,6 +98,44 @@ describe('Validator Bonds init bond product account', () => {
     expect(bondProduct).toEqual(expectedAddress)
     expect(bondProductData.bump).toEqual(bump)
   })
+
+  it.each(CLOSED_VOTE_VARIANTS)(
+    'bond authority inits commission product with %s vote account',
+    async variant => {
+      const voteKeypair = Keypair.generate()
+      const { authorizedWithdrawer, validatorIdentity: identity } =
+        await createVoteAccount({ provider, voteAccount: voteKeypair })
+      const { bondAccount: closedVoteBond, bondAuthority: authority } =
+        await executeInitBondInstruction({
+          program,
+          provider,
+          configAccount,
+          voteAccount: voteKeypair.publicKey,
+          validatorIdentity: identity,
+        })
+      await setVoteAccountVariant({
+        provider,
+        voteAccount: voteKeypair,
+        authorizedWithdrawer,
+        variant,
+      })
+
+      const { instruction, bondProduct } =
+        await initCommissionProductInstruction({
+          program,
+          bondAccount: closedVoteBond,
+          authority: authority.publicKey,
+          inflationBps: 150,
+        })
+      await provider.sendIx([authority], instruction)
+
+      const bondProductData = await getBondProduct(program, bondProduct)
+      expect(bondProductData.voteAccount).toEqual(voteKeypair.publicKey)
+      expect(
+        parseCommissionData(bondProductData.configData).inflationBps,
+      ).toEqual(150)
+    },
+  )
 
   it('cannot set unify and particular commissions', async () => {
     await expect(

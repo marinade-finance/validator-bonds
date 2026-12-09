@@ -134,7 +134,7 @@ bond's other settlements. Only a split whose withdrawn surplus would need a new 
 whole stake account instead: a fully inactive account, or an active one whose surplus is plain
 lamports, which the validator can arrange. The bond's other settlements get nothing from it until
 the settlement expires and is closed and reset, so settlements created meanwhile may stay unfunded.
-The bond authority can configure the bond and init, claim and cancel a withdraw request under every
+The bond authority can configure the bond, init and configure its products, and init, claim and cancel a withdraw request under every
 closed variant; the validator identity can do so only while a vote-owned account names it. The fund pipeline funds a bond's largest settlement first; the
 operator can `cancel_settlement` and `reset_stake` to fund another one, dropping the unclaimed
 leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded

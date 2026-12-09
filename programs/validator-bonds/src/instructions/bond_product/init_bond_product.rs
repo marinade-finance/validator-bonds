@@ -7,7 +7,6 @@ use crate::state::bond_product::{
 };
 use crate::state::config::Config;
 use anchor_lang::prelude::*;
-use solana_sdk_ids::vote::ID as vote_program_id;
 
 #[derive(AnchorDeserialize, AnchorSerialize)]
 pub struct InitBondProductArgs {
@@ -36,10 +35,7 @@ pub struct InitBondProduct<'info> {
     )]
     pub bond: Account<'info, Bond>,
 
-    /// CHECK: check&deserialize the vote account in the code
-    #[account(
-        owner = vote_program_id @ ErrorCode::InvalidVoteAccountProgramId,
-    )]
+    /// CHECK: may be closed or not vote-owned; the key is bound by the bond
     pub vote_account: UncheckedAccount<'info>,
 
     /// The bond product account being created

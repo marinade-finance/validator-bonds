@@ -349,6 +349,7 @@ mod tests {
             settlements: 2,
             claims_amount: 37_316_490,
             effective_amount: effective_amount.to_string(),
+            chargeable_amount: effective_amount.to_string(),
             exposure_bps: 75,
         }
     }

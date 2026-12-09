@@ -370,7 +370,7 @@ describe('Validator Bonds pause&resume', () => {
       })
     await verifyIsPaused([], closeSettlementIx)
 
-    const { instruction: cancelSettlementIx } =
+    const { instruction: operatorCancelSettlementIx } =
       await cancelSettlementInstruction({
         program,
         settlementAccount: cancelledSettlementAccount,
@@ -379,7 +379,18 @@ describe('Validator Bonds pause&resume', () => {
         voteAccount: voteAccount1,
         authority: adminAuthority,
       })
-    await provider.sendIx([adminAuthority], cancelSettlementIx)
+    await verifyIsPaused([adminAuthority], operatorCancelSettlementIx)
+
+    const { instruction: cancelSettlementIx } =
+      await cancelSettlementInstruction({
+        program,
+        settlementAccount: cancelledSettlementAccount,
+        configAccount,
+        bondAccount,
+        voteAccount: voteAccount1,
+        authority: pauseAuthority,
+      })
+    await provider.sendIx([pauseAuthority], cancelSettlementIx)
     expect(
       await provider.connection.getAccountInfo(cancelledSettlementAccount),
     ).toBeNull()

@@ -110,12 +110,12 @@ pub fn with_public_rate_limit(router: Router) -> Router {
     router.layer(GovernorLayer::new(config))
 }
 
-/// A request past `timeout` answers 408; one arriving while `max_in_flight` run answers 503 at once.
+/// A request past `timeout` answers 504; one arriving while `max_in_flight` run answers 503 at once.
 pub fn with_request_limits(router: Router, timeout: Duration, max_in_flight: usize) -> Router {
     let in_flight = Arc::new(Semaphore::new(max_in_flight));
     router
         .layer(TimeoutLayer::with_status_code(
-            StatusCode::REQUEST_TIMEOUT,
+            StatusCode::GATEWAY_TIMEOUT,
             timeout,
         ))
         .layer(axum::middleware::from_fn(
