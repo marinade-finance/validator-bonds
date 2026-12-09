@@ -23,7 +23,7 @@ import type {
   AuctionEnteredDetails,
   AuctionExitedDetails,
   CapChangedDetails,
-  BondUnderfundedChangeDetailsWithFundable,
+  BondUnderfundedChangeDetails,
   BondBalanceChangeDetails,
   SamEligibleChangeDetails,
   SettlementAppliedDetails,
@@ -698,7 +698,7 @@ export function evaluateDeltas(
               : { fundable_balance_sol: fundableSol }),
             marinade_activated_stake_sol: v.marinadeActivatedStakeSol,
             ...deficitMetrics,
-          } satisfies BondUnderfundedChangeDetailsWithFundable,
+          } satisfies BondUnderfundedChangeDetails,
         ),
       )
     }
