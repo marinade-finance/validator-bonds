@@ -12,7 +12,11 @@ import {
   withdrawRequestAddress,
 } from '../../src'
 import { getSecureRandomInt } from '../utils/helpers'
-import { createVoteAccount } from '../utils/staking'
+import {
+  CLOSED_VOTE_VARIANTS,
+  createVoteAccount,
+  setVoteAccountVariant,
+} from '../utils/staking'
 import {
   executeInitBondInstruction,
   executeInitConfigInstruction,
@@ -31,6 +35,8 @@ describe('Validator Bonds init withdraw request', () => {
   let bond: ProgramAccount<Bond>
   let bondAuthority: Keypair
   let validatorIdentity: Keypair
+  let voteKeypair: Keypair
+  let authorizedWithdrawer: Keypair
   let startUpEpoch: number
 
   beforeAll(() => {
@@ -46,9 +52,14 @@ describe('Validator Bonds init withdraw request', () => {
       program,
       provider,
     }))
-    const { voteAccount, validatorIdentity: nodeIdentity } =
-      await createVoteAccount({ provider })
+    voteKeypair = Keypair.generate()
+    const {
+      voteAccount,
+      validatorIdentity: nodeIdentity,
+      authorizedWithdrawer: withdrawer,
+    } = await createVoteAccount({ provider, voteAccount: voteKeypair })
     validatorIdentity = nodeIdentity
+    authorizedWithdrawer = withdrawer
     bondAuthority = Keypair.generate()
     const { bondAccount } = await executeInitBondInstruction({
       program,
@@ -195,4 +206,43 @@ describe('Validator Bonds init withdraw request', () => {
       }
     }
   })
+
+  it.each(CLOSED_VOTE_VARIANTS)(
+    'init withdraw request with %s vote account',
+    async variant => {
+      await setVoteAccountVariant({
+        provider,
+        voteAccount: voteKeypair,
+        authorizedWithdrawer,
+        variant,
+      })
+      const { instruction: identityIx } = await initWithdrawRequestInstruction({
+        program,
+        bondAccount: bond.publicKey,
+        authority: validatorIdentity,
+        amount: LAMPORTS_PER_SOL,
+      })
+      try {
+        await provider.sendIx([validatorIdentity], identityIx)
+        throw new Error('failure; expected wrong authority')
+      } catch (e) {
+        verifyError(e, Errors, 6002, 'Invalid authority')
+      }
+
+      const { instruction, withdrawRequestAccount } =
+        await initWithdrawRequestInstruction({
+          program,
+          bondAccount: bond.publicKey,
+          authority: bondAuthority,
+          amount: LAMPORTS_PER_SOL,
+        })
+      await provider.sendIx([signer(bondAuthority)], instruction)
+      const withdrawRequestData = await getWithdrawRequest(
+        program,
+        withdrawRequestAccount,
+      )
+      expect(withdrawRequestData.bond).toEqual(bond.publicKey)
+      expect(withdrawRequestData.requestedAmount).toEqual(LAMPORTS_PER_SOL)
+    },
+  )
 })

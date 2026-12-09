@@ -112,6 +112,8 @@ describe('Refund bond balance using CLI', () => {
           program.programId.toBase58(),
           'fund-bond-sol',
           bondAccount.toBase58(),
+          '--config',
+          configAccount.toBase58(),
           '--amount',
           fundBondSols,
           '--from',

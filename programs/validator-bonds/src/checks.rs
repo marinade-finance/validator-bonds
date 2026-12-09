@@ -92,15 +92,18 @@ fn get_from_validator_vote_account(
 
     // verification if the vote account data type is known one
     // from the slice of the first 4 bytes getting the uint number that can be checked
-    let type_slice: [u8; 4] = validator_vote_data[0..4].try_into().map_err(|err| {
-        msg!(
-            "Cannot get vote account type of address {} data: {:?}",
-            vote_account.key,
-            err
-        );
-        error!(ErrorCode::FailedToDeserializeVoteAccount)
-            .with_values(("vote_account", vote_account.key()))
-    })?;
+    let type_slice: [u8; 4] = validator_vote_data
+        .first_chunk::<4>()
+        .copied()
+        .ok_or_else(|| {
+            msg!(
+                "Cannot get vote account type of address {} data of length {}",
+                vote_account.key,
+                validator_vote_data.len()
+            );
+            error!(ErrorCode::FailedToDeserializeVoteAccount)
+                .with_values(("vote_account", vote_account.key()))
+        })?;
     // V1-V4: https://github.com/anza-xyz/solana-sdk/blob/master/vote-interface/src/state/vote_state_versions.rs#L18
     // known state versions are: 0 (V1), 1 (V2), 2 (V3/Current), 3 (V4, SIMD-0185)
     let vote_state_type = u32::from_le_bytes(type_slice);
@@ -343,6 +346,30 @@ mod tests {
         assert!(delegatable(&vote, vec![1, 0, 0, 0]));
         assert!(!delegatable(&system_program_id, v3_data.clone()));
         assert!(!delegatable(&Pubkey::new_unique(), v3_data));
+    }
+
+    #[test]
+    pub fn validator_vote_account_short_data_check() {
+        for mut data in [vec![], vec![1u8, 0, 0]] {
+            let key = Pubkey::new_unique();
+            let owner = vote_program_id();
+            let mut lamports = 10000_u64;
+            let account = AccountInfo::new(
+                &key,
+                false,
+                true,
+                &mut lamports,
+                data.deref_mut(),
+                &owner,
+                false,
+            );
+            assert_eq!(
+                get_validator_vote_account_validator_identity(&UncheckedAccount::try_from(
+                    &account
+                )),
+                Err(ErrorCode::FailedToDeserializeVoteAccount.into())
+            );
+        }
     }
 
     #[test]

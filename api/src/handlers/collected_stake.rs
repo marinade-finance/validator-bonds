@@ -1,4 +1,4 @@
-use crate::context::WrappedContext;
+use crate::context::{db_client, WrappedContext};
 use crate::error::{ApiError, AppError, BadRequest};
 use crate::handlers::MAX_EPOCH;
 use crate::repositories::collected_stake::{
@@ -248,8 +248,7 @@ pub async fn handler(
     State(context): State<WrappedContext>,
     Query(query_params): Query<QueryParams>,
 ) -> Result<Json<CollectedStakeHistoryResponse>, ApiError> {
-    let context = context.read().await;
-    let psql_client = &context.psql_client;
+    let psql_client = &db_client(&context).await?;
 
     let latest = get_latest_collected_epoch(psql_client)
         .await

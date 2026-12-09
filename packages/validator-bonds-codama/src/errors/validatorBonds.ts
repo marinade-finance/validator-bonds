@@ -184,9 +184,14 @@ export const VALIDATOR_BONDS_ERROR__INVALID_MARINADE_LIQUID_ACCOUNT = 0x17c2 // 
 export const VALIDATOR_BONDS_ERROR__REFUND_BOND_BALANCE_NO_EXCESS_LAMPORTS = 0x17c3 // 6083
 /** StakeAccountNotBigEnoughToFund: Stake account is not big enough to be funded to settlement */
 export const VALIDATOR_BONDS_ERROR__STAKE_ACCOUNT_NOT_BIG_ENOUGH_TO_FUND = 0x17c4 // 6084
+/** ArithmeticOverflow: Arithmetic overflow */
+export const VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW = 0x17c5 // 6085
+/** SettlementEpochInFuture: Settlement epoch is in the future */
+export const VALIDATOR_BONDS_ERROR__SETTLEMENT_EPOCH_IN_FUTURE = 0x17c6 // 6086
 
 export type ValidatorBondsError =
   | typeof VALIDATOR_BONDS_ERROR__ALREADY_PAUSED
+  | typeof VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW
   | typeof VALIDATOR_BONDS_ERROR__BITMAP_INDEX_OUT_OF_BONDS
   | typeof VALIDATOR_BONDS_ERROR__BITMAP_SIZE_MISMATCH
   | typeof VALIDATOR_BONDS_ERROR__BOND_ACCOUNT_MISMATCH
@@ -245,6 +250,7 @@ export type ValidatorBondsError =
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_ALREADY_INITIALIZED
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_NOT_INITIALIZED
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_TOO_MANY_RECORDS
+  | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_EPOCH_IN_FUTURE
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_EXPIRED
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_NOT_CLOSED
   | typeof VALIDATOR_BONDS_ERROR__SETTLEMENT_NOT_EXPIRED
@@ -276,6 +282,7 @@ let validatorBondsErrorMessages: Record<ValidatorBondsError, string> | undefined
 if (process.env['NODE_ENV'] !== 'production') {
   validatorBondsErrorMessages = {
     [VALIDATOR_BONDS_ERROR__ALREADY_PAUSED]: `Requested pause and already Paused`,
+    [VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW]: `Arithmetic overflow`,
     [VALIDATOR_BONDS_ERROR__BITMAP_INDEX_OUT_OF_BONDS]: `Bitmap index out of bounds`,
     [VALIDATOR_BONDS_ERROR__BITMAP_SIZE_MISMATCH]: `Data size mismatch for the bitmap`,
     [VALIDATOR_BONDS_ERROR__BOND_ACCOUNT_MISMATCH]: `Bond account address does not match with the stored one`,
@@ -334,6 +341,7 @@ if (process.env['NODE_ENV'] !== 'production') {
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_ALREADY_INITIALIZED]: `SettlementClaims already initialized, no need to increase account size`,
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_NOT_INITIALIZED]: `SettlementClaims account not fully initialized, missing data size`,
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_CLAIMS_TOO_MANY_RECORDS]: `SettlementClaims records exceed maximum to fit Solana account size`,
+    [VALIDATOR_BONDS_ERROR__SETTLEMENT_EPOCH_IN_FUTURE]: `Settlement epoch is in the future`,
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_EXPIRED]: `Settlement has already expired`,
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_NOT_CLOSED]: `Settlement has to be closed`,
     [VALIDATOR_BONDS_ERROR__SETTLEMENT_NOT_EXPIRED]: `Settlement has not expired yet`,

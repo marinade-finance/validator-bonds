@@ -272,6 +272,21 @@ describe('Validator Bonds pause&resume', () => {
 
     await resume()
     await provider.sendIx([adminAuthority], initSettlementIx)
+    const {
+      instruction: initCancelledSettlementIx,
+      settlementAccount: cancelledSettlementAccount,
+    } = await initSettlementInstruction({
+      program,
+      configAccount,
+      operatorAuthority: adminAuthority.publicKey,
+      merkleRoot: Buffer.alloc(32, 5),
+      maxMerkleNodes: 1,
+      maxTotalClaim: 1,
+      voteAccount: voteAccount1,
+      bondAccount,
+      epoch: settlementEpoch,
+    })
+    await provider.sendIx([adminAuthority], initCancelledSettlementIx)
 
     await pause()
 
@@ -355,17 +370,30 @@ describe('Validator Bonds pause&resume', () => {
       })
     await verifyIsPaused([], closeSettlementIx)
 
-    const { instruction: cancelSettlementIx } =
+    const { instruction: operatorCancelSettlementIx } =
       await cancelSettlementInstruction({
         program,
-        settlementAccount,
+        settlementAccount: cancelledSettlementAccount,
         configAccount,
         bondAccount,
         voteAccount: voteAccount1,
-        splitRentRefundAccount: stakeAccount,
         authority: adminAuthority,
       })
-    await verifyIsPaused([adminAuthority], cancelSettlementIx)
+    await verifyIsPaused([adminAuthority], operatorCancelSettlementIx)
+
+    const { instruction: cancelSettlementIx } =
+      await cancelSettlementInstruction({
+        program,
+        settlementAccount: cancelledSettlementAccount,
+        configAccount,
+        bondAccount,
+        voteAccount: voteAccount1,
+        authority: pauseAuthority,
+      })
+    await provider.sendIx([pauseAuthority], cancelSettlementIx)
+    expect(
+      await provider.connection.getAccountInfo(cancelledSettlementAccount),
+    ).toBeNull()
 
     await resume()
     await provider.sendIx([], closeSettlementIx)

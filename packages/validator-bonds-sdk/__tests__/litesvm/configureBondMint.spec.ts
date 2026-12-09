@@ -22,7 +22,7 @@ import {
   mintBondInstruction,
 } from '../../src'
 import { executeTxWithError } from '../utils/helpers'
-import { createVoteAccount } from '../utils/staking'
+import { createVoteAccount, setVoteAccountVariant } from '../utils/staking'
 import {
   executeInitBondInstruction,
   executeInitConfigInstruction,
@@ -329,5 +329,62 @@ describe('Validator Bonds mint configure bond account', () => {
 
     mintData = await getMint(provider.connection, bondMint)
     expect(mintData.supply).toEqual(2)
+  })
+
+  it('mint and configure with mint stay vote-only under a dusted vote account', async () => {
+    const voteKeypair = Keypair.generate()
+    const { authorizedWithdrawer: withdrawer, validatorIdentity: identity } =
+      await createVoteAccount({ provider, voteAccount: voteKeypair })
+    const { bondAccount: dustedBond } = await executeInitBondInstruction({
+      program,
+      provider,
+      configAccount,
+      voteAccount: voteKeypair.publicKey,
+      validatorIdentity: identity,
+    })
+    const { instruction: ixMint } = await mintBondInstruction({
+      program,
+      bondAccount: dustedBond,
+      configAccount,
+      validatorIdentity: identity.publicKey,
+    })
+    await provider.sendIx([], ixMint)
+    await setVoteAccountVariant({
+      provider,
+      voteAccount: voteKeypair,
+      authorizedWithdrawer: withdrawer,
+      variant: 'dusted',
+    })
+
+    const { instruction: ixMintAgain } = await mintBondInstruction({
+      program,
+      bondAccount: dustedBond,
+      configAccount,
+      validatorIdentity: identity.publicKey,
+    })
+    try {
+      await provider.sendIx([], ixMintAgain)
+      throw new Error('failure expected; vote account is not vote-owned')
+    } catch (e) {
+      verifyError(e, Errors, 6004, 'not owned by the validator vote program')
+    }
+
+    const { instruction: ixConfigure } = await configureBondWithMintInstruction(
+      {
+        newCpmpe: 1,
+        program,
+        bondAccount: dustedBond,
+        configAccount,
+        voteAccount: voteKeypair.publicKey,
+        validatorIdentity: identity.publicKey,
+        tokenAuthority: identity,
+      },
+    )
+    try {
+      await provider.sendIx([identity], ixConfigure)
+      throw new Error('failure expected; vote account is not vote-owned')
+    } catch (e) {
+      verifyError(e, Errors, 6004, 'not owned by the validator vote program')
+    }
   })
 })

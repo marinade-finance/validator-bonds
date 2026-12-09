@@ -191,10 +191,7 @@ export type ValidatorBonds = {
         },
         {
           "name": "rentCollector",
-          "writable": true,
-          "relations": [
-            "settlement"
-          ]
+          "writable": true
         },
         {
           "name": "splitRentCollector",
@@ -3899,6 +3896,16 @@ export type ValidatorBonds = {
       "code": 6084,
       "name": "stakeAccountNotBigEnoughToFund",
       "msg": "Stake account is not big enough to be funded to settlement"
+    },
+    {
+      "code": 6085,
+      "name": "arithmeticOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6086,
+      "name": "settlementEpochInFuture",
+      "msg": "Settlement epoch is in the future"
     }
   ],
   "types": [

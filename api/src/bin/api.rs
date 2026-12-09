@@ -1,6 +1,10 @@
 use anyhow::Context as _;
-use api::context::{Context, ProtectedEvents, WrappedContext};
+use api::context::{
+    build_pool, Context, ProtectedEvents, WrappedContext, POOL_MAX_SIZE, READINESS_POOL_SIZE,
+    READINESS_STATEMENT_TIMEOUT, STATEMENT_TIMEOUT,
+};
 use api::dto::ProtectedEventRecord;
+use api::repositories::common::postgres_tls_config;
 use api::repositories::protected_events::spawn_protected_events_cache;
 use api::repositories::verified_validators as verified_validators_repo;
 use api::routes::{build_app, internal_router};
@@ -9,8 +13,6 @@ use axum::ServiceExt;
 use clap::Parser;
 use env_logger::Env;
 use log::{error, info, warn};
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -54,17 +56,26 @@ async fn main() -> anyhow::Result<()> {
 
     let params = Params::parse();
 
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&params.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (psql_client, psql_conn) = tokio_postgres::connect(&params.postgres_url, connector).await?;
-    tokio::spawn(async move {
-        if let Err(err) = psql_conn.await {
-            error!("PSQL Connection error: {err}");
-            std::process::exit(1);
-        }
-    });
+    let (config, connector) =
+        postgres_tls_config(&params.postgres_url, &params.postgres_ssl_root_cert)?;
+    let psql_pool = build_pool(
+        config.clone(),
+        connector.clone(),
+        POOL_MAX_SIZE,
+        STATEMENT_TIMEOUT,
+    )?;
+    let readiness_pool = build_pool(
+        config,
+        connector,
+        READINESS_POOL_SIZE,
+        READINESS_STATEMENT_TIMEOUT,
+    )?;
+    drop(
+        psql_pool
+            .get()
+            .await
+            .context("Failed to connect to Postgres")?,
+    );
 
     let verified_validators = match &params.verified_validators_config {
         Some(path) => verified_validators_repo::load_verified_validators(path)
@@ -77,7 +88,8 @@ async fn main() -> anyhow::Result<()> {
 
     let protected_event_records = Arc::new(RwLock::new(None));
     let context: WrappedContext = Arc::new(RwLock::new(Context::new(
-        psql_client,
+        psql_pool,
+        readiness_pool,
         protected_event_records.clone(),
         verified_validators,
     )?));

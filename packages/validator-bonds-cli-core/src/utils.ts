@@ -365,6 +365,33 @@ export async function getWithdrawRequestFromAddress({
   }
 }
 
+/**
+ * Refuses a bond that belongs to another config than the one the command works with.
+ * @param expectedConfig the --config value; the Marinade bidding config when undefined
+ * @throws CliCommandError when the bond's config differs
+ */
+export function assertBondConfig({
+  bondAccount,
+  bondConfig,
+  expectedConfig,
+}: {
+  bondAccount: PublicKey
+  bondConfig: PublicKey
+  expectedConfig: PublicKey | undefined
+}): void {
+  const expected = expectedConfig ?? MARINADE_CONFIG_ADDRESS
+  if (!bondConfig.equals(expected)) {
+    throw new CliCommandError({
+      valueName: '[address]',
+      value: bondAccount.toBase58(),
+      msg:
+        `Bond belongs to config ${bondConfig.toBase58()}, not to the expected config ` +
+        `${expected.toBase58()}. To fund a bond of another config, pass --config ${bondConfig.toBase58()} ` +
+        'where the CLI has that option, or use the CLI of that config.',
+    })
+  }
+}
+
 export function formatToSolWithAll(value: BN | number | bigint): string {
   return new BN(value.toString()).eq(U64_MAX) ? '<ALL>' : formatToSol(value)
 }

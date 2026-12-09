@@ -111,11 +111,8 @@ is deferred to a later contract upgrade (https://github.com/marinade-finance/val
 stake is not yet withdrawable; it can succeed when the refund account holds a withdrawn surplus, and
 always succeeds in the next epoch. `close_settlement_v2` refunds the split rent from whichever
 funded stake account its permissionless caller passes; taken from an account near the minimal size
-it leaves too little to delegate, so `reset_stake` with a live vote account fails with
-`InsufficientDelegation` until lamports are transferred to it or another stake account of the same
-closed settlement is merged into it (`merge_stake` requires the same staker authority). The close
-pipeline skips the reset of such an account even under a closed vote account, where it would
-succeed; it needs a manual `reset_stake`.
+it leaves too little to delegate, so `reset_stake` returns it to the bond without re-delegating it;
+it stays undelegated until it is merged or withdrawn.
 
 A BondProduct commission is checked only against its upper bound, so it may be any negative value,
 down to `i64::MIN`. Such a value is a misconfiguration of the bond owner's own bond, not a security
@@ -126,7 +123,9 @@ validator whose settlement cannot be computed is skipped while the rest of the e
 A settlement claim whose amount equals the funded stake account's whole balance withdraws it
 entirely, minimum-size reserve included, and closes the account. Each claim stays capped by its
 merkle leaf and the settlement's `max_total_claim`, so no claimant is paid more than the settlement
-owes.
+owes. After funded stake accounts of a settlement are merged, one minimal-size reserve covers the
+merged balance, so on an under-funded settlement claims can pay out the other accounts' reserves;
+claims are not capped by `lamports_funded`, because Marinade-funded settlements keep it 0.
 
 A bond whose vote account is closed (gone, system-owned, vote-owned with zeroed data, or re-created
 under another owner) is still funded. Split and withdraw never read the vote account, so the stake
@@ -135,8 +134,8 @@ bond's other settlements. Only a split whose withdrawn surplus would need a new 
 whole stake account instead: a fully inactive account, or an active one whose surplus is plain
 lamports, which the validator can arrange. The bond's other settlements get nothing from it until
 the settlement expires and is closed and reset, so settlements created meanwhile may stay unfunded.
-A withdraw request requires a vote-owned vote account, so only under the zeroed variant can the
-validator withdraw; under the others the stake stays in the bond. The fund pipeline funds a bond's largest settlement first; the
+The bond authority can configure the bond and init, claim and cancel a withdraw request under every
+closed variant; the validator identity can do so only while a vote-owned account names it. The fund pipeline funds a bond's largest settlement first; the
 operator can `cancel_settlement` and `reset_stake` to fund another one, dropping the unclaimed
 leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded
 excess returns to the bond once the settlement closes. A live vote account is funded and reset as

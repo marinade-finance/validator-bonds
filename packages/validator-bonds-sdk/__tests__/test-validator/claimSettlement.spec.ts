@@ -48,7 +48,7 @@ import {
   executeInitConfigInstruction,
   executeInitSettlement,
 } from '../utils/testTransactions'
-import { initTest } from '../utils/testValidator'
+import { initTest, previousEpoch } from '../utils/testValidator'
 
 import type { ValidatorBondsProgram } from '../../src'
 import type { AnchorExtendedProvider } from '@marinade.finance/anchor-common'
@@ -73,7 +73,7 @@ describe('Validator Bonds claim settlement', () => {
         program,
         provider,
         configAccountKeypair: configAccountKeypair,
-        epochsToClaimSettlement: 1,
+        epochsToClaimSettlement: 3,
       },
     ))
     await createVoteAccount({
@@ -88,7 +88,7 @@ describe('Validator Bonds claim settlement', () => {
       voteAccount: voteAccount1,
       validatorIdentity,
     })
-    settlementEpoch = (await provider.connection.getEpochInfo()).epoch + 100
+    settlementEpoch = await previousEpoch(provider.connection)
     ;({ settlementAccount } = await executeInitSettlement({
       configAccount,
       program,

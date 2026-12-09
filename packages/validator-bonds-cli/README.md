@@ -396,7 +396,7 @@ This is an _alternative method_ for configuring bonds without directly using the
 
 **How it works:**
 
-1. **Mint a bond token** (requires validator identity):
+1. **Mint a bond token** (permission-less, anyone may send it):
 
 ```sh
 validator-bonds -um mint-bond <bond-or-vote-account-address>
@@ -406,6 +406,9 @@ This creates an SPL token sent to the validator identity wallet.
 
 The owner of the `validator identity` keypair may transfer the token
 to any other account using standard means.
+The token is a bearer key: any holder can set the bond authority, also after the validator
+resets the authority; only rotating the validator identity blocks it, and rotating back
+to that identity re-enables its unspent tokens.
 
 Later, when they want to configure the bond account,
 it's required to verify ownership of the Bond's SPL token.

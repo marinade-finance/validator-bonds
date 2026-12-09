@@ -23,6 +23,7 @@ import {
 } from '../../computeUnits'
 import { getCliContext } from '../../context'
 import {
+  assertBondConfig,
   executeTxHandleErrors,
   getBondFromAddress,
   isExpectedAnchorTransactionError,
@@ -107,6 +108,11 @@ export async function manageFundBond({
     logger,
   })
   const bondAccountAddress = bondAccountData.publicKey
+  assertBondConfig({
+    bondAccount: bondAccountAddress,
+    bondConfig: bondAccountData.account.data.config,
+    expectedConfig: config,
+  })
   config = bondAccountData.account.data.config
   const voteAccount = bondAccountData.account.data.voteAccount
   recordResolvedAccounts({

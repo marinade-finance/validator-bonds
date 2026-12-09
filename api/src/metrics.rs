@@ -109,14 +109,14 @@ pub async fn readyz(
 ) -> StatusCode {
     // Bounded so a stalled DB connection fails the probe fast instead of piling up handler tasks.
     let query = async {
-        context
-            .read()
-            .await
-            .psql_client
+        let pool = context.read().await.readiness_pool.clone();
+        let psql_client = pool.get().await.map_err(|error| error.to_string())?;
+        psql_client
             .simple_query("SELECT 1")
             .await
+            .map_err(|error| error.to_string())
     };
-    match tokio::time::timeout(std::time::Duration::from_secs(2), query).await {
+    match tokio::time::timeout(crate::context::READINESS_STATEMENT_TIMEOUT, query).await {
         Ok(Ok(_)) => StatusCode::OK,
         Ok(Err(err)) => {
             log::warn!("readyz DB connectivity check failed: {err}");

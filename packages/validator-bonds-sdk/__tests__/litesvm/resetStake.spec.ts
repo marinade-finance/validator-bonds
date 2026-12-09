@@ -10,6 +10,8 @@ import {
   Errors,
   resetStakeInstruction,
   bondsWithdrawerAuthority,
+  getConfig,
+  getRentExemptStake,
   settlementStakerAuthority,
 } from '../../src'
 import {
@@ -211,6 +213,101 @@ describe('Validator Bonds reset stake', () => {
     expect(meta.authorized.staker).toEqual(bondsAuth)
     expect(meta.authorized.withdrawer).toEqual(bondsAuth)
   })
+
+  it.each([
+    { below: 0, delegated: true },
+    { below: 1, delegated: false },
+  ])(
+    'reset deactivated stake $below lamports below the minimal size, delegated: $delegated',
+    async ({ below, delegated }) => {
+      const fakeSettlement = Keypair.generate().publicKey
+      const { minimumStakeLamports } = await getConfig(program, configAccount)
+      const minimalSize =
+        (await getRentExemptStake(provider)) + minimumStakeLamports.toNumber()
+      const { stakeAccount, staker, withdrawer } = await delegatedStakeAccount({
+        provider,
+        voteAccountToDelegate: voteAccount,
+        lamports: minimalSize,
+      })
+      await warpToNextEpoch(provider)
+      await provider.sendIx(
+        [staker],
+        StakeProgram.deactivate({
+          stakePubkey: stakeAccount,
+          authorizedPubkey: staker.publicKey,
+        }),
+      )
+      await warpToNextEpoch(provider)
+      if (below > 0) {
+        await provider.sendIx(
+          [withdrawer],
+          StakeProgram.withdraw({
+            stakePubkey: stakeAccount,
+            authorizedPubkey: withdrawer.publicKey,
+            toPubkey: provider.walletPubkey,
+            lamports: below,
+          }),
+        )
+      }
+      const [bondsAuth] = bondsWithdrawerAuthority(
+        configAccount,
+        program.programId,
+      )
+      await authorizeStakeAccount({
+        provider,
+        stakeAccount,
+        authority: withdrawer,
+        staker: settlementStakerAuthority(fakeSettlement, program.programId)[0],
+        withdrawer: bondsAuth,
+      })
+      const [before] = await getAndCheckStakeAccount(
+        provider,
+        stakeAccount,
+        StakeStates.Delegated,
+      )
+      assert(before.Stake)
+
+      const { instruction } = await resetStakeInstruction({
+        program,
+        configAccount,
+        stakeAccount,
+        voteAccount,
+        settlementAccount: fakeSettlement,
+      })
+      await provider.sendIx([], instruction)
+
+      const [after] = await getAndCheckStakeAccount(
+        provider,
+        stakeAccount,
+        StakeStates.Delegated,
+      )
+      assert(after.Stake)
+      expect(after.Stake.meta.authorized.staker).toEqual(bondsAuth)
+      expect(
+        (await provider.connection.getAccountInfo(stakeAccount))?.lamports,
+      ).toEqual(minimalSize - below)
+      const { delegation } = after.Stake.stake
+      expect({
+        voter: delegation.voterPubkey,
+        activationEpoch: delegation.activationEpoch.toString(),
+        deactivationEpoch: delegation.deactivationEpoch.toString(),
+      }).toEqual(
+        delegated
+          ? {
+              voter: voteAccount,
+              activationEpoch: (await currentEpoch(provider)).toString(),
+              deactivationEpoch: U64_MAX.toString(),
+            }
+          : {
+              voter: before.Stake.stake.delegation.voterPubkey,
+              activationEpoch:
+                before.Stake.stake.delegation.activationEpoch.toString(),
+              deactivationEpoch:
+                before.Stake.stake.delegation.deactivationEpoch.toString(),
+            },
+      )
+    },
+  )
 
   it('reset stake from non-existing vote account', async () => {
     const fakeSettlement = Keypair.generate().publicKey

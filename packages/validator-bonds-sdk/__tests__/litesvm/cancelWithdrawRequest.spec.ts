@@ -9,6 +9,11 @@ import { initLiteSvmTest } from './litesvm'
 import { Errors, cancelWithdrawRequestInstruction, getBond } from '../../src'
 import { getSecureRandomInt } from '../utils/helpers'
 import {
+  CLOSED_VOTE_VARIANTS,
+  createVoteAccount,
+  setVoteAccountVariant,
+} from '../utils/staking'
+import {
   executeCancelWithdrawRequestInstruction,
   executeInitBondInstruction,
   executeInitConfigInstruction,
@@ -277,4 +282,57 @@ describe('Validator Bonds cancel withdraw request', () => {
     )
     await assertNotExist(provider, withdrawRequestAccount)
   })
+
+  it.each(CLOSED_VOTE_VARIANTS)(
+    'bond authority cancels withdraw request with %s vote account',
+    async variant => {
+      const voteKeypair = Keypair.generate()
+      const { authorizedWithdrawer, validatorIdentity: identity } =
+        await createVoteAccount({ provider, voteAccount: voteKeypair })
+      const { bondAccount, bondAuthority: authority } =
+        await executeInitBondInstruction({
+          program,
+          provider,
+          configAccount,
+          voteAccount: voteKeypair.publicKey,
+          validatorIdentity: identity,
+        })
+      const { withdrawRequestAccount: requestAccount } =
+        await executeInitWithdrawRequestInstruction({
+          program,
+          provider,
+          bondAccount,
+          validatorIdentity: identity,
+        })
+      await setVoteAccountVariant({
+        provider,
+        voteAccount: voteKeypair,
+        authorizedWithdrawer,
+        variant,
+      })
+
+      const { instruction: identityIx } =
+        await cancelWithdrawRequestInstruction({
+          program,
+          withdrawRequestAccount: requestAccount,
+          bondAccount,
+          authority: identity,
+        })
+      try {
+        await provider.sendIx([identity], identityIx)
+        throw new Error('failure; expected wrong authority')
+      } catch (e) {
+        verifyError(e, Errors, 6002, 'Invalid authority')
+      }
+
+      const { instruction } = await cancelWithdrawRequestInstruction({
+        program,
+        withdrawRequestAccount: requestAccount,
+        bondAccount,
+        authority,
+      })
+      await provider.sendIx([authority], instruction)
+      await assertNotExist(provider, requestAccount)
+    },
+  )
 })

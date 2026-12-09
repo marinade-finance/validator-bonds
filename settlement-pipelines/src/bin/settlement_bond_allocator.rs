@@ -5,7 +5,7 @@ use settlement_common::revenue_expectation_meta::RevenueExpectationMetaCollectio
 use settlement_common::settlement_collection::SettlementCollection;
 use settlement_common::utils::{file_error, read_from_json_file, write_to_json_file};
 use settlement_pipelines::bond_allocator::{
-    allocate, AllocatorInput, BondsFile, DEFAULT_EXPOSURE_WARNING_BPS,
+    allocate, ensure_bonds_loaded, AllocatorInput, BondsFile, DEFAULT_EXPOSURE_WARNING_BPS,
 };
 use solana_sdk::pubkey::Pubkey;
 use std::collections::HashSet;
@@ -39,7 +39,7 @@ struct Args {
     #[arg(long, env)]
     output_report: String,
 
-    /// Warn when a validator's direct-staking obligation exceeds this share of its effective bond
+    /// Warn when a validator's direct-staking obligation exceeds this share of the bond amount it can be charged from
     #[arg(long, env, default_value_t = DEFAULT_EXPOSURE_WARNING_BPS, value_parser = clap::value_parser!(u64).range(1..=10_000))]
     exposure_warning_bps: u64,
 }
@@ -71,6 +71,12 @@ fn main() -> anyhow::Result<()> {
         institutional_bonds.bonds.len(),
         revenue_expectations.revenue_expectations.len()
     );
+
+    ensure_bonds_loaded(
+        &collection,
+        &bidding_bonds.bonds,
+        &institutional_bonds.bonds,
+    )?;
 
     let evaluated_vote_accounts: HashSet<Pubkey> = revenue_expectations
         .revenue_expectations
