@@ -161,7 +161,8 @@ impl World {
         }
     }
 
-    /// A violated invariant. Aborts the iteration (Trident prints the seed) unless named in `FUZZ_IGNORE`.
+    /// A violated invariant. Aborts the iteration unless named in `FUZZ_IGNORE`; Trident counts it and prints its
+    /// seed. Any other panic in harness code ends the whole run as a harness bug.
     pub fn flag(&self, key: &str, msg: impl AsRef<str>) {
         if self.ignore.contains(key) {
             return;
@@ -171,11 +172,21 @@ impl World {
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        // Trident only prints panics through its progress bar, which is hidden without a terminal
+        // printed as it happens; Trident lists invariant failures only once the run ends
         if !self.mutating || Self::is_generic_finding(&format!("[{key}]")) {
             eprintln!("FINDING [{key}] {one_line}");
         }
-        panic!("[{key}] {one_line}");
+        std::panic::panic_any(InvariantViolation(format!("[{key}] {one_line}")));
+    }
+
+    /// The message of a panic payload: an [`InvariantViolation`] raised by [`World::flag`], or a plain panic.
+    pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+        payload
+            .downcast_ref::<InvariantViolation>()
+            .map(|v| v.0.clone())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_default()
     }
 
     // ---- setup --------------------------------------------------------------------
@@ -485,7 +496,11 @@ impl World {
             }
         }
         let post = self.snapshot(t, &keys);
-        let (ok, code) = (res.is_success(), res.get_custom_error_code());
+        let code = match res.status() {
+            Err(TransactionError::InstructionError(_, InstructionError::Custom(c))) => Some(*c),
+            _ => None,
+        };
+        let ok = res.is_success();
         let logs = res.logs();
         if std::env::var("FUZZ_TRACE").is_ok() {
             eprintln!(
@@ -496,7 +511,7 @@ impl World {
             );
         }
 
-        if let Err(TransactionError::InstructionError(_, e)) = res.get_result() {
+        if let Err(TransactionError::InstructionError(_, e)) = res.status() {
             let bad = matches!(
                 e,
                 InstructionError::ProgramFailedToComplete
@@ -521,7 +536,7 @@ impl World {
             }
         }
 
-        let err = format!("{:?}", res.get_result());
+        let err = format!("{:?}", res.status());
         record(
             name,
             if ok {

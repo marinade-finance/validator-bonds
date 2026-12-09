@@ -1,4 +1,4 @@
-# Standalone workspace: trident-fuzz depends on solana-sdk 2.x, the program on 3.x.
+# Standalone workspace: trident-fuzz depends on solana-sdk 2.x, the program on 4.x.
 [workspace]
 
 [package]
@@ -9,7 +9,9 @@ publish = false
 description = "Trident instruction-level fuzz harness for the validator-bonds program"
 
 [dependencies]
-trident-fuzz = { version = "=0.12.0", features = ["stake", "vote"] }
+# 0.12.0 runs programs with every SVM feature off, so the `sol_get_sysvar` syscall the program calls since the
+# Solana 4.x crates is missing and every instruction reading a sysvar aborts; the 0.13 release candidate turns it on.
+trident-fuzz = { version = "=0.13.0-rc.4", features = ["stake", "vote"] }
 borsh = "1.5.3"
 sha2 = "0.10"
 serde_json = "1"

@@ -149,13 +149,8 @@ impl FuzzTest {
         }));
         w.mutating = false;
         if let Err(p) = r {
-            let msg = p
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                .unwrap_or_default();
             // per-action oracles assume unmodified instructions; only generic invariants may fail here
-            if World::is_generic_finding(&msg) {
+            if World::is_generic_finding(&World::panic_message(p.as_ref())) {
                 std::panic::resume_unwind(p);
             }
         }

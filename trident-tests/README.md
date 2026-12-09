@@ -1,8 +1,11 @@
 # Trident fuzz harness for the validator-bonds program
 
 Instruction-level fuzzing of the on-chain program with [Trident](https://github.com/Ackee-Blockchain/trident)
-(`trident-fuzz` 0.12.0). The harness is its own cargo workspace (Trident depends on `solana-sdk` 2.x, the program on
-3.x) and drives the compiled program (`.so`, SBPF v0) through Trident's SVM.
+(`trident-fuzz` 0.13.0-rc.4). The harness is its own cargo workspace (Trident depends on `solana-sdk` 2.x, the program
+on 4.x) and drives the compiled program (`.so`, SBPF v0) through Trident's SVM. Trident 0.12.0 cannot run the program:
+its SVM leaves every runtime feature off, so `sol_get_sysvar` (how the Solana 4.x crates read Clock and Rent) is not
+registered and every instruction that reads a sysvar aborts with `unsupported BPF instruction`. Move to 0.13.0 once
+it is released.
 
 - `src/ix.rs` instruction builders (account order from the IDL)
 - `src/state.rs` account decoders and stake / vote / Marinade fixture builders
@@ -31,17 +34,23 @@ cargo test --release                    # regression tests
 FUZZ_ITERATIONS=5000 FUZZ_CALLS=60 cargo run --release --bin fuzz
 ```
 
-Trident prints a failing iteration (invariant, seed) through a progress bar that is hidden without a terminal; wrap the
-run in `script -qec "<command>" /dev/null` when redirecting output. Replay a failure with the printed seed:
+The harness prints each finding (`FINDING [...]`) as it happens; Trident lists them again with their seeds when the run
+ends, with or without a terminal. Replay a failure with the printed seed:
 
 ```sh
 FUZZ_TRACE=1 TRIDENT_FUZZ_DEBUG=<seed> cargo run --release --bin fuzz
 ```
 
-Environment variables: `FUZZ_ITERATIONS`, `FUZZ_CALLS` (flow calls per iteration), `TRIDENT_WITH_EXIT_CODE=1` (exit
-code 99 on a finding), `FUZZ_TRACE=1` (print every transaction outcome), `FUZZ_STATS=<file>` (per-instruction outcome
-counts), `FUZZ_IGNORE=<key,key>` (skip named invariants), `FUZZ_FLAG_PANICS=1` (report program aborts as findings),
-`FUZZING_METRICS=1 FUZZING_JSON=<file>` (Trident metrics).
+Environment variables: `FUZZ_ITERATIONS`, `FUZZ_CALLS` (flow calls per iteration), `TRIDENT_EXIT_CODE_MODE=invariants`
+(exit code 99 on a finding; `all` also fails on any program abort, and the program has known aborts, such as overflow
+from admin config values near `u64::MAX`), `FUZZ_TRACE=1` (print every transaction outcome), `FUZZ_STATS=<file>`
+(per-instruction outcome counts), `FUZZ_IGNORE=<key,key>` (skip named invariants), `FUZZ_FLAG_PANICS=1` (report program
+aborts as findings), `FUZZING_METRICS=1 FUZZING_JSON=<file>` (Trident metrics; aborts show in the "Instruction
+Panicked" column).
+
+A finding is raised as Trident's `InvariantViolation`: Trident counts it, lists it with its seed when the run ends and
+keeps fuzzing. Any other panic in harness code (a failed `expect`, an `assert!`) is a harness bug and ends the run with
+exit code 1.
 
 ## What is checked
 
