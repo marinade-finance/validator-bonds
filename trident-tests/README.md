@@ -50,7 +50,8 @@ Panicked" column).
 
 A finding is raised as Trident's `InvariantViolation`: Trident counts it, lists it with its seed when the run ends and
 keeps fuzzing. Any other panic in harness code (a failed `expect`, an `assert!`) is a harness bug and ends the run with
-exit code 1.
+exit code 1. The `mutated` flow is the exception: its actions run on altered instructions their own checks do not
+model, so it keeps only the findings of the generic invariants and discards every other panic, harness panics included.
 
 ## What is checked
 
