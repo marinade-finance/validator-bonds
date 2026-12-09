@@ -34,6 +34,7 @@ All notable changes to this project will be documented in this file. See [standa
 ### Deployment
 
 - After the upgrade, remove the skip of deactivated stake accounts below the minimum stake size in `close-settlement` (`ResetAction::Reset`); the v2.3.0 `reset_stake` re-delegates them and fails with `InsufficientDelegation`
+- After the upgrade, remove the default `FUND_SETTLEMENT_REF` in `.buildkite/fund-settlements.yml`; until then the fund pipeline builds `fund-settlement` from the pre-v2.4.0 commit, as the new one panics the old program
 
 ## contract release v2.3.0 (2026-10-30)
 
