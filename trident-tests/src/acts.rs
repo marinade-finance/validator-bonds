@@ -1934,7 +1934,25 @@ impl World {
         if e.post.lamports(&addr) != 0 || e.post.lamports(&claims) != 0 {
             self.flag("close_not_closed", "settlement accounts not closed");
         }
-        let _ = (rc_pre, vi);
+        // the named rent collector gets both closed accounts, and the split rent refund when it is also the split collector
+        let split_refund = match st.split_rent_collector {
+            Some(_) if split_collector == rent_collector => st.split_rent_amount,
+            _ => 0,
+        };
+        let (stl_pre, claims_pre) = (e.pre.lamports(&addr), e.pre.lamports(&claims));
+        let rc_expected =
+            rc_pre as u128 + stl_pre as u128 + claims_pre as u128 + split_refund as u128;
+        let rc_post = e.post.lamports(&rent_collector);
+        if rc_post as u128 != rc_expected {
+            self.flag(
+                "close_cancel_rent_collector",
+                format!(
+                    "{name}: rent collector {rc_pre} -> {rc_post}, expected {rc_expected} \
+                     (settlement {stl_pre} + claims {claims_pre} + split refund {split_refund})"
+                ),
+            );
+        }
+        let _ = vi;
     }
 
     // ============================= stake ops ====================================

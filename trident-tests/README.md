@@ -59,10 +59,10 @@ included.
 
 After every transaction: failed transactions (including aborts) leave state untouched, lamports are conserved over the
 accounts of the instruction, program and stake accounts stay rent exempt, a paused config blocks everything except
-config administration and a settlement cancel by the pause authority, config and bond fields change only through their
-instructions, stake delegation never moves to another vote account, stake authorities change only through the expected
-instructions, stake funded to a live settlement keeps its lamports until claimed, settlement counters stay within
-`max_total_claim` / `max_merkle_nodes` and match the claim bitmap.
+config administration, claims upsizing and a settlement cancel by the pause authority, config and bond fields change
+only through their instructions, stake delegation never moves to another vote account, stake authorities change only
+through the expected instructions, stake funded to a live settlement keeps its lamports until claimed, settlement
+counters stay within `max_total_claim` / `max_merkle_nodes` and match the claim bitmap.
 
 Per instruction: privileged instructions succeed only for the right signer and valid state (config, bond, withdraw
 request, settlement, stake operations), a claim succeeds only for a leaf of the tree with a valid proof, only once, only
