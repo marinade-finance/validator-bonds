@@ -13,7 +13,7 @@ export const VALIDATOR_BONDS_NPM_URL =
   'https://registry.npmjs.org/@marinade.finance/validator-bonds-cli'
 
 launchCliProgram({
-  version: '3.1.0',
+  version: '3.2.0',
   installAdditionalOptions: program => {
     program.option(
       '--program-id <pubkey>',
