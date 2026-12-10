@@ -83,6 +83,11 @@ impl FuzzTest {
         self.world.act_fund_bond(&mut self.trident);
     }
 
+    #[flow(weight = 2)]
+    fn refund_bond_balance(&mut self) {
+        self.world.act_refund_bond_balance(&mut self.trident);
+    }
+
     #[flow(weight = 8)]
     fn withdraw(&mut self) {
         self.world.act_withdraw(&mut self.trident);
@@ -98,7 +103,7 @@ impl FuzzTest {
         self.world.act_fund_settlement(&mut self.trident, None);
     }
 
-    #[flow(weight = 16)]
+    #[flow(weight = 14)]
     fn claim(&mut self) {
         self.world.act_claim(&mut self.trident);
     }
@@ -127,7 +132,7 @@ impl FuzzTest {
     #[flow(weight = 10)]
     fn mutated(&mut self) {
         let (t, w) = (&mut self.trident, &mut self.world);
-        let which = t.random_from_range(0..14u32);
+        let which = t.random_from_range(0..15u32);
         w.mutating = true;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match which {
             0 => w.act_configure_config(t),
@@ -145,17 +150,15 @@ impl FuzzTest {
             10 => w.act_claim(t),
             11 => w.act_close_cancel(t),
             12 => w.act_stake_ops(t),
+            13 => w.act_refund_bond_balance(t),
             _ => w.act_upsize(t),
         }));
         w.mutating = false;
         if let Err(p) = r {
-            let msg = p
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                .unwrap_or_default();
             // per-action oracles assume unmodified instructions; only generic invariants may fail here
-            if World::is_generic_finding(&msg) {
+            if p.downcast_ref::<InvariantViolation>()
+                .is_some_and(|v| World::is_generic_finding(&v.0))
+            {
                 std::panic::resume_unwind(p);
             }
         }

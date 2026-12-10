@@ -306,3 +306,68 @@ fn paused_blocks_claims() {
     let from = settlement_stake(&mut t, &w, &s);
     assert_fails_with(&claim(&mut t, &mut w, &s, 0, from), PAUSED_CODE);
 }
+
+const NO_EXCESS_CODE: u32 = 6083;
+const WRONG_DELEGATION_CODE: u32 = 6020;
+const WRONG_WITHDRAWER_CODE: u32 = 6012;
+
+/// Adds `lamports` to the bond account of vote account `vi`, as a stray transfer would.
+fn send_to_bond(t: &mut Trident, w: &World, vi: usize, lamports: u64) {
+    let bond = w.votes[vi].bond;
+    let mut acc = t.get_account(&bond);
+    acc.set_lamports(acc.lamports() + lamports);
+    t.set_account_custom(&bond, &acc);
+}
+
+/// refund_bond_balance moves exactly the lamports above rent exempt onto the funded stake, and nothing more.
+#[test]
+fn refund_bond_balance_moves_exactly_the_excess() {
+    let (mut t, mut w) = env();
+    let stake = funded_stake(&mut t, &mut w, 10 * SOL);
+    let bond = w.votes[0].bond;
+    let refund = refund_bond_balance(w.config, bond, stake);
+    assert_fails_with(
+        &w.exec(&mut t, "refund_bond_balance", refund.clone()),
+        NO_EXCESS_CODE,
+    );
+
+    let (bond_rent, stake_before) = (
+        t.get_account(&bond).lamports(),
+        t.get_account(&stake).lamports(),
+    );
+    let stray = 3 * SOL + 7;
+    send_to_bond(&mut t, &w, 0, stray);
+    let e = w.exec(&mut t, "refund_bond_balance", refund.clone());
+    assert!(e.ok, "{} {}", e.err, e.logs);
+    assert_eq!(t.get_account(&bond).lamports(), bond_rent);
+    assert_eq!(t.get_account(&stake).lamports(), stake_before + stray);
+    assert_fails_with(
+        &w.exec(&mut t, "refund_bond_balance", refund),
+        NO_EXCESS_CODE,
+    );
+}
+
+/// The excess goes only to a stake the bonds authority holds for this bond.
+#[test]
+fn refund_bond_balance_needs_a_stake_funded_to_the_bond() {
+    let (mut t, mut w) = env();
+    send_to_bond(&mut t, &w, 0, SOL);
+    let bond = w.votes[0].bond;
+    let other_bond = w
+        .ensure_funded_stake(&mut t, 1, 10 * SOL)
+        .expect("fund_bond");
+    let e = w.exec(
+        &mut t,
+        "refund_bond_balance",
+        refund_bond_balance(w.config, bond, other_bond),
+    );
+    assert_fails_with(&e, WRONG_DELEGATION_CODE);
+    let owner = t.random_pubkey();
+    let not_funded = w.new_owned_stake(&mut t, Some(0), owner, 10 * SOL, Activation::Active);
+    let e = w.exec(
+        &mut t,
+        "refund_bond_balance",
+        refund_bond_balance(w.config, bond, not_funded),
+    );
+    assert_fails_with(&e, WRONG_WITHDRAWER_CODE);
+}

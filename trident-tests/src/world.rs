@@ -161,7 +161,7 @@ impl World {
         }
     }
 
-    /// A violated invariant. Aborts the iteration (Trident prints the seed) unless named in `FUZZ_IGNORE`.
+    /// A violated invariant: raises Trident's `InvariantViolation` unless the key is in `FUZZ_IGNORE`.
     pub fn flag(&self, key: &str, msg: impl AsRef<str>) {
         if self.ignore.contains(key) {
             return;
@@ -171,11 +171,11 @@ impl World {
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        // Trident only prints panics through its progress bar, which is hidden without a terminal
+        // printed as it happens; Trident lists invariant failures only once the run ends
         if !self.mutating || Self::is_generic_finding(&format!("[{key}]")) {
             eprintln!("FINDING [{key}] {one_line}");
         }
-        panic!("[{key}] {one_line}");
+        std::panic::panic_any(InvariantViolation(format!("[{key}] {one_line}")));
     }
 
     // ---- setup --------------------------------------------------------------------
@@ -485,7 +485,11 @@ impl World {
             }
         }
         let post = self.snapshot(t, &keys);
-        let (ok, code) = (res.is_success(), res.get_custom_error_code());
+        let code = match res.status() {
+            Err(TransactionError::InstructionError(_, InstructionError::Custom(c))) => Some(*c),
+            _ => None,
+        };
+        let ok = res.is_success();
         let logs = res.logs();
         if std::env::var("FUZZ_TRACE").is_ok() {
             eprintln!(
@@ -496,7 +500,7 @@ impl World {
             );
         }
 
-        if let Err(TransactionError::InstructionError(_, e)) = res.get_result() {
+        if let Err(TransactionError::InstructionError(_, e)) = res.status() {
             let bad = matches!(
                 e,
                 InstructionError::ProgramFailedToComplete
@@ -521,7 +525,7 @@ impl World {
             }
         }
 
-        let err = format!("{:?}", res.get_result());
+        let err = format!("{:?}", res.status());
         record(
             name,
             if ok {
@@ -644,7 +648,7 @@ impl World {
             );
         }
 
-        // paused config blocks everything except config administration and claims-account upsizing
+        // paused config blocks everything except config administration, claims upsizing and pause-authority cancels
         let allowed_while_paused = [
             "init_config",
             "configure_config",
@@ -652,8 +656,11 @@ impl World {
             "emergency_resume",
             "upsize_settlement_claims",
         ];
+        // cancel_settlement signer is account 4 (see ix::close_like)
+        let pause_cancel =
+            |c: &Config| name == "cancel_settlement" && ix_keys.get(4) == Some(&c.pause_authority);
         if let Some(c) = &e.cfg_pre {
-            if c.paused && !allowed_while_paused.contains(&name) {
+            if c.paused && !allowed_while_paused.contains(&name) && !pause_cancel(c) {
                 self.flag(
                     "paused_not_blocking",
                     format!("{name} succeeded while config is paused"),

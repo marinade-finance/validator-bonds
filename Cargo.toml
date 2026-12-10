@@ -11,7 +11,7 @@ members = [
     "settlement-distributions/institutional-distribution",
     "settlement-distributions/merkle-generator"
 ]
-# separate workspace: trident-fuzz needs solana-sdk 2.x, the program uses 3.x
+# separate workspace: trident-fuzz needs solana-sdk 2.x, the program uses 4.x
 exclude = ["trident-tests"]
 resolver = "2"
 

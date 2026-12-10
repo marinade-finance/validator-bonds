@@ -75,10 +75,10 @@ jobs:
         env:
           FUZZ_ITERATIONS: ${{ inputs.iterations || '20000' }}
           FUZZ_CALLS: ${{ inputs.calls || '60' }}
-          TRIDENT_WITH_EXIT_CODE: '1'
+          # exit 99 only on a harness finding, not on the known program aborts (trident-tests/README.md)
+          TRIDENT_EXIT_CODE_MODE: invariants
           FUZZING_METRICS: '1'
           FUZZING_JSON: ${{ runner.temp }}/fuzz-metrics.json
         run: |
           cargo build --release --bin fuzz
-          # Trident prints failures (with the replay seed) through a progress bar that needs a terminal
-          script -qec "./target/release/fuzz" /dev/null
+          ./target/release/fuzz

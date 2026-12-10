@@ -413,6 +413,24 @@ pub fn fund_bond(
     )
 }
 
+/// Permissionless: sweeps the bond account's lamports above rent exempt onto a stake funded to the bond.
+pub fn refund_bond_balance(config: Pubkey, bond: Pubkey, stake: Pubkey) -> Instruction {
+    build(
+        "refund_bond_balance",
+        &(),
+        vec![
+            ro(config),
+            w(bond),
+            ro(bonds_authority(&config)),
+            w(stake),
+            ro(CLOCK),
+            ro(STAKE_HISTORY),
+            ro(RENT),
+        ],
+        true,
+    )
+}
+
 pub fn init_withdraw_request(
     config: Pubkey,
     bond: Pubkey,
