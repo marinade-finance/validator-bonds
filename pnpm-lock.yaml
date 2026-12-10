@@ -16,24 +16,18 @@ importers:
       '@jest/globals':
         specifier: 29.7.0
         version: 29.7.0(supports-color@8.1.1)
-      '@ledgerhq/errors':
-        specifier: ^6.37.0
-        version: 6.37.0
       '@ledgerhq/hw-app-solana':
         specifier: ^7.13.0
         version: 7.13.0
-      '@ledgerhq/hw-transport-node-hid-noevents':
-        specifier: ^6.36.0
-        version: 6.36.0
       '@marinade.finance/eslint-config':
         specifier: 1.5.0
         version: 1.5.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(prettier@3.10.1)(supports-color@8.1.1)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/web3js-1x-testing':
-        specifier: 5.12.2
-        version: 5.12.2(@jest/globals@29.7.0(supports-color@8.1.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@jest/globals@29.7.0(supports-color@8.1.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)
       '@types/bn.js':
         specifier: 5.2.0
         version: 5.2.0
@@ -89,8 +83,8 @@ importers:
   packages/bonds-eventing:
     dependencies:
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/ds-sam-sdk':
         specifier: 0.6.11
         version: 0.6.11(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -98,8 +92,8 @@ importers:
         specifier: 1.0.7
         version: 1.0.7
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/validator-bonds-sdk':
         specifier: workspace:*
         version: link:../validator-bonds-sdk
@@ -137,30 +131,27 @@ importers:
       '@coral-xyz/anchor':
         specifier: npm:@anchor-lang/core@^1.2.1
         version: '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
-      '@ledgerhq/errors':
-        specifier: 6.37.0
-        version: 6.37.0
       '@ledgerhq/hw-app-solana':
         specifier: 7.13.0
         version: 7.13.0
-      '@ledgerhq/hw-transport-node-hid-noevents':
-        specifier: 6.36.0
-        version: 6.36.0
       '@marinade.finance/anchor-common':
-        specifier: 5.12.2
-        version: 5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
-      '@marinade.finance/ledger-utils':
-        specifier: 3.2.1
-        version: 3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
+      '@marinade.finance/ledger-hid-transport':
+        specifier: 1.0.0
+        version: 1.0.0
       '@marinade.finance/notifications-ts-subscription-client':
         specifier: 1.0.4
         version: 1.0.4
+      '@marinade.finance/solana-hw-wallet':
+        specifier: 1.1.0
+        version: 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/validator-bonds-cli-core':
         specifier: workspace:*
         version: link:../validator-bonds-cli-core
@@ -168,8 +159,14 @@ importers:
         specifier: workspace:*
         version: link:../validator-bonds-sdk
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+      '@marinade.finance/web3js-kit':
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/ts-common@6.0.0)(@solana/accounts@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/addresses@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/codecs@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/keys@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/offchain-messages@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc-types@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/signers@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/transactions@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(class-validator@0.15.1)
+      '@solana/keys':
+        specifier: 8.6.0
+        version: 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -179,6 +176,12 @@ importers:
       bs58:
         specifier: 6.0.0
         version: 6.0.0
+      class-transformer:
+        specifier: 0.5.1
+        version: 0.5.1
+      class-validator:
+        specifier: 0.15.1
+        version: 0.15.1
       commander:
         specifier: 14.0.3
         version: 14.0.3
@@ -217,39 +220,42 @@ importers:
       '@coral-xyz/anchor':
         specifier: npm:@anchor-lang/core@^1.2.1
         version: '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
-      '@ledgerhq/errors':
-        specifier: 6.37.0
-        version: 6.37.0
       '@ledgerhq/hw-app-solana':
         specifier: 7.13.0
         version: 7.13.0
-      '@ledgerhq/hw-transport-node-hid-noevents':
-        specifier: 6.36.0
-        version: 6.36.0
       '@marinade.finance/anchor-common':
-        specifier: 5.12.2
-        version: 5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
         version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
-      '@marinade.finance/ledger-utils':
-        specifier: 3.2.1
-        version: 3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@marinade.finance/ledger-hid-transport':
+        specifier: 1.0.0
+        version: 1.0.0
       '@marinade.finance/notifications-ts-subscription-client':
         specifier: 1.0.4
         version: 1.0.4
+      '@marinade.finance/solana-hw-wallet':
+        specifier: 1.1.0
+        version: 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/validator-bonds-sdk':
         specifier: workspace:*
         version: link:../validator-bonds-sdk
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+      '@marinade.finance/web3js-kit':
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/ts-common@6.0.0)(@solana/accounts@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/addresses@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/codecs@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/keys@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/offchain-messages@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc-types@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/signers@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/transactions@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(class-validator@0.15.1)
+      '@solana/keys':
+        specifier: 8.6.0
+        version: 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -292,30 +298,27 @@ importers:
       '@coral-xyz/anchor':
         specifier: npm:@anchor-lang/core@^1.2.1
         version: '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
-      '@ledgerhq/errors':
-        specifier: 6.37.0
-        version: 6.37.0
       '@ledgerhq/hw-app-solana':
         specifier: 7.13.0
         version: 7.13.0
-      '@ledgerhq/hw-transport-node-hid-noevents':
-        specifier: 6.36.0
-        version: 6.36.0
       '@marinade.finance/anchor-common':
-        specifier: 5.12.2
-        version: 5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
-      '@marinade.finance/ledger-utils':
-        specifier: 3.2.1
-        version: 3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
+      '@marinade.finance/ledger-hid-transport':
+        specifier: 1.0.0
+        version: 1.0.0
       '@marinade.finance/notifications-ts-subscription-client':
         specifier: 1.0.4
         version: 1.0.4
+      '@marinade.finance/solana-hw-wallet':
+        specifier: 1.1.0
+        version: 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/validator-bonds-cli-core':
         specifier: workspace:*
         version: link:../validator-bonds-cli-core
@@ -323,8 +326,14 @@ importers:
         specifier: workspace:*
         version: link:../validator-bonds-sdk
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+      '@marinade.finance/web3js-kit':
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/ts-common@6.0.0)(@solana/accounts@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/addresses@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/codecs@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/keys@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/offchain-messages@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc-types@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/signers@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/transactions@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(class-validator@0.15.1)
+      '@solana/keys':
+        specifier: 8.6.0
+        version: 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -334,6 +343,12 @@ importers:
       bs58:
         specifier: 6.0.0
         version: 6.0.0
+      class-transformer:
+        specifier: 0.5.1
+        version: 0.5.1
+      class-validator:
+        specifier: 0.15.1
+        version: 0.15.1
       commander:
         specifier: 14.0.3
         version: 14.0.3
@@ -376,14 +391,14 @@ importers:
   packages/validator-bonds-sanity-check:
     dependencies:
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -425,17 +440,17 @@ importers:
         specifier: npm:@anchor-lang/core@^1.2.1
         version: '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
       '@marinade.finance/anchor-common':
-        specifier: 5.12.2
-        version: 5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
       '@marinade.finance/marinade-ts-sdk':
         specifier: 6.1.0
         version: 6.1.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
       '@metaplex-foundation/mpl-token-metadata':
         specifier: 3.4.0
         version: 3.4.0(@metaplex-foundation/umi@0.9.2)
@@ -485,26 +500,26 @@ importers:
         specifier: npm:@anchor-lang/core@^1.2.1
         version: '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
       '@marinade.finance/anchor-common':
-        specifier: 5.12.2
-        version: 5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
+        specifier: 6.0.0
+        version: 6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)
       '@marinade.finance/cli-common':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
         version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
-      '@marinade.finance/ledger-utils':
-        specifier: 3.2.1
-        version: 3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@marinade.finance/solana-hw-wallet':
+        specifier: 1.1.0
+        version: 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       '@marinade.finance/ts-common':
-        specifier: 5.12.2
-        version: 5.12.2
+        specifier: 6.0.0
+        version: 6.0.0
       '@marinade.finance/validator-bonds-sdk':
         specifier: workspace:*
         version: link:../packages/validator-bonds-sdk
       '@marinade.finance/web3js-1x':
-        specifier: 5.12.2
-        version: 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+        specifier: 6.0.0
+        version: 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -1220,54 +1235,49 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
-  '@ledgerhq/devices@8.16.0':
-    resolution: {integrity: sha512-brXLPzkvGM3D5YNsWQ25P5G4SmWdSNBed9W8wKoOIRLGdRfvE+bg9mzFty0iZ+aRLBkLoXwX7xKIL9zUi6LBKQ==}
-
   '@ledgerhq/devices@8.18.1':
     resolution: {integrity: sha512-mOoW1neiE9/G+zbHbTkfRtYh7SHTUzxqVyCy4jMh2br/cBD56b6mFrQrj5xUXX6AYaw7yP1i/Wy/bGaHoBQkdA==}
 
-  '@ledgerhq/errors@6.37.0':
-    resolution: {integrity: sha512-T5yiKI5UX7ugeocdTF3TUsCIN2BH41Bio4ZeN410YFjFOf3es08n/5JyMzzKwzRgP0blG3HfBf7s7vJKqCSAeg==}
-    deprecated: This package is no longer maintained and will not receive updates. Published versions remain available.
+  '@ledgerhq/devices@8.19.1':
+    resolution: {integrity: sha512-GFkYlErTND7GKp+R07NB/oZoHxNX+Ug3Yfa+Fs3LEazgEETFcUbvhb4WrinvS0tV9totU+46fs2mkYt6bJ7Lxw==}
 
   '@ledgerhq/hw-app-solana@7.13.0':
     resolution: {integrity: sha512-J5af5XRtAVStk8srRZHK4XayV9S9AJ7dkc354fj6NmSTtXP8Cjk831pUcMRvHENsMTkCiwIJK1bJjrzPNjMDJQ==}
 
-  '@ledgerhq/hw-transport-node-hid-noevents@6.36.0':
-    resolution: {integrity: sha512-hsqybDCDtpNWeWVY2b/emrsFDqVfc3Rkv4+2b6h5ubPGsKWFd+7t0u6oy0sJEl5v6C+V/uxl03shBjWEcSoxgw==}
-    deprecated: This package is no longer maintained. Use @ledgerhq/device-transport-kit-node-hid instead.
-
-  '@ledgerhq/hw-transport@6.35.5':
-    resolution: {integrity: sha512-P4+wtLewLWgxPtIb90h5kjpzXVlC6f4IBQBmvowVFkInvZt34ffXkX7wa5KfMzu4l3cqCcpNSqtPSCMp+0vuqg==}
-
   '@ledgerhq/hw-transport@6.36.1':
     resolution: {integrity: sha512-glmZmmqrC/M9CWGJQvkiNP7piKquH3oySyymA8s7TBkejyuZezDq44phk8njhkWzhntOCADKrEp36mWcwYeIFQ==}
+
+  '@ledgerhq/hw-transport@6.37.1':
+    resolution: {integrity: sha512-f54NqeYLhRxcaGXmxu0uRpdZ5tcRywuVl85AU5v2Z0fhllio4n0K1zID4AMk68PSiYBKd1o9zEDuj8XzWFYpxg==}
 
   '@ledgerhq/logs@6.19.0':
     resolution: {integrity: sha512-kmWj18C7eTtuytdaWygzVrQm9EoD4YWuYnd/kY8stVBBAzRdJzrGlm013ijQF6I/kGLKlGY7JKmll6j32KGpfQ==}
 
-  '@marinade.finance/anchor-common@5.12.2':
-    resolution: {integrity: sha512-nnDQYezyH0MaFS0rM2iQbAFQFRAwTil6RN7K/9AqxxuRQuRUoY09nIjTo52Y556z7AwFxdAIPgY+MPmthjP6IQ==}
+  '@ledgerhq/logs@6.20.0':
+    resolution: {integrity: sha512-Pp+s24tGEGR3ANA+qQM50vlAUH/SmAaxkpCw0pmYYUa/fcGggko+7c1+RvgpjA6PhB3XPKTmu9vQdVrROJXjuw==}
+
+  '@marinade.finance/anchor-common@6.0.0':
+    resolution: {integrity: sha512-bWo8Ud0ZBhsymsn7uzxKqFWz5jKUTrH1dvN2Dlc/8rIjxo7VxkX+vm57Cc5aHyrlkc10deUgeGGsOdAhmqU6uw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@anza-xyz/solana-rpc-get-stake-activation': '>=1.0.1'
       '@coral-xyz/anchor': ^0.29.0 || ^0.30.1 || ^0.31.0 || ^0.32.0 || ^1.2.1
-      '@marinade.finance/ts-common': 5.12.2
-      '@marinade.finance/web3js-1x': 5.12.2
+      '@marinade.finance/ts-common': 6.0.0
+      '@marinade.finance/web3js-1x': 6.0.0
       '@solana/web3.js': ^1.99.0
       bn.js: ^5.2.2
 
-  '@marinade.finance/cli-common@5.12.2':
-    resolution: {integrity: sha512-6pELfjNDKBF6zg+A5subhB853QM9LGRWYG6cA4xW55DOGKxwdYfEZSw9OD69OiNwtVTEN5Wc1DpmczMLGaS8zg==}
+  '@marinade.finance/cli-common@6.0.0':
+    resolution: {integrity: sha512-zSRrqpergdmNeEme4yu4BHTwZLSJntzYuUkCQpPUwyia3duVWHaCbkEQBognTbgJnAF9Gt9Y5CPufC10i9T2Fw==}
     engines: {node: '>=16'}
     peerDependencies:
-      '@marinade.finance/config-common': 5.12.2
-      '@marinade.finance/ts-common': 5.12.2
+      '@marinade.finance/config-common': 6.0.0
+      '@marinade.finance/ts-common': 6.0.0
       class-transformer: ^0.5.1
       class-validator: ^0.14.0 || ^0.15.0
 
-  '@marinade.finance/config-common@5.12.2':
-    resolution: {integrity: sha512-D1svuft8jwA+pJ7FaUaWSp6T3KojDKuPCdRZsqQbeqtnpDbuZMrMxPygT2AkF51YA2UsNsHpF4X1RnIKnPDOeA==}
+  '@marinade.finance/config-common@6.0.0':
+    resolution: {integrity: sha512-po/TG9QPaPYwuPgXZ5Z2OQqYkO7mmWuX5W9e0rXhwHpK6iJEN1y5gVR61n1p+/xDLq4ZmcE+e0ztHwlY6GlguQ==}
     peerDependencies:
       class-transformer: ^0.5.1
       class-validator: ^0.14.0 || ^0.15.0
@@ -1294,11 +1304,8 @@ packages:
       jest-mock: ^29 || ^30
       spawn-with-mocks: ^1.0.2
 
-  '@marinade.finance/ledger-utils@3.2.1':
-    resolution: {integrity: sha512-bZEvv6MM72RCs9dZLiLUQEzABs0yV63d5hd0bXv5ISy6z7V5HIjNGMF8zU+gnbnuYLyxrwebsSp6UigBJT0Aig==}
-    peerDependencies:
-      '@marinade.finance/ts-common': ^4.2.0
-      '@solana/web3.js': ^1.98.4
+  '@marinade.finance/ledger-hid-transport@1.0.0':
+    resolution: {integrity: sha512-v/C/JA96Ejipcg08PAniaKBoDx31S4Mq08YAn2JeEYldacG7EdbLnoLjRUJd3uQTxrRq/J1yJUcTCO441X1GFQ==}
 
   '@marinade.finance/marinade-ts-sdk@6.1.0':
     resolution: {integrity: sha512-A87KNY8oLjEav1P7BPgFppNup0RkVN5ciPGQsDhurM04UdLfN9DrBN26IRHVpaQBneAbdA9c+mdfEsap6E3MZw==}
@@ -1321,12 +1328,37 @@ packages:
     resolution: {integrity: sha512-Kmu2ayuDfXnYu5nxmN/nDNbVFmKT0XxHg3rojYoWwLSrXS07IuLGEtrDubcSPgrlU9jfmz0dfUuH7BlgA4OYYw==}
     engines: {node: '>=20.0.0'}
 
+  '@marinade.finance/solana-hw-wallet@1.1.0':
+    resolution: {integrity: sha512-LeyqPQ3+VbOqhVBzB/Gsmx2NZ4pQNaN2kIZu5kCatXEOizbEtlBtiPxvBuzC4fnCf+CiMqUx68IMw9DryyBZhA==}
+    peerDependencies:
+      '@ledgerhq/hw-app-solana': ^7.12.0
+      '@marinade.finance/ledger-hid-transport': ^1.0.0
+      '@marinade.finance/ts-common': ^5.12.2 || ^6.0.0
+      '@solana/web3.js': ^1.99.0 || ^3.1.0
+      '@trezor/connect': ^10.0.1
+      '@trezor/transport': ^10.0.1
+    peerDependenciesMeta:
+      '@ledgerhq/hw-app-solana':
+        optional: true
+      '@marinade.finance/ledger-hid-transport':
+        optional: true
+      '@solana/web3.js':
+        optional: true
+      '@trezor/connect':
+        optional: true
+      '@trezor/transport':
+        optional: true
+
   '@marinade.finance/ts-common@5.12.2':
     resolution: {integrity: sha512-d1jMysP9QP6/kvxNQL6zSFG4MOSjapzxHk1EaYVkSHeKZPufmpEHlsssy1NFavGmH7CoJqQiSMBJm9pKLpodBg==}
     engines: {node: '>=14'}
 
-  '@marinade.finance/web3js-1x-testing@5.12.2':
-    resolution: {integrity: sha512-ijWYiPbeAVRJGHSCpG6nLXgG1ZpVV4FevbHE7GGggnms5TzhlO0KedGvnesU9AVUrm0PRR2Xw+FRVP7z5OUAqA==}
+  '@marinade.finance/ts-common@6.0.0':
+    resolution: {integrity: sha512-OSIO2D+tu/cKdxjQu80vM1aZ90tln8iQMb8BNs1JBaXQKZUUgo4uKJz7pc92OFBzipzKWVXJNFESLcfrbF1QmQ==}
+    engines: {node: '>=14'}
+
+  '@marinade.finance/web3js-1x-testing@6.0.0':
+    resolution: {integrity: sha512-JF7MjfKN9wIv8iE5ie4XUC7ovsvvh9Efn+osURSD0nNZ6hwkmsc9QSHHuAX+hQfM3Btd5+5Vd94ISxip31GEyA==}
     engines: {node: '>=20'}
     peerDependencies:
       '@jest/globals': ^29 || ^30
@@ -1334,12 +1366,12 @@ packages:
       '@types/bn.js': ^5.2.0
       bn.js: ^5.2.2
 
-  '@marinade.finance/web3js-1x@5.12.2':
-    resolution: {integrity: sha512-YLRtDsyyLuLtE7n8Yaa9eKEUBi8x2VyC5tMXZNgXHsrR0OmfmZVXW8EaRdO9W6xHcPuDWZ5mPnz1G8z6dE5bhA==}
+  '@marinade.finance/web3js-1x@6.0.0':
+    resolution: {integrity: sha512-omuOz0RZQVjxSxkXV8eG7aIgjkHx7TD4DWeXncPFCTHfVx9IotpL3EB3vMDeow5nwQNNgEadfNgTBVJ4mwJK5A==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@marinade.finance/ledger-utils': ^3.2.0
-      '@marinade.finance/ts-common': 5.12.2
+      '@marinade.finance/solana-hw-wallet': ^1.1.0
+      '@marinade.finance/ts-common': 6.0.0
       '@solana/buffer-layout': ^4.0.1
       '@solana/web3.js': ^1.99.0
       '@types/bn.js': ^5.2.0
@@ -1347,6 +1379,25 @@ packages:
       borsh: ~0.7.0
       bs58: ^6.0.0
       class-validator: ^0.14.0 || ^0.15.0
+
+  '@marinade.finance/web3js-kit@6.0.0':
+    resolution: {integrity: sha512-EEF6fyJiM8wn0qRv6rhgPhATU6HrxvSUsFP8tqwPjG4ScfFMwFcgr3ySGLhJjp9ZaWGuiSiNFU+ZWxRxFKrXhw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@marinade.finance/ts-common': 6.0.0
+      '@solana/accounts': '>=6.0.0'
+      '@solana/addresses': '>=6.0.0'
+      '@solana/codecs': '>=6.0.0'
+      '@solana/keys': '>=6.0.0'
+      '@solana/offchain-messages': '>=6.0.0'
+      '@solana/rpc': '>=6.0.0'
+      '@solana/rpc-types': '>=6.0.0'
+      '@solana/signers': '>=6.0.0'
+      '@solana/transactions': '>=6.0.0'
+      class-validator: ^0.14.0 || ^0.15.0
+    peerDependenciesMeta:
+      class-validator:
+        optional: true
 
   '@metaplex-foundation/mpl-token-metadata@3.4.0':
     resolution: {integrity: sha512-AxBAYCK73JWxY3g9//z/C9krkR0t1orXZDknUPS4+GjwGH2vgPfsk04yfZ31Htka2AdS9YE/3wH7sMUBHKn9Rg==}
@@ -1550,15 +1601,6 @@ packages:
       typescript:
         optional: true
 
-  '@solana/addresses@6.9.0':
-    resolution: {integrity: sha512-tWnG2L6lo/ZhcMT019F3myDsH87MM8EZbTO0cgwgvVPlEdIGblROFF3tGVrb7FVCOlbPI0ONCFyPbnrmR58LsA==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@solana/addresses@8.5.0':
     resolution: {integrity: sha512-LwTrDbDSJBng9y0vwiKqb/kSS9daspTGrSYoZPafeMWpAlpmutdD1KXPDHVTa4Xz00hcAfOJXYxRXX5VAoiOag==}
     engines: {node: '>=20.18.0'}
@@ -1570,15 +1612,6 @@ packages:
 
   '@solana/addresses@8.6.0':
     resolution: {integrity: sha512-V30spa+zKsY7i4elEEOZQB/1xpRc0CzbSypI/yTZwj/Bg1o09T6A+pflMDTBoIWH3sglmigdK1jApEOOA7Bypg==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@solana/assertions@6.9.0':
-    resolution: {integrity: sha512-FjWWD6e0in+HFsHMvU2zKCbyPfKtDW6iGXZZ9+Qg1QUYpO1AEObsya3F7hb9RkZKUueK4WwWAQnIuvEUp3A1uA==}
     engines: {node: '>=20.18.0'}
     peerDependencies:
       typescript: '>=5.4.0'
@@ -1626,15 +1659,6 @@ packages:
       typescript:
         optional: true
 
-  '@solana/codecs-core@6.9.0':
-    resolution: {integrity: sha512-F2BmLecG/1nTtnjyD509NsEc254pxJKa2bpvotymv1lL1WfEn3zchcZ9SMIiLyL4G6J8b9F3OKIq2YSZho2AOQ==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@solana/codecs-core@8.5.0':
     resolution: {integrity: sha512-ou38qNrf9XOzCWsu/I4sTzRmnrKqhblwMVvpXwXPKAAUZwkSAKQXonwgZFY68I5HK6nkfq1NLWfZFmTEIZYLiw==}
     engines: {node: '>=20.18.0'}
@@ -1657,15 +1681,6 @@ packages:
     resolution: {integrity: sha512-rinCv0RrAVJ9rE/rmaibWJQxMwC5lSaORSZuwjopSUE6T0nb/MVg6Z1siNCXhh/HFTOg0l8bNvZHgBcN/yvXog==}
     peerDependencies:
       typescript: '>=5'
-
-  '@solana/codecs-data-structures@6.9.0':
-    resolution: {integrity: sha512-f7GYtiHafvJDhqiwzUUSr/6AYSK4DCw6quPmA80NZGtkNiFa+g6LoJy2wbC0wp2dxvCwNpxf6x3ILCYRutAvvg==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
 
   '@solana/codecs-data-structures@8.5.0':
     resolution: {integrity: sha512-CnnNriyltkgxZAKgAJoVRsRnrtdW4KCX37BUoIsquCM+AgSvhSbxaZNz0iaHjGOX7o1Z4s6+j7nAUgad0N/w5A==}
@@ -1699,15 +1714,6 @@ packages:
       typescript:
         optional: true
 
-  '@solana/codecs-numbers@6.9.0':
-    resolution: {integrity: sha512-XMI0FOHV2h7yPAllxWCX8z+J1msidNjXzN1mRjH5KR6C+vfzyKa2xWHve0bNSV/bjVAhqqhc7dQCpBKuF4+ScQ==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@solana/codecs-numbers@8.5.0':
     resolution: {integrity: sha512-6Vtf52rHzjf98ykejn9bNGMaQ2k1f4UMIa+BGMbBy4mIRQ5ggdI5oCAb3sZPfJcel2JQHwDlsLHCYdpqC+n6Mg==}
     engines: {node: '>=20.18.0'}
@@ -1731,18 +1737,6 @@ packages:
     peerDependencies:
       fastestsmallesttextencoderdecoder: ^1.0.22
       typescript: '>=5'
-
-  '@solana/codecs-strings@6.9.0':
-    resolution: {integrity: sha512-PTqYQxMsmdfEEq29bV1AnALD4FjFEsSxOj1fYNqooOSTEQEpUoYEQtsd55/kBsnIKltXbvYwXYXBusm19n1sQA==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      fastestsmallesttextencoderdecoder: ^1.0.22
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      fastestsmallesttextencoderdecoder:
-        optional: true
-      typescript:
-        optional: true
 
   '@solana/codecs-strings@8.5.0':
     resolution: {integrity: sha512-9lCSCUVkbPLb1o9PLDsaOatdVgrUqqWMrAqJvZPyyuvrC5++wPuKRIGq+5iU3lICY+AwWxrzVyiwdu4xaZVCiw==}
@@ -1803,16 +1797,6 @@ packages:
     hasBin: true
     peerDependencies:
       typescript: ^5.0.0
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@solana/errors@6.9.0':
-    resolution: {integrity: sha512-7i+b07KMnkbHvFlz7uWade3jvyc22UmVm8o9taxPK8YV3JNM/NkS8oQFvMac2MIaLPAlEs7I8MHyVLUal1yY4g==}
-    engines: {node: '>=20.18.0'}
-    hasBin: true
-    peerDependencies:
-      typescript: '>=5.4.0'
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -1927,15 +1911,6 @@ packages:
       typescript:
         optional: true
 
-  '@solana/keys@6.9.0':
-    resolution: {integrity: sha512-1g2QARiqSjNqT0EIqLDLQ5vRm7hCsbqgFwFAp5GsMV/8BTYT8s1Ct2wLHDZiJ4eAX6beTHVf8LbOBfVejtn3oQ==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@solana/keys@8.5.0':
     resolution: {integrity: sha512-mq6amguPYLklpAOC9A+boXQhpcHGjcn4QN40J0l1TvUkfWyFJ4HBbNb35fyWldqqDUV5ujOpaPZmmVvWJBK2Kw==}
     engines: {node: '>=20.18.0'}
@@ -1972,15 +1947,6 @@ packages:
       typescript:
         optional: true
 
-  '@solana/nominal-types@6.9.0':
-    resolution: {integrity: sha512-ouhrnY7a6nsLXRGcariwcmHDdXroCNqOuzwtdjKt2c8e8Drwao9yxPH2VoViNgpq8IGNJeQMEI1TVnoJZRn0gw==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@solana/nominal-types@8.5.0':
     resolution: {integrity: sha512-OfTZ+w/C59Zkp51RJ3dzn2GXUojf9p/PMmSrOpxrj+hci3bdh4e6XDGY+mvP8HGPH+m0nfKWTBCygEslfoX6bg==}
     engines: {node: '>=20.18.0'}
@@ -1992,15 +1958,6 @@ packages:
 
   '@solana/nominal-types@8.6.0':
     resolution: {integrity: sha512-uuRReiuEWfTTwtlJNvTSStuHrDF45Itl2k3BGg/4kHWxqUdtS5u4PK4bMgzoPWoyPorDj5y6TEMa+MydM5D7Sg==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@solana/offchain-messages@6.9.0':
-    resolution: {integrity: sha512-qK3tqRPb+E0kmTz5qFXZbEdF4pyzfOWRZjyVESHVGemDDeGzZ1SV3zAxcA6HBCnv4wCBnlyaDPw8t+5sryNMAw==}
     engines: {node: '>=20.18.0'}
     peerDependencies:
       typescript: '>=5.4.0'
@@ -2114,15 +2071,6 @@ packages:
 
   '@solana/programs@8.6.0':
     resolution: {integrity: sha512-JKGtqXtiT4zon7xZkmys2G1/HchwbNjzbP+E+0Rp/Cko+svB9w9SE2PROEVJZS8UH98lbi1epjsHYAgESamwvg==}
-    engines: {node: '>=20.18.0'}
-    peerDependencies:
-      typescript: '>=5.4.0'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@solana/promises@6.9.0':
-    resolution: {integrity: sha512-227PlXRi6KZX4ODYTkJitr9InSa79NTquI72slay4gzxO9VmMepgvYdMAX6kawdN5pt+VzaklKhNhWXk50Pi9g==}
     engines: {node: '>=20.18.0'}
     peerDependencies:
       typescript: '>=5.4.0'
@@ -3090,9 +3038,6 @@ packages:
   bip32-path@0.4.2:
     resolution: {integrity: sha512-ZBMCELjJfcNMkz5bDuJ1WrYvjlhEF5k6mQ8vUr4N7MbVRsXei7ZOg8VhhwMfNiW68NWmLkgkc6WvTickrLGprQ==}
 
-  bl@4.1.0:
-    resolution: {integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==}
-
   bn.js@5.2.5:
     resolution: {integrity: sha512-Vq886eXykuP5E6HcKSSStP3bJgrE6In5WKxVUvJ8XGpWWYs2xZHWqUwzCtGgEtBcxyd57KBFDPFoUfNzdaHCNg==}
 
@@ -3137,9 +3082,6 @@ packages:
   buffer-layout@1.2.2:
     resolution: {integrity: sha512-kWSuLN694+KTk8SrYvCqwP2WcgQjoRCiF5b4QDvkkz8EmgD+aWAIceGFKMIAdmF/pH+vpgNV3d3kAKorcdAmWA==}
     engines: {node: '>=4.5'}
-
-  buffer@5.7.1:
-    resolution: {integrity: sha512-EHcyIPBQ4BSGlvjB16k5KgAJ27CIsHY/2JBmCRReo48y9rQ3MaUzWX3KVlBa4U7MyX02HdVj0K7C3WaB3ju7FQ==}
 
   buffer@6.0.3:
     resolution: {integrity: sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==}
@@ -3197,9 +3139,6 @@ packages:
   char-regex@1.0.2:
     resolution: {integrity: sha512-kWWXztvZ5SBQV+eRgKFeh8q5sLuZY2+8WUIzlxWVTg+oGwY14qylx1KbKzHd8P6ZYkAg0xyIDU9JMHhyJMZ1jw==}
     engines: {node: '>=10'}
-
-  chownr@1.1.4:
-    resolution: {integrity: sha512-jJ0bqzaylmJtVnNgzTeSOs8DPavpbYgEr/b0YL8/2GO3xJEhInFmhKMUnEJQjZumK7KXGFhUy89PrsJWlakBVg==}
 
   ci-info@3.9.0:
     resolution: {integrity: sha512-NIxF55hv4nSqQswkAeiOi1r83xy8JldOFDTWiug55KBu9Jnblncd2U6ViHmYgHf01TPZS77NJBhBMKdWj9HQMQ==}
@@ -3419,10 +3358,6 @@ packages:
   decimal.js@10.6.0:
     resolution: {integrity: sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==}
 
-  decompress-response@6.0.0:
-    resolution: {integrity: sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ==}
-    engines: {node: '>=10'}
-
   dedent@1.7.2:
     resolution: {integrity: sha512-WzMx3mW98SN+zn3hgemf4OzdmyNhhhKz5Ay0pUfQiMQ3e1g+xmTJWp/pKdwKVXhdSkAEGIIzqeuWrL3mV/AXbA==}
     peerDependencies:
@@ -3430,10 +3365,6 @@ packages:
     peerDependenciesMeta:
       babel-plugin-macros:
         optional: true
-
-  deep-extend@0.6.0:
-    resolution: {integrity: sha512-LOHxIOaPYdHlJRtCQfDIVZtfw/ufM8+rVj649RIHzcm/vGwQRXFt6OPqIFWsm2XEMrNIEtWR64sY1LEKD2vAOA==}
-    engines: {node: '>=4.0.0'}
 
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
@@ -3805,10 +3736,6 @@ packages:
     resolution: {integrity: sha512-Zk/eNKV2zbjpKzrsQ+n1G6poVbErQxJ0LBOJXaKZ1EViLzH+hrLu9cdXI4zw9dBQJslwBEpbQ2P1oS7nDxs6jQ==}
     engines: {node: '>= 0.8.0'}
 
-  expand-template@2.0.3:
-    resolution: {integrity: sha512-XYfuKMvj4O35f/pOXLObndIRvyQ+/+6AhODh+OKWj9S9498pHHn/IMszH+gt0fBCRWMNfk1ZSp5x3AifmnI2vg==}
-    engines: {node: '>=6'}
-
   expect@29.7.0:
     resolution: {integrity: sha512-2Zks0hf1VLFYI1kbh0I5jP3KHHyCHpkfyHBzsSXRFgl/Bg9mWYfMW8oD+PdMPlEwy5HNsR9JutYy6pMeOh61nw==}
     engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
@@ -3906,9 +3833,6 @@ packages:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
 
-  fs-constants@1.0.0:
-    resolution: {integrity: sha512-y6OAwoSIf7FyjMIv94u+b5rdheZEjzR63GTyZJm5qh4Bi+2YgwLCcI/fPFZkL5PSixOt6ZNKm+w+Hfp/Bciwow==}
-
   fs.realpath@1.0.0:
     resolution: {integrity: sha512-OO0pH2lK6a0hZnAdau5ItzHPI6pUlvI7jMVnxUQRtw4owF2wk8lOSabtGDCTP4Ggrg2MbGnWO9X8K1t4+fGMDw==}
 
@@ -3968,9 +3892,6 @@ packages:
 
   get-tsconfig@4.14.0:
     resolution: {integrity: sha512-yTb+8DXzDREzgvYmh6s9vHsSVCHeC0G3PI5bEXNBHtmshPnO+S5O7qgLEOn0I5QvMy6kpZN8K1NKGyilLb93wA==}
-
-  github-from-package@0.0.0:
-    resolution: {integrity: sha512-SyHy3T1v2NUXn29OsWdxmK6RwHD+vkj3v8en8AOBZ1wBQ/hCAQ5bAQTD02kW4W9tUp/3Qh6J8r9EvntiyCmOOw==}
 
   glob-parent@5.1.2:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
@@ -4108,9 +4029,6 @@ packages:
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
-
-  ini@1.3.8:
-    resolution: {integrity: sha512-JV/yugV2uzW5iMRSiZAyDtQd+nxtUnjeLt0acNdw98kKLrvuRVyB80tsREOE7yvGVgalhZ6RNXCmEHkUKBKxew==}
 
   internal-slot@1.1.0:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
@@ -4636,10 +4554,6 @@ packages:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
     engines: {node: '>=18'}
 
-  mimic-response@3.1.0:
-    resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
-    engines: {node: '>=10'}
-
   minimatch@10.2.6:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
@@ -4650,14 +4564,8 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
-  mkdirp-classic@0.5.3:
-    resolution: {integrity: sha512-gKLcREMhtuZRwRAfqP3RFW+TK4JqApVBtOIftVgjuABpAtpxhPGaDcfvbhNvD0B8iD1oUr/txX35NjcaY6Ns/A==}
-
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
-
-  napi-build-utils@2.0.0:
-    resolution: {integrity: sha512-GEbrYkbfF7MoNaoh2iGG84Mnf/WZfB0GdGEsM8wz7Expx/LlWf5U8t9nvJKXSp3qr5IsEbK04cBGhol/KwOsWA==}
 
   napi-postinstall@0.3.4:
     resolution: {integrity: sha512-PHI5f1O0EP5xJ9gQmFGMS6IZcrVvTjpXjz7Na41gTE7eE2hK11lg04CECCYEEjdc17EV4DO+fkGEtt7TpTaTiQ==}
@@ -4673,12 +4581,9 @@ packages:
   no-case@3.0.4:
     resolution: {integrity: sha512-fgAN3jGAh+RoxUGZHTSOLJIqUc2wmoBwGR4tbpNAKmmovFoWq0OdRkb0VkldReO2a2iBT/OEulG9XSUc10r3zg==}
 
-  node-abi@3.92.0:
-    resolution: {integrity: sha512-KdHvFWZjEKDf0cakgFjebl371GPsISX2oZHcuyKqM7DtogIsHrqKeLTo8wBHxaXRAQlY2PsPlZmfo+9ZCxEREQ==}
-    engines: {node: '>=10'}
-
-  node-addon-api@3.2.1:
-    resolution: {integrity: sha512-mmcei9JghVNDYydghQmeDX8KoAm0FAiYyIcUt/N4nhyAipB17pllZQDOJD2fotxABnt4Mdz+dKTO7eftLg4d0A==}
+  node-addon-api@8.9.2:
+    resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
+    engines: {node: ^18 || ^20 || >= 21}
 
   node-exports-info@1.6.0:
     resolution: {integrity: sha512-pyFS63ptit/P5WqUkt+UUfe+4oevH+bFeIiPPdfb0pFeYEu/1ELnJu5l+5EcTKYL5M7zaAa7S8ddywgXypqKCw==}
@@ -4697,9 +4602,9 @@ packages:
     resolution: {integrity: sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==}
     hasBin: true
 
-  node-hid@2.1.2:
-    resolution: {integrity: sha512-qhCyQqrPpP93F/6Wc/xUR7L8mAJW0Z6R7HMQV8jCHHksAxNDe/4z4Un/H9CpLOT+5K39OPyt9tIQlavxWES3lg==}
-    engines: {node: '>=10'}
+  node-hid@3.4.0:
+    resolution: {integrity: sha512-Br7EO3bJARAJBdtcsGzF/Vs5TjfbkaMdglqLQ+Rk9GOGgVqv5DxYUVH5znLerJU+OfBWw8sd552Ujcprz1bG9g==}
+    engines: {node: '>=10.16'}
     hasBin: true
 
   node-int64@0.4.0:
@@ -4917,6 +4822,11 @@ packages:
     resolution: {integrity: sha512-HRDzbaKjC+AOWVXxAU/x54COGeIv9eb+6CkDSQoNTt4XyWoIJvuPsXizxu/Fr23EiekbtZwmh1IcIG/l/a10GQ==}
     engines: {node: '>=8'}
 
+  pkg-prebuilds@1.1.0:
+    resolution: {integrity: sha512-jyai+KTQ2OwbN6iRYw88XbYOMgtpoSYJpjYebx7d9ihqz3txNi3ucsBt3va0iVWe6svSlaqpijMHFF/eJCMZzg==}
+    engines: {node: '>= 14.15.0'}
+    hasBin: true
+
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
@@ -4959,12 +4869,6 @@ packages:
 
   postgres-range@1.1.4:
     resolution: {integrity: sha512-i/hbxIE9803Alj/6ytL7UHQxRvZkI9O4Sy+J3HGc4F4oo/2eQAjTSNJ0bfxyse3bH0nuVesCk+3IRLaMtG3H6w==}
-
-  prebuild-install@7.1.3:
-    resolution: {integrity: sha512-8Mf2cbV7x1cXPUILADGI3wuhfqWvtiLA1iclTDbFRZkgRQS0NqsPZphna9V+HyTEadheuPmjaJMsbzKQFOzLug==}
-    engines: {node: '>=10'}
-    deprecated: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
-    hasBin: true
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -5013,19 +4917,11 @@ packages:
   quick-format-unescaped@4.0.4:
     resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
 
-  rc@1.2.8:
-    resolution: {integrity: sha512-y3bGgqKj3QBdxLbLkomlohkvsA8gdAiUQlSBJnBhfn+BPxg4bc62d8TcBW15wavDfgexCgccckhcZvywyQYPOw==}
-    hasBin: true
-
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
 
   react-is@18.3.1:
     resolution: {integrity: sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg==}
-
-  readable-stream@3.6.2:
-    resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
-    engines: {node: '>= 6'}
 
   real-require@0.2.0:
     resolution: {integrity: sha512-57frrGM/OCTLqLOAh0mhVA9VBMHd+9U7Zb2THMGdBUoZVOtGbJzjxsYGDJ3A9AYYCP4hn6y1TVbaOfzWtm5GFg==}
@@ -5156,11 +5052,6 @@ packages:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
 
-  semver@7.7.3:
-    resolution: {integrity: sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.5:
     resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
     engines: {node: '>=10'}
@@ -5226,12 +5117,6 @@ packages:
   signal-exit@4.1.0:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
-
-  simple-concat@1.0.1:
-    resolution: {integrity: sha512-cSFtAPtRhljv69IK0hTVZQ+OfE9nePi/rtJmw5UjHeVyVroEqJXP1sFztKUy1qU+xvz3u/sfYJLa947b7nAN2Q==}
-
-  simple-get@4.0.1:
-    resolution: {integrity: sha512-brv7p5WgH0jmQJr1ZDDfKDOSeWWg+OVypG99A/5vYGPqJ6pxiaHLy8nxtFjBA7oMa01ebA9gfh1uMCFqOuXxvA==}
 
   sisteransi@1.0.5:
     resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
@@ -5336,9 +5221,6 @@ packages:
     resolution: {integrity: sha512-UXSH262CSZY1tfu3G3Secr6uGLCFVPMhIqHjlgCUtCCcgihYc/xKs9djMTMUOb2j1mVSeU8EU6NWc/iQKU6Gfg==}
     engines: {node: '>= 0.4'}
 
-  string_decoder@1.3.0:
-    resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
-
   strip-ansi@6.0.1:
     resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
     engines: {node: '>=8'}
@@ -5358,10 +5240,6 @@ packages:
   strip-final-newline@2.0.0:
     resolution: {integrity: sha512-BrpvfNAE3dcvq7ll3xVumzjKjZQ5tI1sEUIKr3Uoks0XUl45St3FlatVqef9prk4jRDzhW6WZg+3bk93y6pLjA==}
     engines: {node: '>=6'}
-
-  strip-json-comments@2.0.1:
-    resolution: {integrity: sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ==}
-    engines: {node: '>=0.10.0'}
 
   strip-json-comments@3.1.1:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
@@ -5396,13 +5274,6 @@ packages:
 
   tapable@2.3.3:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
-    engines: {node: '>=6'}
-
-  tar-fs@2.1.4:
-    resolution: {integrity: sha512-mDAjwmZdh7LTT6pNleZ05Yt65HC3E+NiQzl672vQG38jIrehtJk/J3mNwIg+vShQPcLF/LV7CMnDW6vjj6sfYQ==}
-
-  tar-stream@2.2.0:
-    resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
   test-exclude@6.0.0:
@@ -5503,9 +5374,6 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  tunnel-agent@0.6.0:
-    resolution: {integrity: sha512-McnNiV1l8RYeY8tBgEpuodCC1mLUdbSN+CYBL7kJsJNInOP8UjDDEwdk6Mw60vdLLrr5NHKZhMAOSrR2NZuQ+w==}
-
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
@@ -5583,9 +5451,6 @@ packages:
   utf-8-validate@6.0.6:
     resolution: {integrity: sha512-q3l3P9UtEEiAHcsgsqTgf9PPjctrDWoIXW3NpOHFdRDbLvu4DLIcxHangJ4RLrWkBcKjmcs/6NkerI8T/rE4LA==}
     engines: {node: '>=6.14.2'}
-
-  util-deprecate@1.0.2:
-    resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
   uuid@11.1.1:
     resolution: {integrity: sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==}
@@ -6551,35 +6416,18 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@ledgerhq/devices@8.16.0':
-    dependencies:
-      semver: 7.7.3
-
   '@ledgerhq/devices@8.18.1':
     dependencies:
       semver: 7.8.5
 
-  '@ledgerhq/errors@6.37.0': {}
+  '@ledgerhq/devices@8.19.1':
+    dependencies:
+      semver: 7.8.6
 
   '@ledgerhq/hw-app-solana@7.13.0':
     dependencies:
       '@ledgerhq/hw-transport': 6.36.1
       bip32-path: 0.4.2
-
-  '@ledgerhq/hw-transport-node-hid-noevents@6.36.0':
-    dependencies:
-      '@ledgerhq/devices': 8.16.0
-      '@ledgerhq/errors': 6.37.0
-      '@ledgerhq/hw-transport': 6.35.5
-      '@ledgerhq/logs': 6.19.0
-      node-hid: 2.1.2
-
-  '@ledgerhq/hw-transport@6.35.5':
-    dependencies:
-      '@ledgerhq/devices': 8.16.0
-      '@ledgerhq/errors': 6.37.0
-      '@ledgerhq/logs': 6.19.0
-      events: 3.3.0
 
   '@ledgerhq/hw-transport@6.36.1':
     dependencies:
@@ -6587,29 +6435,37 @@ snapshots:
       '@ledgerhq/logs': 6.19.0
       events: 3.3.0
 
+  '@ledgerhq/hw-transport@6.37.1':
+    dependencies:
+      '@ledgerhq/devices': 8.19.1
+      '@ledgerhq/logs': 6.20.0
+      events: 3.3.0
+
   '@ledgerhq/logs@6.19.0': {}
 
-  '@marinade.finance/anchor-common@5.12.2(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)':
+  '@ledgerhq/logs@6.20.0': {}
+
+  '@marinade.finance/anchor-common@6.0.0(@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3))(@anza-xyz/solana-rpc-get-stake-activation@1.0.1(bufferutil@4.1.0)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(bn.js@5.2.5)':
     dependencies:
       '@anza-xyz/solana-rpc-get-stake-activation': 1.0.1(bufferutil@4.1.0)(typescript@5.9.3)
       '@coral-xyz/anchor': '@anchor-lang/core@1.2.1(bufferutil@4.1.0)(typescript@5.9.3)'
-      '@marinade.finance/ts-common': 5.12.2
-      '@marinade.finance/web3js-1x': 5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
+      '@marinade.finance/ts-common': 6.0.0
+      '@marinade.finance/web3js-1x': 6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)
       '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
       bn.js: 5.2.5
 
-  '@marinade.finance/cli-common@5.12.2(@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@5.12.2)(class-transformer@0.5.1)(class-validator@0.15.1)':
+  '@marinade.finance/cli-common@6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)':
     dependencies:
-      '@marinade.finance/config-common': 5.12.2(class-transformer@0.5.1)(class-validator@0.15.1)
-      '@marinade.finance/ts-common': 5.12.2
+      '@marinade.finance/config-common': 6.0.0(class-transformer@0.5.1)(class-validator@0.15.1)
+      '@marinade.finance/ts-common': 6.0.0
       '@streamparser/json': 0.0.26
       class-transformer: 0.5.1
       class-validator: 0.15.1
       yaml: 2.9.1
 
-  '@marinade.finance/config-common@5.12.2(class-transformer@0.5.1)(class-validator@0.15.1)':
+  '@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1)':
     dependencies:
-      '@marinade.finance/ts-common': 5.12.2
+      '@marinade.finance/ts-common': 6.0.0
       class-transformer: 0.5.1
       class-validator: 0.15.1
       dotenv: 18.0.10
@@ -6667,18 +6523,11 @@ snapshots:
       jest-mock: 29.7.0
       spawn-with-mocks: 1.0.2
 
-  '@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
+  '@marinade.finance/ledger-hid-transport@1.0.0':
     dependencies:
-      '@ledgerhq/errors': 6.37.0
-      '@ledgerhq/hw-app-solana': 7.13.0
-      '@ledgerhq/hw-transport-node-hid-noevents': 6.36.0
-      '@marinade.finance/ts-common': 5.12.2
-      '@solana/keys': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/offchain-messages': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
-    transitivePeerDependencies:
-      - fastestsmallesttextencoderdecoder
-      - typescript
+      '@ledgerhq/devices': 8.19.1
+      '@ledgerhq/hw-transport': 6.37.1
+      node-hid: 3.4.0
 
   '@marinade.finance/marinade-ts-sdk@6.1.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
     dependencies:
@@ -6723,12 +6572,39 @@ snapshots:
 
   '@marinade.finance/notifications-ts-subscription-client@1.0.4': {}
 
+  '@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
+    dependencies:
+      '@marinade.finance/ts-common': 6.0.0
+      '@marinade.finance/web3js-kit': 6.0.0(@marinade.finance/ts-common@6.0.0)(@solana/accounts@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/addresses@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/codecs@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/keys@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/offchain-messages@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc-types@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/signers@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/transactions@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(class-validator@0.15.1)
+      '@solana/accounts': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/addresses': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/codecs': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/keys': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/offchain-messages': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/rpc': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/rpc-types': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/signers': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/transactions': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+    optionalDependencies:
+      '@ledgerhq/hw-app-solana': 7.13.0
+      '@marinade.finance/ledger-hid-transport': 1.0.0
+      '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - class-validator
+      - fastestsmallesttextencoderdecoder
+      - typescript
+
   '@marinade.finance/ts-common@5.12.2':
     dependencies:
       async-retry: 1.3.3
       decimal.js: 10.6.0
 
-  '@marinade.finance/web3js-1x-testing@5.12.2(@jest/globals@29.7.0(supports-color@8.1.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)':
+  '@marinade.finance/ts-common@6.0.0':
+    dependencies:
+      async-retry: 1.3.3
+      decimal.js: 10.6.0
+
+  '@marinade.finance/web3js-1x-testing@6.0.0(@jest/globals@29.7.0(supports-color@8.1.1))(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)':
     dependencies:
       '@jest/globals': 29.7.0(supports-color@8.1.1)
       '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -6736,10 +6612,10 @@ snapshots:
       bn.js: 5.2.5
       yaml: 2.9.1
 
-  '@marinade.finance/web3js-1x@5.12.2(@marinade.finance/ledger-utils@3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@5.12.2)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)':
+  '@marinade.finance/web3js-1x@6.0.0(@marinade.finance/solana-hw-wallet@1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@marinade.finance/ts-common@6.0.0)(@solana/buffer-layout@4.0.1)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(@types/bn.js@5.2.0)(bn.js@5.2.5)(borsh@0.7.0)(bs58@6.0.0)(class-validator@0.15.1)':
     dependencies:
-      '@marinade.finance/ledger-utils': 3.2.1(@marinade.finance/ts-common@5.12.2)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@marinade.finance/ts-common': 5.12.2
+      '@marinade.finance/solana-hw-wallet': 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@marinade.finance/ts-common': 6.0.0
       '@solana/buffer-layout': 4.0.1
       '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
       '@types/bn.js': 5.2.0
@@ -6748,6 +6624,22 @@ snapshots:
       bs58: 6.0.0
       class-validator: 0.15.1
       yaml: 2.9.1
+
+  '@marinade.finance/web3js-kit@6.0.0(@marinade.finance/ts-common@6.0.0)(@solana/accounts@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/addresses@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/codecs@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/keys@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/offchain-messages@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc-types@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/rpc@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/signers@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(@solana/transactions@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(class-validator@0.15.1)':
+    dependencies:
+      '@marinade.finance/ts-common': 6.0.0
+      '@solana/accounts': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/addresses': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/codecs': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/keys': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/offchain-messages': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/rpc': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/rpc-types': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/signers': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      '@solana/transactions': 8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      yaml: 2.9.1
+    optionalDependencies:
+      class-validator: 0.15.1
 
   '@metaplex-foundation/mpl-token-metadata@3.4.0(@metaplex-foundation/umi@0.9.2)':
     dependencies:
@@ -6987,18 +6879,6 @@ snapshots:
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
 
-  '@solana/addresses@6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
-    dependencies:
-      '@solana/assertions': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-strings': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-      '@solana/nominal-types': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - fastestsmallesttextencoderdecoder
-
   '@solana/addresses@8.5.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
     dependencies:
       '@solana/assertions': 8.5.0(typescript@5.9.3)
@@ -7022,12 +6902,6 @@ snapshots:
       typescript: 5.9.3
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
-
-  '@solana/assertions@6.9.0(typescript@5.9.3)':
-    dependencies:
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
 
   '@solana/assertions@8.5.0(typescript@5.9.3)':
     dependencies:
@@ -7068,12 +6942,6 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  '@solana/codecs-core@6.9.0(typescript@5.9.3)':
-    dependencies:
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
-
   '@solana/codecs-core@8.5.0(typescript@5.9.3)':
     dependencies:
       '@solana/errors': 8.5.0(typescript@5.9.3)
@@ -7091,14 +6959,6 @@ snapshots:
       '@solana/codecs-core': 2.0.0-rc.1(typescript@5.9.3)
       '@solana/codecs-numbers': 2.0.0-rc.1(typescript@5.9.3)
       '@solana/errors': 2.0.0-rc.1(typescript@5.9.3)
-      typescript: 5.9.3
-
-  '@solana/codecs-data-structures@6.9.0(typescript@5.9.3)':
-    dependencies:
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-numbers': 6.9.0(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
       typescript: 5.9.3
 
   '@solana/codecs-data-structures@8.5.0(typescript@5.9.3)':
@@ -7130,13 +6990,6 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  '@solana/codecs-numbers@6.9.0(typescript@5.9.3)':
-    dependencies:
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
-
   '@solana/codecs-numbers@8.5.0(typescript@5.9.3)':
     dependencies:
       '@solana/codecs-core': 8.5.0(typescript@5.9.3)
@@ -7156,15 +7009,6 @@ snapshots:
       '@solana/codecs-core': 2.0.0-rc.1(typescript@5.9.3)
       '@solana/codecs-numbers': 2.0.0-rc.1(typescript@5.9.3)
       '@solana/errors': 2.0.0-rc.1(typescript@5.9.3)
-      fastestsmallesttextencoderdecoder: 1.0.22
-      typescript: 5.9.3
-
-  '@solana/codecs-strings@6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
-    dependencies:
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-numbers': 6.9.0(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
       fastestsmallesttextencoderdecoder: 1.0.22
       typescript: 5.9.3
 
@@ -7233,13 +7077,6 @@ snapshots:
     dependencies:
       chalk: 5.6.2
       commander: 14.0.2
-    optionalDependencies:
-      typescript: 5.9.3
-
-  '@solana/errors@6.9.0(typescript@5.9.3)':
-    dependencies:
-      chalk: 5.6.2
-      commander: 14.0.3
     optionalDependencies:
       typescript: 5.9.3
 
@@ -7326,19 +7163,6 @@ snapshots:
       '@solana/errors': 8.6.0(typescript@5.9.3)
     optionalDependencies:
       typescript: 5.9.3
-
-  '@solana/keys@6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
-    dependencies:
-      '@solana/assertions': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-strings': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-      '@solana/nominal-types': 6.9.0(typescript@5.9.3)
-      '@solana/promises': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - fastestsmallesttextencoderdecoder
 
   '@solana/keys@8.5.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
     dependencies:
@@ -7438,10 +7262,6 @@ snapshots:
       - fastestsmallesttextencoderdecoder
       - utf-8-validate
 
-  '@solana/nominal-types@6.9.0(typescript@5.9.3)':
-    optionalDependencies:
-      typescript: 5.9.3
-
   '@solana/nominal-types@8.5.0(typescript@5.9.3)':
     optionalDependencies:
       typescript: 5.9.3
@@ -7449,21 +7269,6 @@ snapshots:
   '@solana/nominal-types@8.6.0(typescript@5.9.3)':
     optionalDependencies:
       typescript: 5.9.3
-
-  '@solana/offchain-messages@6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
-    dependencies:
-      '@solana/addresses': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/codecs-core': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-data-structures': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-numbers': 6.9.0(typescript@5.9.3)
-      '@solana/codecs-strings': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/errors': 6.9.0(typescript@5.9.3)
-      '@solana/keys': 6.9.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
-      '@solana/nominal-types': 6.9.0(typescript@5.9.3)
-    optionalDependencies:
-      typescript: 5.9.3
-    transitivePeerDependencies:
-      - fastestsmallesttextencoderdecoder
 
   '@solana/offchain-messages@8.5.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)':
     dependencies:
@@ -7619,10 +7424,6 @@ snapshots:
       typescript: 5.9.3
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
-
-  '@solana/promises@6.9.0(typescript@5.9.3)':
-    optionalDependencies:
-      typescript: 5.9.3
 
   '@solana/promises@8.5.0(typescript@5.9.3)':
     optionalDependencies:
@@ -8856,12 +8657,6 @@ snapshots:
 
   bip32-path@0.4.2: {}
 
-  bl@4.1.0:
-    dependencies:
-      buffer: 5.7.1
-      inherits: 2.0.4
-      readable-stream: 3.6.2
-
   bn.js@5.2.5: {}
 
   borsh@0.7.0:
@@ -8915,11 +8710,6 @@ snapshots:
 
   buffer-layout@1.2.2: {}
 
-  buffer@5.7.1:
-    dependencies:
-      base64-js: 1.5.1
-      ieee754: 1.2.1
-
   buffer@6.0.3:
     dependencies:
       base64-js: 1.5.1
@@ -8972,8 +8762,6 @@ snapshots:
   chalk@5.6.2: {}
 
   char-regex@1.0.2: {}
-
-  chownr@1.1.4: {}
 
   ci-info@3.9.0: {}
 
@@ -9182,13 +8970,7 @@ snapshots:
 
   decimal.js@10.6.0: {}
 
-  decompress-response@6.0.0:
-    dependencies:
-      mimic-response: 3.1.0
-
   dedent@1.7.2: {}
-
-  deep-extend@0.6.0: {}
 
   deep-is@0.1.4: {}
 
@@ -9719,8 +9501,6 @@ snapshots:
 
   exit@0.1.2: {}
 
-  expand-template@2.0.3: {}
-
   expect@29.7.0:
     dependencies:
       '@jest/expect-utils': 29.7.0
@@ -9812,8 +9592,6 @@ snapshots:
       hasown: 2.0.4
       mime-types: 2.1.35
 
-  fs-constants@1.0.0: {}
-
   fs.realpath@1.0.0: {}
 
   fsevents@2.3.3:
@@ -9873,8 +9651,6 @@ snapshots:
   get-tsconfig@4.14.0:
     dependencies:
       resolve-pkg-maps: 1.0.0
-
-  github-from-package@0.0.0: {}
 
   glob-parent@5.1.2:
     dependencies:
@@ -9996,8 +9772,6 @@ snapshots:
       wrappy: 1.0.2
 
   inherits@2.0.4: {}
-
-  ini@1.3.8: {}
 
   internal-slot@1.1.0:
     dependencies:
@@ -10707,8 +10481,6 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
-  mimic-response@3.1.0: {}
-
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.0.12
@@ -10719,11 +10491,7 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  mkdirp-classic@0.5.3: {}
-
   ms@2.1.3: {}
-
-  napi-build-utils@2.0.0: {}
 
   napi-postinstall@0.3.4: {}
 
@@ -10736,11 +10504,7 @@ snapshots:
       lower-case: 2.0.2
       tslib: 2.8.1
 
-  node-abi@3.92.0:
-    dependencies:
-      semver: 7.8.5
-
-  node-addon-api@3.2.1: {}
+  node-addon-api@8.9.2: {}
 
   node-exports-info@1.6.0:
     dependencies:
@@ -10756,11 +10520,10 @@ snapshots:
   node-gyp-build@4.8.4:
     optional: true
 
-  node-hid@2.1.2:
+  node-hid@3.4.0:
     dependencies:
-      bindings: 1.5.0
-      node-addon-api: 3.2.1
-      prebuild-install: 7.1.3
+      node-addon-api: 8.9.2
+      pkg-prebuilds: 1.1.0
 
   node-int64@0.4.0: {}
 
@@ -10999,6 +10762,8 @@ snapshots:
     dependencies:
       find-up: 4.1.0
 
+  pkg-prebuilds@1.1.0: {}
+
   possible-typed-array-names@1.1.0: {}
 
   postgres-array@2.0.0: {}
@@ -11024,21 +10789,6 @@ snapshots:
   postgres-interval@4.0.2: {}
 
   postgres-range@1.1.4: {}
-
-  prebuild-install@7.1.3:
-    dependencies:
-      detect-libc: 2.1.2
-      expand-template: 2.0.3
-      github-from-package: 0.0.0
-      minimist: 1.2.8
-      mkdirp-classic: 0.5.3
-      napi-build-utils: 2.0.0
-      node-abi: 3.92.0
-      pump: 3.0.4
-      rc: 1.2.8
-      simple-get: 4.0.1
-      tar-fs: 2.1.4
-      tunnel-agent: 0.6.0
 
   prelude-ls@1.2.1: {}
 
@@ -11082,22 +10832,9 @@ snapshots:
 
   quick-format-unescaped@4.0.4: {}
 
-  rc@1.2.8:
-    dependencies:
-      deep-extend: 0.6.0
-      ini: 1.3.8
-      minimist: 1.2.8
-      strip-json-comments: 2.0.1
-
   react-is@16.13.1: {}
 
   react-is@18.3.1: {}
-
-  readable-stream@3.6.2:
-    dependencies:
-      inherits: 2.0.4
-      string_decoder: 1.3.0
-      util-deprecate: 1.0.2
 
   real-require@0.2.0: {}
 
@@ -11237,8 +10974,6 @@ snapshots:
 
   semver@6.3.1: {}
 
-  semver@7.7.3: {}
-
   semver@7.8.5: {}
 
   semver@7.8.6: {}
@@ -11339,14 +11074,6 @@ snapshots:
   signal-exit@3.0.7: {}
 
   signal-exit@4.1.0: {}
-
-  simple-concat@1.0.1: {}
-
-  simple-get@4.0.1:
-    dependencies:
-      decompress-response: 6.0.0
-      once: 1.4.0
-      simple-concat: 1.0.1
 
   sisteransi@1.0.5: {}
 
@@ -11496,10 +11223,6 @@ snapshots:
       define-properties: 1.2.1
       es-object-atoms: 1.1.1
 
-  string_decoder@1.3.0:
-    dependencies:
-      safe-buffer: 5.2.1
-
   strip-ansi@6.0.1:
     dependencies:
       ansi-regex: 5.0.1
@@ -11513,8 +11236,6 @@ snapshots:
   strip-bom@4.0.0: {}
 
   strip-final-newline@2.0.0: {}
-
-  strip-json-comments@2.0.1: {}
 
   strip-json-comments@3.1.1: {}
 
@@ -11540,21 +11261,6 @@ snapshots:
       '@pkgr/core': 0.3.6
 
   tapable@2.3.3: {}
-
-  tar-fs@2.1.4:
-    dependencies:
-      chownr: 1.1.4
-      mkdirp-classic: 0.5.3
-      pump: 3.0.4
-      tar-stream: 2.2.0
-
-  tar-stream@2.2.0:
-    dependencies:
-      bl: 4.1.0
-      end-of-stream: 1.4.5
-      fs-constants: 1.0.0
-      inherits: 2.0.4
-      readable-stream: 3.6.2
 
   test-exclude@6.0.0:
     dependencies:
@@ -11648,10 +11354,6 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
-
-  tunnel-agent@0.6.0:
-    dependencies:
-      safe-buffer: 5.2.1
 
   type-check@0.4.0:
     dependencies:
@@ -11766,8 +11468,6 @@ snapshots:
     dependencies:
       node-gyp-build: 4.8.4
     optional: true
-
-  util-deprecate@1.0.2: {}
 
   uuid@11.1.1: {}
 
