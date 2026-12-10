@@ -1,10 +1,20 @@
 use axum::body::Bytes;
+use deadpool_postgres::{Manager, Object, Pool, Runtime};
 use serde::Serialize;
+use std::time::Duration;
 use std::{cmp::Reverse, sync::Arc};
 use tokio::sync::RwLock;
-use tokio_postgres::Client;
+use tokio_postgres::tls::{MakeTlsConnect, TlsConnect};
+use tokio_postgres::Socket;
 
 use crate::dto::{legacy_projection, ProtectedEventRecord};
+use crate::error::AppError;
+
+pub const POOL_MAX_SIZE: usize = 8;
+pub const READINESS_POOL_SIZE: usize = 1;
+pub const POOL_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
+pub const STATEMENT_TIMEOUT: Duration = Duration::from_secs(30);
+pub const READINESS_STATEMENT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// `None` until a BigQuery fetch has succeeded once. Distinguishes "never loaded" from an epoch
 /// that genuinely settled nothing, which the handlers answer as 500 and 200 respectively.
@@ -91,19 +101,22 @@ impl ProtectedEvents {
 }
 
 pub struct Context {
-    pub psql_client: Client,
+    pub psql_pool: Pool,
+    pub readiness_pool: Pool,
     pub protected_events_records: ProtectedEventsCache,
     pub verified_validators: Vec<String>,
 }
 
 impl Context {
     pub fn new(
-        psql_client: Client,
+        psql_pool: Pool,
+        readiness_pool: Pool,
         protected_events_records: ProtectedEventsCache,
         verified_validators: Vec<String>,
     ) -> anyhow::Result<Self> {
         Ok(Self {
-            psql_client,
+            psql_pool,
+            readiness_pool,
             protected_events_records,
             verified_validators,
         })
@@ -111,6 +124,40 @@ impl Context {
 }
 
 pub type WrappedContext = Arc<RwLock<Context>>;
+
+pub fn build_pool<T>(
+    mut config: tokio_postgres::Config,
+    tls: T,
+    max_size: usize,
+    statement_timeout: Duration,
+) -> anyhow::Result<Pool>
+where
+    T: MakeTlsConnect<Socket> + Clone + Sync + Send + 'static,
+    T::Stream: Sync + Send,
+    T::TlsConnect: Sync + Send,
+    <T::TlsConnect as TlsConnect<Socket>>::Future: Send,
+{
+    let timeout = format!("-c statement_timeout={}", statement_timeout.as_millis());
+    let options = match config.get_options() {
+        Some(existing) => format!("{existing} {timeout}"),
+        None => timeout,
+    };
+    config.options(options);
+    Pool::builder(Manager::new(config, tls))
+        .max_size(max_size)
+        .wait_timeout(Some(POOL_WAIT_TIMEOUT))
+        .create_timeout(Some(POOL_WAIT_TIMEOUT))
+        .runtime(Runtime::Tokio1)
+        .build()
+        .map_err(|error| anyhow::anyhow!("Failed to build the Postgres pool: {error}"))
+}
+
+pub async fn db_client(context: &WrappedContext) -> Result<Object, AppError> {
+    let pool = context.read().await.psql_pool.clone();
+    pool.get().await.map_err(|error| AppError {
+        message: format!("Failed to get a database connection. Error: {error:?}"),
+    })
+}
 
 #[cfg(test)]
 mod tests {

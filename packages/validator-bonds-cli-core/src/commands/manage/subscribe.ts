@@ -1,4 +1,4 @@
-import { exec } from 'child_process'
+import { execFile } from 'child_process'
 
 import { bs58 } from '@coral-xyz/anchor/dist/cjs/utils/bytes'
 import { CliCommandError } from '@marinade.finance/cli-common'
@@ -34,14 +34,41 @@ import type { Wallet as WalletInterface } from '@marinade.finance/web3js-1x'
 import type { PublicKey } from '@solana/web3.js'
 import type { Command } from 'commander'
 
+/** Whether the link is a plain https://t.me/ URL, the only kind the CLI opens. */
+export function isTelegramLink(link: string): boolean {
+  if (/[\s\x00-\x1f\x7f]/.test(link)) {
+    return false
+  }
+  try {
+    const url = new URL(link)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 't.me' &&
+      url.username === '' &&
+      url.password === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Browser launcher and its arguments; the URL is one argument, never parsed by a shell. */
+export function browserCommand(
+  platform: NodeJS.Platform,
+  url: string,
+): [string, string[]] {
+  if (platform === 'darwin') {
+    return ['open', [url]]
+  }
+  if (platform === 'win32') {
+    return ['rundll32.exe', ['url.dll,FileProtocolHandler', url]]
+  }
+  return ['xdg-open', [url]]
+}
+
 function openUrl(url: string, logger: LoggerWrapper): void {
-  const cmd =
-    process.platform === 'darwin'
-      ? 'open'
-      : process.platform === 'win32'
-        ? 'start ""'
-        : 'xdg-open'
-  exec(`${cmd} ${JSON.stringify(url)}`, error => {
+  const [cmd, args] = browserCommand(process.platform, url)
+  execFile(cmd, args, error => {
     if (error) {
       logger.debug({ msg: 'Failed to open browser', error: error.message })
     }
@@ -348,11 +375,16 @@ function logTelegramResult(
   }
 
   if (typeof result.deep_link === 'string') {
+    const isTelegram = isTelegramLink(result.deep_link)
     logger.info(
       `Subscription created for ${bondLabel},` +
-        ` confirming at ${result.deep_link}`,
+        ` confirming at ${isTelegram ? result.deep_link : JSON.stringify(result.deep_link)}`,
     )
-    if (browser) {
+    if (!isTelegram) {
+      logger.warn(
+        'The confirmation link is not an https://t.me/ link, it is not opened.',
+      )
+    } else if (browser) {
       openUrl(result.deep_link, logger)
       logger.info(
         'Opening Telegram in your browser to complete activation.' +

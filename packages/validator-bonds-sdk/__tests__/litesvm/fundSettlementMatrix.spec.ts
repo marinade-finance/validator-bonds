@@ -1312,7 +1312,7 @@ describe('Validator Bonds fund settlement matrix', () => {
     expect(await snapshot(first.stakeAccount)).toEqual(settledFirst.after)
   })
 
-  it('reset after close refunded the split rent from a minimal funded account fails with InsufficientDelegation until lamports are added', async () => {
+  it('reset after close refunded the split rent from a minimal funded account returns it to the bond undelegated', async () => {
     const prepared = await prepare({
       name: 'minimal pre-funded account refunds the split rent',
       maxTotalClaim: 5 * SOL,
@@ -1355,31 +1355,9 @@ describe('Validator Bonds fund settlement matrix', () => {
       })
       return executeIx(provider, [provider.wallet], instruction)
     }
-    const failure = await reset().then(
-      () => undefined,
-      (e: unknown) => e,
-    )
-    expect(failureOutcome(failure)).toEqual({
-      stakeError: 'custom program error: 0xc',
-    })
-    expect(await snapshot(refundAccount)).toEqual(refunded)
-
-    await provider.sendIx(
-      [],
-      SystemProgram.transfer({
-        fromPubkey: provider.walletPubkey,
-        toPubkey: refundAccount,
-        lamports: rent,
-      }),
-    )
     await reset()
     expect(await snapshot(refundAccount)).toEqual({
       ...refunded,
-      lamports: refunded.lamports + rent,
-      stake: refunded.lamports,
-      activationEpoch: await currentEpoch(provider),
-      deactivationEpoch: BigInt(U64_MAX.toString()),
-      voter: voteAccount,
       staker: bondsAuthority,
     })
   })

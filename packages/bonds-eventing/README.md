@@ -13,7 +13,7 @@ One subcommand per bond product:
 - `institutional` — no auction; loads institutional (Select) bonds from the bonds API
   (`/bonds/institutional`) and institutional stake from the institutional staking API
   (`/v1/validators/latest`). Bond adequacy uses the flat collateral rule — 1 SOL of bond
-  per 2000 SOL of institutional stake, `deficit = required - effective balance` — mirroring
+  per 2000 SOL of institutional stake, `deficit = required - min(effective, fundable)` — mirroring
   `check-bonds` in the institutional-staking repo. Fails the run when either API returns an
   empty list (evaluating against empty data would delist every tracked validator).
 
@@ -25,6 +25,11 @@ and the underfunded events carry `deficit_sol`/`required_sol` instead. Instituti
 `settlement_applied` compares the bonds API `remainining_settlement_claim_amount` directly,
 so a pending withdraw request does not read as a settlement; for bidding it remains
 `funded - effective` because ds-sam exposes no settlement/withdraw split.
+
+Both flows measure the deficit against the lower of the balance and the bonds API
+`fundable_amount` (bidding reads it from `/bonds/bidding`); a null amount keeps the
+balance-only check. `bond_underfunded_change` then carries `fundable_balance_sol`, which
+marinade-notifications rejects unless it runs schema package 1.0.8 or later.
 
 ## Store and send
 

@@ -43,6 +43,7 @@ pub async fn collect_bonds(options: CommonCollectOptions) -> anyhow::Result<()> 
             updated_at,
             funded_amount: funds.funded_amount.into(),
             effective_amount: funds.effective_amount.into(),
+            fundable_amount: Some(funds.fundable_amount.into()),
             remaining_witdraw_request_amount: funds.remaining_witdraw_request_amount.into(),
             remainining_settlement_claim_amount: funds.remainining_settlement_claim_amount.into(),
             bond_type: options.bond_type.clone(),

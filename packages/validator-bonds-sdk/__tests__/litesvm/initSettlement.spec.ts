@@ -1,7 +1,7 @@
 import { verifyError } from '@marinade.finance/anchor-common'
 import { Keypair } from '@solana/web3.js'
 
-import { assertNotExist, currentEpoch } from './litesvm'
+import { assertNotExist, currentEpoch, warpOffsetEpoch } from './litesvm'
 import { initLiteSvmTest } from './litesvm'
 import {
   Errors,
@@ -182,9 +182,9 @@ describe('Validator Bonds init settlement', () => {
     )
   })
 
-  it('init settlement with future epoch', async () => {
+  it('cannot init settlement with future epoch', async () => {
     const merkleRoot = Buffer.alloc(32)
-    const futureEpoch = (await currentEpoch(provider)) + BigInt(2024)
+    const futureEpoch = (await currentEpoch(provider)) + BigInt(1)
     const { instruction, settlementAccount } = await initSettlementInstruction({
       program,
       bondAccount: bond.publicKey,
@@ -196,10 +196,33 @@ describe('Validator Bonds init settlement', () => {
       configAccount,
       epoch: futureEpoch,
     })
+    try {
+      await provider.sendIx([operatorAuthority], instruction)
+      throw new Error('failure expected; epoch in the future')
+    } catch (e) {
+      verifyError(e, Errors, 6086, 'epoch is in the future')
+    }
+    await assertNotExist(provider, settlementAccount)
+  })
+
+  it('init settlement with past epoch', async () => {
+    await warpOffsetEpoch(provider, 20)
+    const pastEpoch = (await currentEpoch(provider)) - BigInt(20)
+    const { instruction, settlementAccount } = await initSettlementInstruction({
+      program,
+      bondAccount: bond.publicKey,
+      operatorAuthority,
+      merkleRoot: Buffer.alloc(32, 3),
+      maxMerkleNodes: 1,
+      maxTotalClaim: 3,
+      voteAccount,
+      configAccount,
+      epoch: pastEpoch,
+    })
     await provider.sendIx([operatorAuthority], instruction)
     expect(
-      await provider.connection.getAccountInfo(settlementAccount),
-    ).not.toBeNull()
+      (await getSettlement(program, settlementAccount)).epochCreatedFor,
+    ).toEqual(Number(pastEpoch))
   })
 
   it('cannot init settlement with wrong authority', async () => {

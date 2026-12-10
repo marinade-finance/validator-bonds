@@ -13,8 +13,8 @@ export function installFundBond(program: Command) {
   configureFundBond(program)
     .option(
       '--config <pubkey>',
-      'The config account that the bond account is created under ' +
-        '(optional; to derive bond address from vote account address) ' +
+      'The config account that the bond account is created under; ' +
+        'a bond of another config is refused ' +
         `(default: ${MARINADE_CONFIG_ADDRESS.toBase58()})`,
       parsePubkey,
     )

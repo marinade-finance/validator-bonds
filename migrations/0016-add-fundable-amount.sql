@@ -1,0 +1,1 @@
+ALTER TABLE bonds ADD COLUMN fundable_amount NUMERIC DEFAULT NULL;

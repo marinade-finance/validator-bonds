@@ -1,4 +1,4 @@
-use crate::context::WrappedContext;
+use crate::context::{db_client, WrappedContext};
 use crate::error::AppError;
 use crate::repositories::bond::{get_auction_context, get_bonds_by_type};
 use axum::extract::{Query, State};
@@ -58,7 +58,8 @@ pub async fn handler_institutional(
     State(context): State<WrappedContext>,
     Query(_query_params): Query<QueryParams>,
 ) -> Result<Json<BondsResponse>, AppError> {
-    match get_bonds_by_type(&context.read().await.psql_client, BondType::Institutional).await {
+    let psql_client = db_client(&context).await?;
+    match get_bonds_by_type(&psql_client, BondType::Institutional).await {
         Ok(bonds) => Ok(Json(BondsResponse { bonds })),
         Err(error) => Err(AppError {
             message: format!("Failed to fetch bonds. Error: {error:?}"),
@@ -81,12 +82,14 @@ pub async fn handler_bidding_auction(
 ) -> Result<Json<AuctionContextResponse>, AppError> {
     // Best-effort: auxiliary CLI hints. Missing eventing tables (migration not yet
     // applied) or empty → empty context, not a 500.
-    let auction = get_auction_context(&context.read().await.psql_client, BondType::Bidding)
-        .await
-        .unwrap_or_else(|error| {
-            tracing::warn!("Auction context unavailable: {error:?}");
-            Default::default()
-        });
+    let auction = match db_client(&context).await {
+        Ok(psql_client) => get_auction_context(&psql_client, BondType::Bidding).await,
+        Err(error) => Err(anyhow::anyhow!(error.message)),
+    }
+    .unwrap_or_else(|error| {
+        tracing::warn!("Auction context unavailable: {error:?}");
+        Default::default()
+    });
     Ok(Json(AuctionContextResponse {
         auction_meta: auction.meta,
         auction_validators: auction.validators,
@@ -107,7 +110,8 @@ pub async fn handler_bidding(
     State(context): State<WrappedContext>,
     Query(_query_params): Query<QueryParams>,
 ) -> Result<Json<BondsResponse>, AppError> {
-    match get_bonds_by_type(&context.read().await.psql_client, BondType::Bidding).await {
+    let psql_client = db_client(&context).await?;
+    match get_bonds_by_type(&psql_client, BondType::Bidding).await {
         Ok(bonds) => Ok(Json(BondsResponse { bonds })),
         Err(error) => Err(AppError {
             message: format!("Failed to fetch bonds. Error: {error:?}"),

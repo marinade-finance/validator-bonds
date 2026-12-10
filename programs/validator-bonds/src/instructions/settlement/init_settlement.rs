@@ -104,6 +104,7 @@ impl InitSettlement<'_> {
         }
 
         let clock = Clock::get()?;
+        require_gte!(clock.epoch, epoch, ErrorCode::SettlementEpochInFuture);
 
         let (authority, authority_bump) =
             find_settlement_staker_authority(&ctx.accounts.settlement.key());

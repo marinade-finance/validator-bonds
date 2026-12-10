@@ -39,6 +39,9 @@ pub struct RoutedValidator {
     pub settlements: usize,
     pub claims_amount: u64,
     pub effective_amount: String,
+    /// The amount `exposure_bps` is computed from; absent in reports written before it existed.
+    #[serde(default)]
+    pub chargeable_amount: String,
     pub exposure_bps: u64,
 }
 
@@ -59,6 +62,8 @@ pub struct ExposureWarning {
     pub bond_type: String,
     pub claims_amount: u64,
     pub effective_amount: String,
+    #[serde(default)]
+    pub chargeable_amount: String,
     pub exposure_bps: u64,
     pub threshold_bps: u64,
 }
@@ -69,7 +74,7 @@ mod tests {
 
     /// Captured from the allocator before these types moved out of `bond_allocator.rs`. Three
     /// consumers parse this file by field name, so a rename here is a silent break in all of them.
-    const GOLDEN: &str = r#"{"epoch":1030,"slot":445356003,"totals":{"settlements_in":3,"claims_amount_in":600,"bidding_settlements":1,"bidding_claims_amount":100,"institutional_settlements":1,"institutional_claims_amount":200,"dropped_settlements":1,"dropped_claims_amount":300},"routed":[{"vote_account":"voteR","bond_type":"bidding","settlements":1,"claims_amount":100,"effective_amount":"5000000000.5","exposure_bps":1}],"dropped_no_usable_bond":[{"vote_account":"voteD","settlements":1,"claims_amount":300,"bidding_effective_amount":"0","institutional_effective_amount":"0"}],"exposure_warnings":[{"vote_account":"voteW","bond_type":"institutional","claims_amount":200,"effective_amount":"700","exposure_bps":2858,"threshold_bps":2500}],"bidding_bonds_epoch":1030,"institutional_bonds_epoch":null}"#;
+    const GOLDEN: &str = r#"{"epoch":1030,"slot":445356003,"totals":{"settlements_in":3,"claims_amount_in":600,"bidding_settlements":1,"bidding_claims_amount":100,"institutional_settlements":1,"institutional_claims_amount":200,"dropped_settlements":1,"dropped_claims_amount":300},"routed":[{"vote_account":"voteR","bond_type":"bidding","settlements":1,"claims_amount":100,"effective_amount":"5000000000.5","chargeable_amount":"6000000000","exposure_bps":1}],"dropped_no_usable_bond":[{"vote_account":"voteD","settlements":1,"claims_amount":300,"bidding_effective_amount":"0","institutional_effective_amount":"0"}],"exposure_warnings":[{"vote_account":"voteW","bond_type":"institutional","claims_amount":200,"effective_amount":"700","chargeable_amount":"700","exposure_bps":2858,"threshold_bps":2500}],"bidding_bonds_epoch":1030,"institutional_bonds_epoch":null}"#;
 
     fn golden_report() -> AllocationReport {
         AllocationReport {
@@ -91,6 +96,7 @@ mod tests {
                 settlements: 1,
                 claims_amount: 100,
                 effective_amount: "5000000000.5".to_string(),
+                chargeable_amount: "6000000000".to_string(),
                 exposure_bps: 1,
             }],
             dropped_no_usable_bond: vec![DroppedValidator {
@@ -105,6 +111,7 @@ mod tests {
                 bond_type: "institutional".to_string(),
                 claims_amount: 200,
                 effective_amount: "700".to_string(),
+                chargeable_amount: "700".to_string(),
                 exposure_bps: 2858,
                 threshold_bps: 2500,
             }],
@@ -122,6 +129,17 @@ mod tests {
     fn the_report_reads_back_as_it_was_written() {
         let parsed: AllocationReport = serde_json::from_str(GOLDEN).unwrap();
         assert_eq!(serde_json::to_string(&parsed).unwrap(), GOLDEN);
+    }
+
+    #[test]
+    fn a_report_without_chargeable_amounts_still_reads() {
+        let legacy = GOLDEN
+            .replace(r#""chargeable_amount":"6000000000","#, "")
+            .replace(r#""chargeable_amount":"700","#, "");
+        assert!(!legacy.contains("chargeable_amount"));
+        let parsed: AllocationReport = serde_json::from_str(&legacy).unwrap();
+        assert_eq!(parsed.routed[0].chargeable_amount, "");
+        assert_eq!(parsed.exposure_warnings[0].chargeable_amount, "");
     }
 
     #[test]

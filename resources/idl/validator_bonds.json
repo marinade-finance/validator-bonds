@@ -185,10 +185,7 @@
         },
         {
           "name": "rent_collector",
-          "writable": true,
-          "relations": [
-            "settlement"
-          ]
+          "writable": true
         },
         {
           "name": "split_rent_collector",
@@ -3893,6 +3890,16 @@
       "code": 6084,
       "name": "StakeAccountNotBigEnoughToFund",
       "msg": "Stake account is not big enough to be funded to settlement"
+    },
+    {
+      "code": 6085,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6086,
+      "name": "SettlementEpochInFuture",
+      "msg": "Settlement epoch is in the future"
     }
   ],
   "types": [

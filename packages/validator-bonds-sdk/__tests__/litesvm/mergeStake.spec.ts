@@ -67,6 +67,8 @@ describe('Staking merge verification/investigation', () => {
       {
         program,
         provider,
+        // funding runs two epochs after the settlement init
+        epochsToClaimSettlement: 10,
       },
     ))
   })

@@ -33,6 +33,7 @@ anchor-spl = { version = "1.2.1", default-features = false, features = ["solana-
 anyhow = "1.0.82"
 bincode = "1.3.3"
 clap = { version = "4.1.11", features = ["derive", "env"] }
+deadpool-postgres = "0.14.1"
 env_logger = "0.11"
 fast-math = "0.1.1"
 futures = "0.3.29"

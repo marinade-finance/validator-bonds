@@ -432,7 +432,7 @@ fn push_fee_deposit(
 
 pub(crate) struct BidWorkerOutput {
     pub settlements: Vec<Settlement>,
-    pub skipped_validators: Vec<(Pubkey, String)>,
+    pub skipped_validators: super::SkippedValidators,
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -54,6 +54,7 @@ export type StakeAccountParsed = {
   isLockedUp: boolean
   balanceLamports: BN | null
   stakedLamports: BN | null
+  rentExemptReserve: BN | null
   currentEpoch: number
   currentTimestamp: number
 }
@@ -101,6 +102,7 @@ async function parseStakeAccountData(
         lockup.unixTimestamp.gt(currentTimestamp)),
     balanceLamports,
     stakedLamports,
+    rentExemptReserve: bnOrNull(meta?.rentExemptReserve ?? null),
     currentEpoch: currentEpoch.toNumber(),
     currentTimestamp: currentTimestamp.toNumber(),
   }

@@ -1,12 +1,11 @@
-use super::common::{pg_transient, read_yaml_input, CommonStoreOptions};
+use super::common::{pg_transient, postgres_connect, read_yaml_input, CommonStoreOptions};
 use crate::dto::SqlSerializableBondType;
 
-use openssl::ssl::{SslConnector, SslMethod};
-use postgres_openssl::MakeTlsConnector;
 use rust_decimal::Decimal;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tokio_postgres::{types::ToSql, Client};
+use validator_bonds_common::cli_result::CliError;
 use validator_bonds_common::dto::{BondType, ValidatorBondRecord};
 
 /// ds-sam-calc relay from bonds-eventing: per-validator calc blobs (keyed by vote
@@ -132,6 +131,7 @@ fn map_bond_row(row: tokio_postgres::Row) -> anyhow::Result<ValidatorBondRecord>
         updated_at: row.get("updated_at"),
         funded_amount: row.get::<_, Decimal>("funded_amount"),
         effective_amount: row.get::<_, Decimal>("effective_amount"),
+        fundable_amount: row.get::<_, Option<Decimal>>("fundable_amount"),
         remaining_witdraw_request_amount: row.get::<_, Decimal>("remaining_witdraw_request_amount"),
         remainining_settlement_claim_amount: row
             .get::<_, Decimal>("remainining_settlement_claim_amount"),
@@ -142,30 +142,105 @@ fn map_bond_row(row: tokio_postgres::Row) -> anyhow::Result<ValidatorBondRecord>
     })
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct BondTotals {
+    pub count: u64,
+    pub funded_amount: Decimal,
+}
+
+fn collection_totals(bonds: &[ValidatorBondRecord]) -> anyhow::Result<(BondType, i32, BondTotals)> {
+    let Some(first) = bonds.first() else {
+        anyhow::bail!("No bonds to store");
+    };
+    anyhow::ensure!(
+        bonds
+            .iter()
+            .all(|bond| bond.bond_type.as_str() == first.bond_type.as_str()),
+        "Bonds span multiple bond types, expected only {}",
+        first.bond_type.as_str()
+    );
+    anyhow::ensure!(
+        bonds.iter().all(|bond| bond.epoch == first.epoch),
+        "Bonds span multiple epochs, expected only {}",
+        first.epoch
+    );
+    let mut pubkeys = HashSet::new();
+    if let Some(duplicate) = bonds.iter().find(|bond| !pubkeys.insert(&bond.pubkey)) {
+        anyhow::bail!("Bond {} appears more than once", duplicate.pubkey);
+    }
+    Ok((
+        first.bond_type.clone(),
+        i32::try_from(first.epoch)?,
+        BondTotals {
+            count: bonds.len() as u64,
+            funded_amount: bonds.iter().map(|bond| bond.funded_amount).sum(),
+        },
+    ))
+}
+
+/// A drop below a tenth of the latest stored collection is a broken collection, not real bond churn.
+fn collapse_reason(previous: &BondTotals, incoming: &BondTotals) -> Option<String> {
+    if previous.count > 0 && incoming.count * 10 < previous.count {
+        return Some(format!(
+            "bond count dropped from {} to {}",
+            previous.count, incoming.count
+        ));
+    }
+    if previous.funded_amount > Decimal::ZERO
+        && incoming.funded_amount * Decimal::TEN < previous.funded_amount
+    {
+        return Some(format!(
+            "funded amount dropped from {} to {}",
+            previous.funded_amount, incoming.funded_amount
+        ));
+    }
+    None
+}
+
+pub async fn latest_bond_totals(
+    psql_client: &Client,
+    bond_type: BondType,
+) -> anyhow::Result<BondTotals> {
+    let sql_bond_type: SqlSerializableBondType = bond_type.into();
+    let row = psql_client
+        .query_one(
+            "SELECT COUNT(*) AS count, COALESCE(SUM(funded_amount), 0) AS funded_amount
+               FROM bonds
+              WHERE bond_type = $1
+                AND epoch = (SELECT MAX(epoch) FROM bonds WHERE bond_type = $1)",
+            &[&sql_bond_type],
+        )
+        .await?;
+    Ok(BondTotals {
+        count: row.get::<_, i64>("count").try_into()?,
+        funded_amount: row.get("funded_amount"),
+    })
+}
+
 pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
     const CHUNK_SIZE: usize = 512;
-    const PARAMS_PER_INSERT: usize = 15;
-
-    let mut builder = SslConnector::builder(SslMethod::tls())?;
-    builder.set_ca_file(&options.postgres_ssl_root_cert)?;
-    let connector = MakeTlsConnector::new(builder.build());
-
-    let (mut psql_client, psql_conn) = tokio_postgres::connect(&options.postgres_url, connector)
-        .await
-        .map_err(pg_transient)?;
-
-    tokio::spawn(async move {
-        if let Err(err) = psql_conn.await {
-            log::error!("PSQL connection terminated: {err}");
-        }
-    });
+    const PARAMS_PER_INSERT: usize = 16;
 
     let bonds: Vec<ValidatorBondRecord> = read_yaml_input(&options.input_path)?;
+    let (bond_type, epoch, incoming) = collection_totals(&bonds).map_err(CliError::critical)?;
+
+    let mut psql_client = postgres_connect(&options).await?;
+
+    let previous = latest_bond_totals(&psql_client, bond_type.clone())
+        .await
+        .map_err(CliError::retry_able)?;
+    if let Some(reason) = collapse_reason(&previous, &incoming) {
+        return Err(CliError::critical(anyhow::anyhow!(
+            "Refusing to store {} bonds of epoch {epoch}: {reason}",
+            bond_type.as_str()
+        ))
+        .into());
+    }
+
     let bonds_records: HashMap<_, _> = bonds
         .iter()
         .map(|record| (record.pubkey.clone(), record))
         .collect();
-    let epoch = bonds[0].epoch as i32;
 
     // Readers pin epoch = MAX(epoch), so a half-written epoch hides the previous complete one.
     let tx = psql_client.transaction().await.map_err(pg_transient)?;
@@ -204,13 +279,14 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
             params.push(Box::new(bond.inflation_commission_bps));
             params.push(Box::new(bond.mev_commission_bps));
             params.push(Box::new(bond.block_commission_bps));
+            params.push(Box::new(bond.fundable_amount));
         }
 
         insert_values.pop();
 
         let query = format!(
             "
-            INSERT INTO bonds (pubkey, vote_account, authority, epoch, updated_at, cpmpe, max_stake_wanted, funded_amount, effective_amount, remaining_witdraw_request_amount, remainining_settlement_claim_amount, bond_type, inflation_commission_bps, mev_commission_bps, block_commission_bps)
+            INSERT INTO bonds (pubkey, vote_account, authority, epoch, updated_at, cpmpe, max_stake_wanted, funded_amount, effective_amount, remaining_witdraw_request_amount, remainining_settlement_claim_amount, bond_type, inflation_commission_bps, mev_commission_bps, block_commission_bps, fundable_amount)
             VALUES {insert_values}
             ON CONFLICT (pubkey, epoch) DO UPDATE
             SET vote_account = EXCLUDED.vote_account,
@@ -225,7 +301,8 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
                 bond_type = EXCLUDED.bond_type,
                 inflation_commission_bps = EXCLUDED.inflation_commission_bps,
                 mev_commission_bps = EXCLUDED.mev_commission_bps,
-                block_commission_bps = EXCLUDED.block_commission_bps
+                block_commission_bps = EXCLUDED.block_commission_bps,
+                fundable_amount = EXCLUDED.fundable_amount
             "
         );
 
@@ -239,4 +316,134 @@ pub async fn store_bonds(options: CommonStoreOptions) -> anyhow::Result<()> {
     tx.commit().await.map_err(pg_transient)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(bond_type: BondType, epoch: u64, funded_amount: Decimal) -> ValidatorBondRecord {
+        ValidatorBondRecord {
+            pubkey: solana_sdk::pubkey::Pubkey::new_unique().to_string(),
+            vote_account: solana_sdk::pubkey::Pubkey::new_unique().to_string(),
+            authority: solana_sdk::pubkey::Pubkey::new_unique().to_string(),
+            cpmpe: Decimal::ZERO,
+            max_stake_wanted: Decimal::ZERO,
+            epoch,
+            funded_amount,
+            effective_amount: funded_amount,
+            remaining_witdraw_request_amount: Decimal::ZERO,
+            remainining_settlement_claim_amount: Decimal::ZERO,
+            updated_at: jiff::Timestamp::now(),
+            bond_type,
+            inflation_commission_bps: None,
+            mev_commission_bps: None,
+            block_commission_bps: None,
+        }
+    }
+
+    fn totals(count: u64, funded_amount: Decimal) -> BondTotals {
+        BondTotals {
+            count,
+            funded_amount,
+        }
+    }
+
+    #[test]
+    fn an_empty_collection_is_rejected() {
+        assert!(collection_totals(&[]).is_err());
+    }
+
+    #[test]
+    fn mixed_bond_types_are_rejected() {
+        let bonds = [
+            record(BondType::Bidding, 900, Decimal::from(1)),
+            record(BondType::Institutional, 900, Decimal::from(1)),
+        ];
+        assert!(collection_totals(&bonds).is_err());
+    }
+
+    #[test]
+    fn mixed_epochs_are_rejected() {
+        let bonds = [
+            record(BondType::Bidding, 900, Decimal::from(1)),
+            record(BondType::Bidding, 901, Decimal::from(1)),
+        ];
+        assert!(collection_totals(&bonds).is_err());
+    }
+
+    #[test]
+    fn duplicate_pubkeys_are_rejected() {
+        let bond = record(BondType::Bidding, 900, Decimal::from(1));
+        assert!(collection_totals(&[bond.clone(), bond]).is_err());
+    }
+
+    #[test]
+    fn collection_totals_sum_the_funded_amount() {
+        let bonds = [
+            record(BondType::Bidding, 900, Decimal::new(15, 1)),
+            record(BondType::Bidding, 900, Decimal::from(2)),
+        ];
+        let (bond_type, epoch, totals) = collection_totals(&bonds).unwrap();
+        assert_eq!(bond_type.as_str(), BondType::Bidding.as_str());
+        assert_eq!(epoch, 900);
+        assert_eq!(
+            totals,
+            BondTotals {
+                count: 2,
+                funded_amount: Decimal::new(35, 1)
+            }
+        );
+    }
+
+    #[test]
+    fn no_previous_collection_never_collapses() {
+        assert_eq!(
+            collapse_reason(&totals(0, Decimal::ZERO), &totals(1, Decimal::from(1))),
+            None
+        );
+    }
+
+    #[test]
+    fn funded_amount_below_a_tenth_is_a_collapse() {
+        assert!(collapse_reason(
+            &totals(10, Decimal::from(1000)),
+            &totals(10, Decimal::new(9999, 2))
+        )
+        .is_some());
+    }
+
+    #[test]
+    fn funded_amount_at_a_tenth_is_stored() {
+        assert_eq!(
+            collapse_reason(
+                &totals(10, Decimal::from(1000)),
+                &totals(10, Decimal::from(100))
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn bond_count_below_a_tenth_is_a_collapse() {
+        assert!(collapse_reason(
+            &totals(100, Decimal::from(1000)),
+            &totals(9, Decimal::from(1000))
+        )
+        .is_some());
+        assert_eq!(
+            collapse_reason(
+                &totals(100, Decimal::from(1000)),
+                &totals(10, Decimal::from(1000))
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn all_zero_funds_after_funded_bonds_is_a_collapse() {
+        assert!(
+            collapse_reason(&totals(10, Decimal::from(1000)), &totals(10, Decimal::ZERO)).is_some()
+        );
+    }
 }

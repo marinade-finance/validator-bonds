@@ -1,5 +1,5 @@
 use anyhow::anyhow;
-use log::{debug, info};
+use log::{debug, error, info};
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
@@ -14,13 +14,14 @@ use validator_bonds_common::settlements::{
 };
 use validator_bonds_common::stake_accounts::{
     collect_stake_accounts, get_clock, obtain_claimable_stake_accounts_for_settlement,
-    CollectedStakeAccounts,
+    settlement_source, CollectedStakeAccounts, SettlementSource, StakeActivation,
 };
 
 #[derive(Debug)]
 pub struct ClaimableSettlementsReturn {
     pub settlement_address: Pubkey,
     pub settlement: Settlement,
+    pub vote_account: Pubkey,
     pub settlement_claims_address: Pubkey,
     pub settlement_claims: SettlementClaimsBitmap,
     pub stake_accounts_lamports: u64,
@@ -106,12 +107,43 @@ pub async fn list_claimable_settlements(
         })
         .collect::<Result<Vec<(Pubkey, Settlement, Pubkey, SettlementClaimsBitmap)>, CliError>>()?;
 
+    let bonds = get_bonds_for_settlements(
+        rpc_client.clone(),
+        &claimable_settlement_claims
+            .iter()
+            .map(|(settlement_pubkey, settlement, _, _)| (*settlement_pubkey, settlement.clone()))
+            .collect::<Vec<_>>(),
+    )
+    .await
+    .map_err(CliError::retry_able)?;
+    let claimable_settlement_claims = claimable_settlement_claims
+        .into_iter()
+        .zip(bonds)
+        .filter_map(
+            |((settlement_address, settlement, claims_address, claims), (bond_address, bond))| {
+                let Some(bond) = bond else {
+                    error!(
+                        "[list_claimable]: Bond {bond_address} of Settlement {settlement_address} not found, not claimable"
+                    );
+                    return None;
+                };
+                Some((
+                    settlement_address,
+                    settlement,
+                    bond.vote_account,
+                    claims_address,
+                    claims,
+                ))
+            },
+        )
+        .collect::<Vec<_>>();
+
     let claimable_stakes = obtain_claimable_stake_accounts_for_settlement(
         stake_accounts,
         config_address,
         claimable_settlement_claims
             .iter()
-            .map(|(settlement_pubkey, _, _, _)| *settlement_pubkey)
+            .map(|(settlement_pubkey, _, vote_account, _, _)| (*settlement_pubkey, *vote_account))
             .collect(),
         rpc_client.clone(),
     )
@@ -121,7 +153,13 @@ pub async fn list_claimable_settlements(
     let results = claimable_settlement_claims
         .into_iter()
         .filter_map(
-            |(settlement_address, settlement, settlement_claims_address, settlement_claims)| {
+            |(
+                settlement_address,
+                settlement,
+                vote_account,
+                settlement_claims_address,
+                settlement_claims,
+            )| {
                 if let Some((stake_accounts_lamports, stake_accounts)) =
                     claimable_stakes.get(&settlement_address)
                 {
@@ -136,6 +174,7 @@ pub async fn list_claimable_settlements(
                         Some(ClaimableSettlementsReturn {
                             settlement_address,
                             settlement,
+                            vote_account,
                             settlement_claims_address,
                             settlement_claims,
                             stake_accounts_lamports: *stake_accounts_lamports,
@@ -212,11 +251,19 @@ pub async fn obtain_settlement_closing_refunds(
     settlement_address: &Pubkey,
     settlement: &Settlement,
     bonds_withdrawer_authority: &Pubkey,
+    vote_account: Option<&Pubkey>,
+    stake_activation: &StakeActivation,
     stake_account_rent: u64,
 ) -> anyhow::Result<SettlementRefundPubkeys> {
     let (settlement_staker_authority, _) = find_settlement_staker_authority(settlement_address);
     let (split_rent_collector, split_rent_refund_account) = {
         if let Some(split_rent_collector) = settlement.split_rent_collector {
+            let vote_account = vote_account.ok_or_else(|| {
+                anyhow!(
+                    "To close settlement {settlement_address}, rent must be returned (collector: {split_rent_collector}), but its bond {} was not found",
+                    settlement.bond
+                )
+            })?;
             let split_rent_refund_accounts = collect_stake_accounts(
                 rpc_client.clone(),
                 Some(bonds_withdrawer_authority),
@@ -236,12 +283,14 @@ pub async fn obtain_settlement_closing_refunds(
                 .collect::<Vec<_>>()
                 .join(", ");
             let split_rent_refund_account = if let Some(found_matching_account) =
-                split_rent_refund_accounts.iter().find(|collected_stake| {
-                    collected_stake.2.delegation().is_some()
-                        && collected_stake.1.saturating_sub(stake_account_rent)
-                            >= settlement.split_rent_amount
-                }) {
-                found_matching_account.0
+                pick_split_rent_refund_account(
+                    &split_rent_refund_accounts,
+                    vote_account,
+                    stake_activation,
+                    settlement.split_rent_amount,
+                    stake_account_rent,
+                ) {
+                found_matching_account
             } else {
                 return Err(anyhow!(
                     "To close settlement {}, rent must be returned (collector: {}), but no funded stake account with at least {} (split rent amount) was found (found stake accounts: {})",
@@ -261,4 +310,133 @@ pub async fn obtain_settlement_closing_refunds(
         split_rent_collector,
         split_rent_refund_account,
     })
+}
+
+/// Largest unlocked, fully deactivated account of the bond's vote account; ties: lowest pubkey.
+pub fn pick_split_rent_refund_account(
+    stake_accounts: &CollectedStakeAccounts,
+    vote_account: &Pubkey,
+    stake_activation: &StakeActivation,
+    split_rent_amount: u64,
+    stake_account_rent: u64,
+) -> Option<Pubkey> {
+    stake_accounts
+        .iter()
+        .filter(|(_, lamports, stake)| {
+            settlement_source(stake, vote_account, stake_activation)
+                == Some(SettlementSource::Deactivated)
+                && lamports.saturating_sub(stake_account_rent) >= split_rent_amount
+        })
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+        .map(|(pubkey, _, _)| *pubkey)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solana_stake_interface::stake_flags::StakeFlags;
+    use solana_stake_interface::stake_history::StakeHistory;
+    use solana_stake_interface::state::{Delegation, Meta, Stake, StakeStateV2};
+
+    const SOL: u64 = 1_000_000_000;
+    const EPOCH: u64 = 1014;
+    const RENT: u64 = 2_282_880;
+    const SPLIT_RENT: u64 = 1_666_240;
+
+    fn delegated(voter: Pubkey, deactivation_epoch: u64, lockup_epoch: u64) -> StakeStateV2 {
+        let mut meta = Meta::default();
+        meta.lockup.epoch = lockup_epoch;
+        StakeStateV2::Stake(
+            meta,
+            Stake {
+                delegation: Delegation {
+                    voter_pubkey: voter,
+                    stake: SOL,
+                    activation_epoch: EPOCH - 10,
+                    deactivation_epoch,
+                    ..Delegation::default()
+                },
+                ..Stake::default()
+            },
+            StakeFlags::empty(),
+        )
+    }
+
+    fn at_epoch() -> StakeActivation {
+        StakeActivation {
+            clock: solana_sdk::clock::Clock {
+                epoch: EPOCH,
+                ..Default::default()
+            },
+            stake_history: StakeHistory::default(),
+            new_rate_activation_epoch: Some(EPOCH - 1),
+        }
+    }
+
+    fn pick(vote: &Pubkey, accounts: &CollectedStakeAccounts) -> Option<Pubkey> {
+        pick_split_rent_refund_account(accounts, vote, &at_epoch(), SPLIT_RENT, RENT)
+    }
+
+    #[test]
+    fn planted_accounts_are_never_picked() {
+        let vote = Pubkey::new_unique();
+        let funded = Pubkey::new_unique();
+        let accounts: CollectedStakeAccounts = vec![
+            (funded, SOL + RENT + 1, delegated(vote, EPOCH - 2, 0)),
+            (Pubkey::new_unique(), 50 * SOL, delegated(vote, u64::MAX, 0)),
+            (
+                Pubkey::new_unique(),
+                50 * SOL,
+                delegated(vote, EPOCH - 2, EPOCH + 1),
+            ),
+            (
+                Pubkey::new_unique(),
+                50 * SOL,
+                delegated(Pubkey::new_unique(), EPOCH - 2, 0),
+            ),
+            (
+                Pubkey::new_unique(),
+                50 * SOL,
+                StakeStateV2::Initialized(Meta::default()),
+            ),
+        ];
+        assert_eq!(pick(&vote, &accounts), Some(funded));
+    }
+
+    #[test]
+    fn the_largest_eligible_account_is_picked() {
+        let vote = Pubkey::new_unique();
+        let large = Pubkey::new_unique();
+        let accounts: CollectedStakeAccounts = vec![
+            (
+                Pubkey::new_unique(),
+                SOL + RENT,
+                delegated(vote, EPOCH - 2, 0),
+            ),
+            (large, 7 * SOL, delegated(vote, EPOCH - 2, 0)),
+        ];
+        assert_eq!(pick(&vote, &accounts), Some(large));
+
+        let near_minimal = Pubkey::new_unique();
+        let accounts: CollectedStakeAccounts = vec![
+            (
+                Pubkey::new_unique(),
+                SOL + RENT,
+                delegated(vote, EPOCH - 2, 0),
+            ),
+            (near_minimal, SOL + RENT + 5, delegated(vote, EPOCH - 2, 0)),
+        ];
+        assert_eq!(pick(&vote, &accounts), Some(near_minimal));
+    }
+
+    #[test]
+    fn nothing_is_picked_when_no_account_covers_the_refund() {
+        let vote = Pubkey::new_unique();
+        let accounts: CollectedStakeAccounts = vec![(
+            Pubkey::new_unique(),
+            RENT + SPLIT_RENT - 1,
+            delegated(vote, EPOCH - 2, 0),
+        )];
+        assert_eq!(pick(&vote, &accounts), None);
+    }
 }

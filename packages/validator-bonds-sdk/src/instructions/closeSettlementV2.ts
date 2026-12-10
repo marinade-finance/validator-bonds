@@ -5,6 +5,7 @@ import {
   SYSVAR_CLOCK_PUBKEY,
   Keypair,
 } from '@solana/web3.js'
+import BN from 'bn.js'
 
 import { getBond, getSettlement } from '../api'
 import {
@@ -16,7 +17,9 @@ import {
 import { findStakeAccounts } from '../web3.js'
 
 import type { ValidatorBondsProgram } from '../sdk'
+import type { StakeAccountParsed } from '../web3.js'
 import type { LoggerPlaceholder } from '@marinade.finance/ts-common'
+import type { ProgramAccountInfo } from '@marinade.finance/web3js-1x'
 import type { PublicKey, TransactionInstruction } from '@solana/web3.js'
 
 export type CloseSettlementParams = {
@@ -135,20 +138,23 @@ export async function getCloseSettlementAccounts({
       settlementAccount,
       program.programId,
     )
+    const { epoch: currentEpoch } =
+      await program.provider.connection.getEpochInfo()
     const stakeAccounts = await findStakeAccounts({
       connection: program,
       staker: settlementAuth,
       withdrawer: bondsAuth,
       voter: voteAccount,
-      currentEpoch: 0,
+      currentEpoch,
     })
-    if (stakeAccounts.length === 0 || stakeAccounts[0] === undefined) {
+    const picked = pickSplitRentRefundAccount(stakeAccounts, currentEpoch)
+    if (picked === undefined) {
       throw new Error(
         'Cannot find any stake account usable to close settlement: ' +
           `${settlementAccount.toBase58()} of vote account ${voteAccount?.toBase58()}`,
       )
     }
-    splitRentRefundAccount = stakeAccounts[0].publicKey
+    splitRentRefundAccount = picked
     logDebug(
       logger,
       `'splitRentRefundAccount' not provided. From chain found [${stakeAccounts.length}][${stakeAccounts.map(s => s.publicKey.toBase58()).join(', ')}]. ` +
@@ -165,4 +171,26 @@ export async function getCloseSettlementAccounts({
     splitRentCollector,
     splitRentRefundAccount,
   }
+}
+
+/**
+ * Picks the refund account: unlocked, fully deactivated first, then the largest balance.
+ * @returns the stake account address, or undefined when every account is locked
+ */
+export function pickSplitRentRefundAccount(
+  stakeAccounts: ProgramAccountInfo<StakeAccountParsed>[],
+  currentEpoch: number,
+): PublicKey | undefined {
+  const deactivated = ({ account }: ProgramAccountInfo<StakeAccountParsed>) =>
+    account.data.deactivationEpoch !== null &&
+    account.data.deactivationEpoch.ltn(currentEpoch)
+  const balance = ({ account }: ProgramAccountInfo<StakeAccountParsed>) =>
+    account.data.balanceLamports ?? new BN(0)
+  return stakeAccounts
+    .filter(({ account }) => !account.data.isLockedUp)
+    .sort(
+      (a, b) =>
+        Number(deactivated(b)) - Number(deactivated(a)) ||
+        balance(b).cmp(balance(a)),
+    )[0]?.publicKey
 }

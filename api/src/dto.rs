@@ -174,6 +174,13 @@ pub struct ValidatorBondRecordSchema {
     funded_amount: Decimal,
     #[schema(value_type = f64)]
     effective_amount: Decimal,
+    /// Bond stake above each stake account's `rent_exempt_reserve + minimum_stake_lamports` floor,
+    /// which `fund_settlement` never moves; settlement stake excluded, withdraw request not
+    /// subtracted. Summed per account without merging: a merge raises what can be funded, and each
+    /// settlement split from a larger account keeps one more floor until it closes. `null` for
+    /// rows stored before the field existed.
+    #[schema(value_type = Option<f64>)]
+    fundable_amount: Option<Decimal>,
     /// Outstanding withdraw request in lamports, `requested - withdrawn`, reported verbatim — it
     /// may exceed the funded amount, because the request is never validated against the balance.
     /// A "withdraw everything" request instead reports the stake not reserved for settlements.
@@ -245,11 +252,12 @@ mod tests {
     use utoipa::OpenApi;
     use validator_bonds_common::dto::{BondType, ValidatorBondRecord};
 
-    const NUMERIC_FIELDS: [&str; 6] = [
+    const NUMERIC_FIELDS: [&str; 7] = [
         "cpmpe",
         "max_stake_wanted",
         "funded_amount",
         "effective_amount",
+        "fundable_amount",
         "remaining_witdraw_request_amount",
         "remainining_settlement_claim_amount",
     ];
@@ -280,7 +288,7 @@ mod tests {
 
     // Bonds without a BondProduct serialize the commission fields as `null` — 96% of production
     // rows — so both shapes have to be exercised against the `nullable` documentation.
-    fn sample_record(commissions: Option<i64>) -> ValidatorBondRecord {
+    fn sample_record(commissions: Option<i64>, fundable: Option<Decimal>) -> ValidatorBondRecord {
         ValidatorBondRecord {
             pubkey: "8BopghjQ763ya26YPXSka3eLneU4ENdYMtjtzDLGsMrn".to_owned(),
             vote_account: "We11J5D4iXcNbdMwCZX2o9RRkwaWBo1AGLADfubmeTb".to_owned(),
@@ -290,6 +298,7 @@ mod tests {
             epoch: 1008,
             funded_amount: Decimal::new(5, 0),
             effective_amount: Decimal::new(7, 0),
+            fundable_amount: fundable,
             remaining_witdraw_request_amount: Decimal::new(11, 0),
             remainining_settlement_claim_amount: Decimal::new(13, 0),
             updated_at: Timestamp::now(),
@@ -612,17 +621,19 @@ mod tests {
         let docs = serde_json::to_value(ApiDoc::openapi()).unwrap();
         let schema = &docs["components"]["schemas"]["ValidatorBondRecord"];
         let properties = &schema["properties"];
-        let serialized = serde_json::to_value(sample_record(Some(800))).unwrap();
+        let serialized = serde_json::to_value(sample_record(Some(800), None)).unwrap();
 
         for commissions in [None, Some(800), Some(i64::MIN)] {
-            assert_shape_matches(
-                &docs,
-                schema,
-                &serde_json::to_value(sample_record(commissions)).unwrap(),
-                "ValidatorBondRecordSchema",
-            );
+            for fundable in [None, Some(Decimal::new(17, 0))] {
+                assert_shape_matches(
+                    &docs,
+                    schema,
+                    &serde_json::to_value(sample_record(commissions, fundable)).unwrap(),
+                    "ValidatorBondRecordSchema",
+                );
+            }
         }
-        let extreme = serde_json::to_value(sample_record(Some(i64::MIN))).unwrap();
+        let extreme = serde_json::to_value(sample_record(Some(i64::MIN), None)).unwrap();
         for field in [
             "inflation_commission_bps",
             "mev_commission_bps",
@@ -667,6 +678,16 @@ mod tests {
                 .contains("withdraw"),
             "the withdraw-request caveat must reach consumers; got {:?}",
             properties["remaining_witdraw_request_amount"]["description"],
+        );
+
+        assert_eq!(properties["fundable_amount"]["nullable"], true);
+        assert!(
+            properties["fundable_amount"]["description"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("settlement"),
+            "the fundable definition must reach consumers; got {:?}",
+            properties["fundable_amount"]["description"],
         );
     }
 

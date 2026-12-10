@@ -294,6 +294,7 @@ validator-bonds -u $RPC_URL show-bond <bond-or-vote-account-address> --verbose
   },
   "amountOwned": "42.407 SOLs",
   "amountActive": "42.407 SOLs",
+  "amountFundable": "37.3955856 SOLs",
   "numberActiveStakeAccounts": 5,
   "amountAtSettlements": "0 SOL",
   "numberSettlementStakeAccounts": 0,
@@ -323,6 +324,11 @@ amountActive = amountOwned - amountAtSettlements - amountToWithdraw
 - **`amountToWithdraw`**: The amount the user has requested to withdraw, which is no longer considered
   active for bond bidding. However, the funds may still be used for settlement funding
   until they are fully withdrawn from the Bonds program.
+- **`amountFundable`**: The part of the bond stake accounts settlements can be funded from. Each stake
+  account keeps about 1.0023 SOL (rent plus the minimum delegation) that cannot fund a settlement, so
+  many small accounts fund little. Merge them, or fund the bond with one larger deposit.
+  A settlement split from a larger account keeps one more floor until it closes, so several
+  settlements can use less than shown. The withdraw request does not reduce it.
 - **`numberActiveStakeAccounts`**: Count of stake accounts in which the active part of the bond is held.
   These accounts collectively represent the `amountActive`.
 - **`numberSettlementStakeAccounts`**: Count of stake accounts currently held in Settlements that
@@ -390,7 +396,7 @@ This is an _alternative method_ for configuring bonds without directly using the
 
 **How it works:**
 
-1. **Mint a bond token** (requires validator identity):
+1. **Mint a bond token** (permission-less, anyone may send it):
 
 ```sh
 validator-bonds -um mint-bond <bond-or-vote-account-address>
@@ -400,6 +406,9 @@ This creates an SPL token sent to the validator identity wallet.
 
 The owner of the `validator identity` keypair may transfer the token
 to any other account using standard means.
+The token is a bearer key: any holder can set the bond authority, also after the validator
+resets the authority; only rotating the validator identity blocks it, and rotating back
+to that identity re-enables its unspent tokens.
 
 Later, when they want to configure the bond account,
 it's required to verify ownership of the Bond's SPL token.

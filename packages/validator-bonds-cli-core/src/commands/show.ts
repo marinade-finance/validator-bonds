@@ -366,6 +366,7 @@ export async function showBond({
     }
     data.amountOwned = bondFunding[0].amountOwned
     data.amountActive = bondFunding[0].amountActive
+    data.amountFundable = bondFunding[0].amountFundable
     data.numberActiveStakeAccounts = bondFunding[0].numberActiveStakeAccounts
     data.amountAtSettlements = bondFunding[0].amountAtSettlements
     data.numberSettlementStakeAccounts =
@@ -450,6 +451,7 @@ export async function showBond({
           )
           bond.amountOwned = bondFunding?.amountOwned
           bond.amountActive = bondFunding?.amountActive
+          bond.amountFundable = bondFunding?.amountFundable
           bond.numberActiveStakeAccounts =
             bondFunding?.numberActiveStakeAccounts
           bond.amountAtSettlements = bondFunding?.amountAtSettlements
