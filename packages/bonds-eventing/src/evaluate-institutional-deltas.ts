@@ -14,7 +14,7 @@ import {
 import type {
   BondType,
   BondsEventV1,
-  BondUnderfundedChangeDetailsWithFundable,
+  BondUnderfundedChangeDetails,
   FirstSeenDetails,
   InstitutionalValidatorData,
   ValidatorState,
@@ -125,7 +125,7 @@ export function evaluateInstitutionalDeltas(
             expected_max_eff_bid_pmpe: null,
             deficit_sol: deficitSol,
             required_sol: requiredSol,
-          } satisfies BondUnderfundedChangeDetailsWithFundable,
+          } satisfies BondUnderfundedChangeDetails,
         ),
       )
     }

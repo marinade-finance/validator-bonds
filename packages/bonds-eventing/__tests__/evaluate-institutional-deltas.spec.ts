@@ -8,7 +8,7 @@ import {
 } from '../src/evaluate-institutional-deltas'
 
 import type {
-  BondUnderfundedChangeDetailsWithFundable as BondUnderfundedChangeDetails,
+  BondUnderfundedChangeDetails,
   FirstSeenDetails,
   InstitutionalValidatorData,
   SettlementAppliedDetails,
