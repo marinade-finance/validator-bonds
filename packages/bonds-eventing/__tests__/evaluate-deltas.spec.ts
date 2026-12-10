@@ -18,7 +18,6 @@ import type {
   AuctionExitedDetails,
   CapChangedDetails,
   BondUnderfundedChangeDetails,
-  BondUnderfundedChangeDetailsWithFundable,
   BondBalanceChangeDetails,
   SettlementAppliedDetails,
   PenaltyExpectedDetails,
@@ -1329,7 +1328,7 @@ describe('evaluateDeltas with fundable amount', () => {
     const [event] = underfunded(v, new Map([[TEST_VOTE_ACCOUNT, fundable]]))
     return {
       message: event!.data.message,
-      details: event!.data.details as BondUnderfundedChangeDetailsWithFundable,
+      details: event!.data.details as BondUnderfundedChangeDetails,
     }
   }
 
