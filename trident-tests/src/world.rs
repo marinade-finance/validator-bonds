@@ -648,7 +648,7 @@ impl World {
             );
         }
 
-        // paused config blocks everything except config administration and claims-account upsizing
+        // paused config blocks everything except config administration, claims upsizing and pause-authority cancels
         let allowed_while_paused = [
             "init_config",
             "configure_config",
@@ -656,8 +656,11 @@ impl World {
             "emergency_resume",
             "upsize_settlement_claims",
         ];
+        // cancel_settlement signer is account 4 (see ix::close_like)
+        let pause_cancel =
+            |c: &Config| name == "cancel_settlement" && ix_keys.get(4) == Some(&c.pause_authority);
         if let Some(c) = &e.cfg_pre {
-            if c.paused && !allowed_while_paused.contains(&name) {
+            if c.paused && !allowed_while_paused.contains(&name) && !pause_cancel(c) {
                 self.flag(
                     "paused_not_blocking",
                     format!("{name} succeeded while config is paused"),

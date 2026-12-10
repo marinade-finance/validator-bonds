@@ -1235,10 +1235,13 @@ impl World {
             "init_settlement",
             init_settlement(self.config, v.bond, signer, self.payer, &args),
         );
-        let expected =
-            signer == cfg.operator_authority && !cfg.paused && max_total > 0 && max_nodes > 0;
+        let expected = signer == cfg.operator_authority
+            && !cfg.paused
+            && max_total > 0
+            && max_nodes > 0
+            && epoch <= clock.epoch;
         if e.ok != expected {
-            self.flag("init_settlement_outcome", format!("operator_ok={} paused={} max_total={max_total} max_nodes={max_nodes} -> ok={} ({:?}) payer={} {} {}", signer == cfg.operator_authority, cfg.paused, e.ok, e.code, e.pre.lamports(&self.payer), e.err, e.logs));
+            self.flag("init_settlement_outcome", format!("operator_ok={} paused={} max_total={max_total} max_nodes={max_nodes} epoch={epoch}/{} -> ok={} ({:?}) payer={} {} {}", signer == cfg.operator_authority, cfg.paused, clock.epoch, e.ok, e.code, e.pre.lamports(&self.payer), e.err, e.logs));
         }
         if !e.ok {
             return None;
@@ -1347,6 +1350,18 @@ impl World {
         let st_post: Settlement = decode(&e.post.get(&self.settlements[si].addr)).unwrap();
         if signer != cfg.operator_authority {
             self.flag("fund_settlement_auth", "non-operator funded a settlement");
+        }
+        let clock = self.clock(t);
+        if (st.epoch_created_for as u128 + cfg.epochs_to_claim_settlement as u128)
+            < clock.epoch as u128
+        {
+            self.flag(
+                "fund_settlement_expired",
+                format!(
+                    "expired settlement funded (created {} + {} < epoch {})",
+                    st.epoch_created_for, cfg.epochs_to_claim_settlement, clock.epoch
+                ),
+            );
         }
         if st.lamports_funded >= st.max_total_claim {
             return; // already fully funded: no-op
@@ -1895,7 +1910,7 @@ impl World {
             .split_rent_collector
             .map(|k| k == split_collector)
             .unwrap_or(true);
-        if !rent_ok || !split_ok || cfg.paused {
+        if !cancel && (!rent_ok || !split_ok) {
             self.flag("close_cancel_collectors", format!("{name}: accepted with wrong rent collector (rent_ok={rent_ok} split_ok={split_ok})"));
         }
         if cancel {
