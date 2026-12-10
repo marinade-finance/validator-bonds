@@ -308,6 +308,8 @@ fn paused_blocks_claims() {
 }
 
 const NO_EXCESS_CODE: u32 = 6083;
+const WRONG_DELEGATION_CODE: u32 = 6020;
+const WRONG_WITHDRAWER_CODE: u32 = 6012;
 
 /// Adds `lamports` to the bond account of vote account `vi`, as a stray transfer would.
 fn send_to_bond(t: &mut Trident, w: &World, vi: usize, lamports: u64) {
@@ -359,7 +361,7 @@ fn refund_bond_balance_needs_a_stake_funded_to_the_bond() {
         "refund_bond_balance",
         refund_bond_balance(w.config, bond, other_bond),
     );
-    assert_fails_with(&e, 6020); // BondStakeWrongDelegation
+    assert_fails_with(&e, WRONG_DELEGATION_CODE);
     let owner = t.random_pubkey();
     let not_funded = w.new_owned_stake(&mut t, Some(0), owner, 10 * SOL, Activation::Active);
     let e = w.exec(
@@ -367,5 +369,5 @@ fn refund_bond_balance_needs_a_stake_funded_to_the_bond() {
         "refund_bond_balance",
         refund_bond_balance(w.config, bond, not_funded),
     );
-    assert_fails_with(&e, 6012); // WrongStakeAccountWithdrawer
+    assert_fails_with(&e, WRONG_WITHDRAWER_CODE);
 }

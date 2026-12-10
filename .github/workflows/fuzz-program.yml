@@ -75,8 +75,7 @@ jobs:
         env:
           FUZZ_ITERATIONS: ${{ inputs.iterations || '20000' }}
           FUZZ_CALLS: ${{ inputs.calls || '60' }}
-          # exit 99 only on a harness finding; program aborts (known, see trident-tests/README.md) are counted
-          # in the metrics table and become findings only with FUZZ_FLAG_PANICS=1
+          # exit 99 only on a harness finding, not on the known program aborts (trident-tests/README.md)
           TRIDENT_EXIT_CODE_MODE: invariants
           FUZZING_METRICS: '1'
           FUZZING_JSON: ${{ runner.temp }}/fuzz-metrics.json

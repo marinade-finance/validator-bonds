@@ -161,8 +161,7 @@ impl World {
         }
     }
 
-    /// A violated invariant. Aborts the iteration unless named in `FUZZ_IGNORE`; Trident counts it and prints its
-    /// seed. Any other panic in harness code ends the whole run as a harness bug.
+    /// A violated invariant: raises Trident's `InvariantViolation` unless the key is in `FUZZ_IGNORE`.
     pub fn flag(&self, key: &str, msg: impl AsRef<str>) {
         if self.ignore.contains(key) {
             return;
@@ -177,16 +176,6 @@ impl World {
             eprintln!("FINDING [{key}] {one_line}");
         }
         std::panic::panic_any(InvariantViolation(format!("[{key}] {one_line}")));
-    }
-
-    /// The message of a panic payload: an [`InvariantViolation`] raised by [`World::flag`], or a plain panic.
-    pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
-        payload
-            .downcast_ref::<InvariantViolation>()
-            .map(|v| v.0.clone())
-            .or_else(|| payload.downcast_ref::<String>().cloned())
-            .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
-            .unwrap_or_default()
     }
 
     // ---- setup --------------------------------------------------------------------

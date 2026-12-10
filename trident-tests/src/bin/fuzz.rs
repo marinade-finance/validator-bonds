@@ -156,7 +156,9 @@ impl FuzzTest {
         w.mutating = false;
         if let Err(p) = r {
             // per-action oracles assume unmodified instructions; only generic invariants may fail here
-            if World::is_generic_finding(&World::panic_message(p.as_ref())) {
+            if p.downcast_ref::<InvariantViolation>()
+                .is_some_and(|v| World::is_generic_finding(&v.0))
+            {
                 std::panic::resume_unwind(p);
             }
         }

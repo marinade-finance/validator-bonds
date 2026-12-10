@@ -745,8 +745,7 @@ impl World {
 
     // ============================ refund bond balance ===========================
 
-    /// Stray lamports on the bond account (what refund_bond_balance recovers), then a refund into a stake that is
-    /// mostly funded to the bond and otherwise fails one of the checks.
+    /// Stray lamports on the bond, then a refund into a stake mostly funded to the bond, otherwise failing a check.
     pub fn act_refund_bond_balance(&mut self, t: &mut Trident) {
         let Some(vi) = self.pick_bonded(t) else {
             return;
