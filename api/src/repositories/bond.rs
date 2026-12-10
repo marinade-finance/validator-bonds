@@ -332,6 +332,7 @@ mod tests {
             epoch,
             funded_amount,
             effective_amount: funded_amount,
+            fundable_amount: None,
             remaining_witdraw_request_amount: Decimal::ZERO,
             remainining_settlement_claim_amount: Decimal::ZERO,
             updated_at: jiff::Timestamp::now(),
