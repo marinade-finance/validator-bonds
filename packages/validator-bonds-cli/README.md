@@ -937,8 +937,16 @@ validator-bonds -um configure-bond \
   <bond-account-address>
 ```
 
-**Implementation:** Built on [`@marinade.finance/ledger-utils`](https://github.com/marinade-finance/marinade-ts-cli/tree/main/packages/lib/ledger-utils),
-a TypeScript wrapper around `@ledgerhq/hw-app-solana`, a behaviour compatible with the
+With several Ledger devices connected, `usb://ledger` fails and lists the wallet ids to put into the url.
+In `usb://ledger/<pubkey>?key=<path>` the pubkey selects the device by its `44'/501'` key (Solana CLI wallet id) or must be the key at `<path>`;
+the wallet always signs with the key at `<path>`. A pubkey found at neither fails.
+Without `key` the pubkey is searched over `44'/501'/a'` and `44'/501'/a'/c'` for `a, c <= 20`, a deeper key needs an explicit `key`.
+Off-chain message signing (`subscribe`, `unsubscribe`, `subscriptions`) works with a keypair file or Ledger only.
+Trezor (`usb://trezor`) signs transactions on Node.js 20.19+ or 22.12+ when `@trezor/connect` and `@trezor/transport` are installed next to the CLI
+(`npm install -g @trezor/connect @trezor/transport` for a global install).
+
+**Implementation:** Built on [`@marinade.finance/solana-hw-wallet`](https://github.com/marinade-finance/ledger-utils/tree/main/packages/solana-hw-wallet),
+a behaviour compatible with the
 [Solana CLI ledger implementation](https://github.com/solana-labs/solana/blob/v1.14.19/clap-utils/src/keypair.rs#L613).
 
 ---
@@ -964,7 +972,7 @@ When installed globally
 # Get npm global installation folder
 npm list -g
 > /usr/lib
-> +-- @marinade.finance/validator-bonds-cli@3.0.0
+> +-- @marinade.finance/validator-bonds-cli@3.2.0
 > ...
 # In this case, the `bin` folder is located at /usr/bin
 ```
@@ -984,7 +992,7 @@ npm i -g @marinade.finance/validator-bonds-cli@latest
 # Verify installation
 npm list -g
 # Output: ~/.local/share/npm/lib
-#         └── @marinade.finance/validator-bonds-cli@3.0.0
+#         └── @marinade.finance/validator-bonds-cli@3.2.0
 ```
 
 To execute the installed packages from any location,
@@ -1043,7 +1051,7 @@ Options:
   -V, --version                                   output the version number
   -u, --url <rpc-url>                             solana RPC URL or a moniker (m/mainnet/mainnet-beta, d/devnet, t/testnet, l/localhost), see https://solana.com/rpc (default: "mainnet", env: RPC_URL)
   -c, --cluster <cluster>                         alias for "-u, --url"
-  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or ledger url in format usb://ledger/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers.
+  -k, --keypair <keypair-or-ledger>               Wallet keypair (path or hardware wallet url in format usb://<ledger|trezor>/[<pubkey>][?key=<derivedPath>]). Wallet keypair is used to pay for the transaction fees and as default value for signers.
                                                   (default: loaded from solana config file or ~/.config/solana/id.json)
   -s, --simulate                                  Simulate (default: false)
   -p, --print-only                                Print only mode, no execution, instructions are printed in base64 to output. This can be used for placing the admin commands to SPL Governance UI by hand. (default: false)
@@ -1181,7 +1189,7 @@ Commands:
   # Get npm global installation folder
   npm list -g
   > ~/.local/share/npm/lib
-  > `-- @marinade.finance/validator-bonds-cli@3.0.0
+  > `-- @marinade.finance/validator-bonds-cli@3.2.0
   # In this case, the 'bin' folder is located at ~/.local/share/npm/bin
 
   # Get validator-bonds binary folder
