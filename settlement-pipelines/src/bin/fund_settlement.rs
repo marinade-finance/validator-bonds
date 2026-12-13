@@ -320,8 +320,10 @@ async fn prepare_funding(
                 lamports_claimed
                     + settlement_funded_claimable_lamports(
                         &settlement_record.settlement_staker_authority,
+                        &settlement_record.vote_account_address,
                         &all_stake_accounts,
                         minimal_stake_lamports,
+                        &stake_activation,
                     )
             }
             SettlementFunderType::ValidatorBond(_) => settlement_record
@@ -418,13 +420,33 @@ async fn prepare_funding(
                     {
                         None
                     } else {
-                        let account = stake_accounts_to_fund.remove(0);
-                        let stake_type = get_stake_state_type(&account.state, &stake_activation);
+                        // the state of the first (most undelegated) account is preferred, and the
+                        // largest account of that state is the destination, as merge_stake
+                        // requires the destination to hold at least as many lamports as the source
+                        let stake_type = get_stake_state_type(
+                            &stake_accounts_to_fund[0].state,
+                            &stake_activation,
+                        );
+                        let destination_index = stake_accounts_to_fund
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, a)| {
+                                get_stake_state_type(&a.state, &stake_activation) == stake_type
+                            })
+                            .fold(0, |largest, (i, a)| {
+                                if a.lamports > stake_accounts_to_fund[largest].lamports {
+                                    i
+                                } else {
+                                    largest
+                                }
+                            });
+                        let account = stake_accounts_to_fund.remove(destination_index);
                         Some((account, stake_type))
                     };
                 if let Some((
                     FundBondStakeAccount {
                         stake_account: destination_stake,
+                        lamports: destination_lamports,
                         ..
                     },
                     destination_stake_state_type,
@@ -439,6 +461,7 @@ async fn prepare_funding(
                     let (merge_groups, non_mergeable) = prepare_merge_instructions(
                         possible_to_merge.iter().collect(),
                         destination_stake,
+                        destination_lamports,
                         destination_stake_state_type,
                         &settlement_record.settlement_address,
                         Some(&settlement_record.vote_account_address),

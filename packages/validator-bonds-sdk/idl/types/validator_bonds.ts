@@ -3906,6 +3906,11 @@ export type ValidatorBonds = {
       "code": 6086,
       "name": "settlementEpochInFuture",
       "msg": "Settlement epoch is in the future"
+    },
+    {
+      "code": 6087,
+      "name": "mergeDestinationSmallerThanSource",
+      "msg": "Merge destination stake account must hold at least as many lamports as the source"
     }
   ],
   "types": [

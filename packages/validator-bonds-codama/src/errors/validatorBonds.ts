@@ -188,6 +188,8 @@ export const VALIDATOR_BONDS_ERROR__STAKE_ACCOUNT_NOT_BIG_ENOUGH_TO_FUND = 0x17c
 export const VALIDATOR_BONDS_ERROR__ARITHMETIC_OVERFLOW = 0x17c5 // 6085
 /** SettlementEpochInFuture: Settlement epoch is in the future */
 export const VALIDATOR_BONDS_ERROR__SETTLEMENT_EPOCH_IN_FUTURE = 0x17c6 // 6086
+/** MergeDestinationSmallerThanSource: Merge destination stake account must hold at least as many lamports as the source */
+export const VALIDATOR_BONDS_ERROR__MERGE_DESTINATION_SMALLER_THAN_SOURCE = 0x17c7 // 6087
 
 export type ValidatorBondsError =
   | typeof VALIDATOR_BONDS_ERROR__ALREADY_PAUSED
@@ -234,6 +236,7 @@ export type ValidatorBondsError =
   | typeof VALIDATOR_BONDS_ERROR__INVALID_WITHDRAW_REQUEST_AUTHORITY
   | typeof VALIDATOR_BONDS_ERROR__MARINADE_LIQUID_ACCOUNTS_MISSING
   | typeof VALIDATOR_BONDS_ERROR__MAX_STAKE_WANTED_TOO_LOW
+  | typeof VALIDATOR_BONDS_ERROR__MERGE_DESTINATION_SMALLER_THAN_SOURCE
   | typeof VALIDATOR_BONDS_ERROR__MERGE_MISMATCH_SAME_SOURCE_DESTINATION
   | typeof VALIDATOR_BONDS_ERROR__NON_BOND_STAKE_AUTHORITIES
   | typeof VALIDATOR_BONDS_ERROR__NO_STAKE_OR_NOT_ACTIVATING_OR_ACTIVATED
@@ -325,6 +328,7 @@ if (process.env['NODE_ENV'] !== 'production') {
     [VALIDATOR_BONDS_ERROR__INVALID_WITHDRAW_REQUEST_AUTHORITY]: `Invalid authority to operate with the withdraw request of validator bond account`,
     [VALIDATOR_BONDS_ERROR__MARINADE_LIQUID_ACCOUNTS_MISSING]: `Marinade liquid State and stake list accounts are required for the mSOL withdrawer`,
     [VALIDATOR_BONDS_ERROR__MAX_STAKE_WANTED_TOO_LOW]: `Max stake wanted value is lower to minimum configured value`,
+    [VALIDATOR_BONDS_ERROR__MERGE_DESTINATION_SMALLER_THAN_SOURCE]: `Merge destination stake account must hold at least as many lamports as the source`,
     [VALIDATOR_BONDS_ERROR__MERGE_MISMATCH_SAME_SOURCE_DESTINATION]: `Source and destination cannot be the same for merge operation`,
     [VALIDATOR_BONDS_ERROR__NON_BOND_STAKE_AUTHORITIES]: `One or both stake authorities does not belong to bonds program`,
     [VALIDATOR_BONDS_ERROR__NO_STAKE_OR_NOT_ACTIVATING_OR_ACTIVATED]: `Stake account is not activating or activated`,

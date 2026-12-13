@@ -29,7 +29,8 @@ export function installStakeMerge(program: Command) {
     .requiredOption(
       '--destination <pubkey>',
       'Destination stake account address to be merged to. ' +
-        'This account will be loaded with SOLs from --source.',
+        'This account will be loaded with SOLs from --source. ' +
+        'It has to hold at least as many lamports as --source.',
       parsePubkey,
     )
     .option(

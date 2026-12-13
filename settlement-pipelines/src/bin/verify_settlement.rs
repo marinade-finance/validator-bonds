@@ -24,7 +24,9 @@ use validator_bonds::state::settlement::{find_settlement_staker_authority, Settl
 use validator_bonds_common::cli_result::{CliError, CliResult};
 use validator_bonds_common::config::get_config;
 use validator_bonds_common::settlements::get_settlements_for_config;
-use validator_bonds_common::stake_accounts::{collect_stake_accounts, CollectedStakeAccounts};
+use validator_bonds_common::stake_accounts::{
+    collect_stake_accounts, CollectedStakeAccounts, StakeActivation,
+};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -141,6 +143,7 @@ fn verify_epoch_settlements(
     onchain_settlements: &HashMap<Pubkey, Settlement>,
     stake_accounts: &CollectedStakeAccounts,
     minimal_stake_lamports: u64,
+    stake_activation: &StakeActivation,
 ) -> (Vec<u64>, Vec<SettlementEpoch>, Vec<SettlementEpoch>) {
     let mut non_verified_epochs = Vec::new();
     let mut non_existing_settlements = Vec::new();
@@ -170,8 +173,10 @@ fn verify_epoch_settlements(
                     find_settlement_staker_authority(&listed_settlement.settlement_address).0;
                 let funded_by_stake_accounts = settlement_funded_claimable_lamports(
                     &settlement_staker_authority,
+                    &listed_settlement.vote_account_address,
                     stake_accounts,
                     minimal_stake_lamports,
+                    stake_activation,
                 );
                 let is_funded = onchain_settlement.lamports_funded > 0
                     || onchain_settlement.lamports_claimed > 0
@@ -276,6 +281,9 @@ async fn real_main(
             .map_err(CliError::retry_able)?;
     let minimal_stake_lamports =
         config_data.minimum_stake_lamports + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
+    let stake_activation = StakeActivation::fetch(rpc_client.clone())
+        .await
+        .map_err(CliError::retry_able)?;
 
     let epochs: Vec<_> = claiming_epoch_range.clone().collect();
     info!(
@@ -300,6 +308,7 @@ async fn real_main(
                 &onchain_settlements,
                 &stake_accounts,
                 minimal_stake_lamports,
+                &stake_activation,
             );
         alerts.non_verified_epochs = non_verified_epochs;
         alerts.non_existing_settlements = non_existing_settlements;
@@ -378,10 +387,26 @@ impl ReportSerializable for VerifySettlementReport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solana_stake_interface::state::{Authorized, Lockup, Meta, StakeStateV2};
+    use solana_stake_interface::stake_flags::StakeFlags;
+    use solana_stake_interface::state::{
+        Authorized, Delegation, Lockup, Meta, Stake, StakeStateV2,
+    };
 
     const SOL: u64 = 1_000_000_000;
     const MIN: u64 = SOL + STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE;
+    const EPOCH: u64 = 1014;
+
+    // An empty StakeHistory makes Agave report the delegation verbatim, so the epochs alone drive it.
+    fn activation() -> StakeActivation {
+        StakeActivation {
+            clock: solana_sdk::clock::Clock {
+                epoch: EPOCH,
+                ..Default::default()
+            },
+            stake_history: solana_stake_interface::stake_history::StakeHistory::default(),
+            new_rate_activation_epoch: Some(EPOCH - 1),
+        }
+    }
 
     fn make_settlement(
         max_total_claim: u64,
@@ -479,6 +504,7 @@ mod tests {
             &onchain,
             &stake_accounts,
             MIN,
+            &activation(),
         );
 
         assert!(non_verified.is_empty());
@@ -502,8 +528,14 @@ mod tests {
         per_epoch.insert(epoch, listed.iter().collect());
         let empty: CollectedStakeAccounts = vec![];
 
-        let (_, _, non_funded) =
-            verify_epoch_settlements(epoch..(epoch + 1), &per_epoch, &onchain, &empty, MIN);
+        let (_, _, non_funded) = verify_epoch_settlements(
+            epoch..(epoch + 1),
+            &per_epoch,
+            &onchain,
+            &empty,
+            MIN,
+            &activation(),
+        );
         assert!(non_funded.is_empty());
     }
 
@@ -525,6 +557,55 @@ mod tests {
             &onchain,
             &stake_accounts,
             MIN,
+            &activation(),
+        );
+        let flagged: Vec<Pubkey> = non_funded.iter().map(|s| s.address).collect();
+        assert_eq!(flagged, vec![addr]);
+    }
+
+    // active stake cannot pay claims, so it does not make an unfunded settlement look funded
+    #[test]
+    fn active_stake_does_not_count_as_funding() {
+        let epoch = 992u64;
+        let addr = Pubkey::new_unique();
+        let onchain: HashMap<Pubkey, Settlement> =
+            HashMap::from([(addr, make_settlement(5 * SOL, 0, 0))]);
+        let listed = [bond_settlement(addr, epoch, 5 * SOL)];
+        let staker = find_settlement_staker_authority(&addr).0;
+        let active = (
+            Pubkey::new_unique(),
+            50 * SOL,
+            StakeStateV2::Stake(
+                Meta {
+                    rent_exempt_reserve: STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
+                    authorized: Authorized {
+                        staker,
+                        withdrawer: Pubkey::new_unique(),
+                    },
+                    lockup: Lockup::default(),
+                },
+                Stake {
+                    delegation: Delegation {
+                        voter_pubkey: listed[0].vote_account_address,
+                        stake: 50 * SOL - STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
+                        activation_epoch: EPOCH - 5,
+                        deactivation_epoch: u64::MAX,
+                        ..Delegation::default()
+                    },
+                    ..Stake::default()
+                },
+                StakeFlags::empty(),
+            ),
+        );
+        let per_epoch: HashMap<u64, Vec<&BondSettlement>> =
+            HashMap::from([(epoch, listed.iter().collect())]);
+        let (_, _, non_funded) = verify_epoch_settlements(
+            epoch..(epoch + 1),
+            &per_epoch,
+            &onchain,
+            &vec![active],
+            MIN,
+            &activation(),
         );
         let flagged: Vec<Pubkey> = non_funded.iter().map(|s| s.address).collect();
         assert_eq!(flagged, vec![addr]);

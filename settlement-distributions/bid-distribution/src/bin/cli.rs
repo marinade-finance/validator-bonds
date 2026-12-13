@@ -15,6 +15,7 @@ use bid_distribution::rewards::{
 };
 use bid_distribution::sam_meta::{SamAuctionResult, ValidatorSamMeta};
 use bid_distribution::settlement_config::BidDistributionConfig;
+use bid_distribution::stake_ownership::without_foreign_liquid_stake;
 use env_logger::{Builder, Env};
 use rust_decimal::Decimal;
 use settlement_common::leader_schedule::load_leader_slot_counts;
@@ -37,7 +38,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use {
     clap::Parser,
-    log::{error, info},
+    log::{error, info, warn},
 };
 
 // prepare-bid-distribution.yml soft-fails on it; clap usage errors exit 2, anyhow 1, panics 101
@@ -140,8 +141,19 @@ fn main() -> anyhow::Result<()> {
             &args.stake_meta_collection,
         ))?;
 
+    // settlements pay only stake that is Marinade's, rewards are still read for all stake accounts
+    let (settlement_stake_meta_collection, foreign_liquid_stake) =
+        without_foreign_liquid_stake(&stake_meta_collection);
+    if !foreign_liquid_stake.is_empty() {
+        warn!(
+            "Left out {} stake accounts with the Marinade liquid staker authority but another withdraw authority: {:?}",
+            foreign_liquid_stake.len(),
+            foreign_liquid_stake
+        );
+    }
+
     info!("Building stake meta collection index...");
-    let stake_meta_index = StakeMetaIndex::new(&stake_meta_collection);
+    let stake_meta_index = StakeMetaIndex::new(&settlement_stake_meta_collection);
     let stake_meta_epoch = stake_meta_collection.epoch;
 
     let stake_authority_filter = bid_distribution_config.whitelist_stake_authorities_filter();
@@ -274,7 +286,10 @@ fn main() -> anyhow::Result<()> {
             previously_staked.as_ref(),
             unpaid.as_ref(),
             vat_debited.as_ref(),
-            &marinade_staked_vote_accounts(&stake_meta_collection, &*stake_authority_filter),
+            &marinade_staked_vote_accounts(
+                &settlement_stake_meta_collection,
+                &*stake_authority_filter,
+            ),
             args.max_vat_unadmitted_stake_bps,
         )?;
 

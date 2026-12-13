@@ -171,58 +171,50 @@ export async function orchestrateWithdrawDeposit({
   const withdrawStakeAccounts: PublicKey[] = []
   const splitStakeAccounts: Keypair[] = []
 
-  // there are some stake accounts to withdraw from
-  if (stakeAccountsToWithdraw.accounts.length > 0) {
-    const destinationStakeAccount = stakeAccountsToWithdraw.accounts[0]
-    assert(destinationStakeAccount !== undefined)
-    // going through from the second item that we want to merge all to the first one
-    for (
-      let mergeIndex = 1;
-      mergeIndex < stakeAccountsToWithdraw.accounts.length;
-      mergeIndex++
-    ) {
-      // merging possible only for the stake accounts of the same state
-      const sourceStakeAccount = stakeAccountsToWithdraw.accounts[mergeIndex]
-      assert(sourceStakeAccount !== undefined)
+  // merging is possible only for stake accounts of the same state, and merge_stake
+  // requires the destination to hold at least as many lamports as the source:
+  // each state group is merged into its largest account, which is then claimed
+  const stateGroups = new Map<
+    string,
+    ProgramAccountInfo<StakeAccountParsed>[]
+  >()
+  for (const stakeAccount of stakeAccountsToWithdraw.accounts) {
+    const stateKey =
+      `${isFullyActive(stakeAccount, currentEpoch)}-` +
+      `${stakeAccount.account.data.isCoolingDown}`
+    const group = stateGroups.get(stateKey) ?? []
+    group.push(stakeAccount)
+    stateGroups.set(stateKey, group)
+  }
+  const groupLamports = (group: ProgramAccountInfo<StakeAccountParsed>[]) =>
+    group.reduce((sum, s) => sum.add(new BN(s.account.lamports)), new BN(0))
+  // the group with the most lamports is claimed last, it takes the split of the remainder
+  const sortedGroups = [...stateGroups.values()].sort((a, b) =>
+    groupLamports(a).cmp(groupLamports(b)),
+  )
 
-      if (
-        isFullyActive(sourceStakeAccount, currentEpoch) ===
-          isFullyActive(destinationStakeAccount, currentEpoch) &&
-        sourceStakeAccount.account.data.isCoolingDown ===
-          destinationStakeAccount.account.data.isCoolingDown
-      ) {
-        const mergeIx = await mergeStakeInstruction({
-          program,
-          configAccount,
-          sourceStakeAccount: sourceStakeAccount.publicKey,
-          destinationStakeAccount: destinationStakeAccount.publicKey,
-        })
-        logDebug(
-          logger,
-          `Merging stake account: ${sourceStakeAccount.publicKey.toBase58()} -> ` +
-            `${destinationStakeAccount.publicKey.toBase58()}`,
-        )
-        instructions.push(mergeIx.instruction)
-      } else {
-        // not possible to merge so let's just to try to withdraw directly the stake account
-        const withdrawRequest = await claimWithdrawRequestInstruction({
-          program,
-          configAccount,
-          withdrawRequestAccount,
-          bondAccount,
-          stakeAccount: sourceStakeAccount.publicKey,
-          authority,
-          voteAccount: withdrawRequestData.voteAccount,
-          splitStakeRentPayer,
-          withdrawer,
-        })
-        withdrawStakeAccounts.push(sourceStakeAccount.publicKey)
-        splitStakeAccounts.push(withdrawRequest.splitStakeAccount)
-        instructions.push(withdrawRequest.instruction)
+  for (const group of sortedGroups) {
+    const destinationStakeAccount = group.reduce((largest, s) =>
+      s.account.lamports > largest.account.lamports ? s : largest,
+    )
+    for (const sourceStakeAccount of group) {
+      if (sourceStakeAccount === destinationStakeAccount) {
+        continue
       }
+      const mergeIx = await mergeStakeInstruction({
+        program,
+        configAccount,
+        sourceStakeAccount: sourceStakeAccount.publicKey,
+        destinationStakeAccount: destinationStakeAccount.publicKey,
+      })
+      logDebug(
+        logger,
+        `Merging stake account: ${sourceStakeAccount.publicKey.toBase58()} -> ` +
+          `${destinationStakeAccount.publicKey.toBase58()}`,
+      )
+      instructions.push(mergeIx.instruction)
     }
 
-    // managing the withdraw request for the first stake account in the list
     const withdrawRequest = await claimWithdrawRequestInstruction({
       program,
       configAccount,

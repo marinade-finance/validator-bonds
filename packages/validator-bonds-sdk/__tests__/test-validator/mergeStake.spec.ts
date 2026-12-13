@@ -46,7 +46,8 @@ describe('Validator Bonds fund bond', () => {
       configAccount,
       program.programId,
     )
-    const [lamports1, lamports2] = [2, 3].map(n => n * LAMPORTS_PER_SOL)
+    // merge_stake requires the destination to hold at least as many lamports as the source
+    const [lamports1, lamports2] = [3, 2].map(n => n * LAMPORTS_PER_SOL)
     const {
       stakeAccount: stakeAccount1,
       withdrawer: withdrawer1,

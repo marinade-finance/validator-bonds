@@ -38,6 +38,7 @@ import {
   getAndCheckStakeAccount,
   StakeStates,
   createBondsFundedStakeAccount,
+  createSettlementFundedDelegatedStake,
 } from '../utils/staking'
 import {
   executeInitBondInstruction,
@@ -798,6 +799,162 @@ describe('Staking merge verification/investigation', () => {
     expect(
       (await provider.connection.getAccountInfo(settlementStake))?.lamports,
     ).toEqual(lamportsToFund)
+  })
+
+  it('cannot merge bond stake into a smaller destination', async () => {
+    const { voteAccount } = await createVoteAccount({ provider })
+    const small = await createBondsFundedStakeAccount({
+      program,
+      provider,
+      configAccount,
+      voteAccount,
+      lamports: 2 * LAMPORTS_PER_SOL,
+    })
+    const large = await createBondsFundedStakeAccount({
+      program,
+      provider,
+      configAccount,
+      voteAccount,
+      lamports: 5 * LAMPORTS_PER_SOL,
+    })
+    await warpToNextEpoch(provider)
+
+    const { instruction: ixToSmaller } = await mergeStakeInstruction({
+      program,
+      configAccount,
+      sourceStakeAccount: large,
+      destinationStakeAccount: small,
+    })
+    try {
+      await provider.sendIx([], ixToSmaller)
+      throw new Error('failure expected; destination holds fewer lamports')
+    } catch (e) {
+      verifyError(e, Errors, 6087, 'at least as many lamports as the source')
+    }
+    expect((await provider.connection.getAccountInfo(large))?.lamports).toEqual(
+      5 * LAMPORTS_PER_SOL,
+    )
+    expect((await provider.connection.getAccountInfo(small))?.lamports).toEqual(
+      2 * LAMPORTS_PER_SOL,
+    )
+
+    const { instruction: ixToLarger } = await mergeStakeInstruction({
+      program,
+      configAccount,
+      sourceStakeAccount: small,
+      destinationStakeAccount: large,
+    })
+    await provider.sendIx([], ixToLarger)
+    await assertNotExist(provider, small)
+    expect((await provider.connection.getAccountInfo(large))?.lamports).toEqual(
+      7 * LAMPORTS_PER_SOL,
+    )
+  })
+
+  it('merge bond stake into a destination of equal size', async () => {
+    const { voteAccount } = await createVoteAccount({ provider })
+    const first = await createBondsFundedStakeAccount({
+      program,
+      provider,
+      configAccount,
+      voteAccount,
+      lamports: 3 * LAMPORTS_PER_SOL,
+    })
+    const second = await createBondsFundedStakeAccount({
+      program,
+      provider,
+      configAccount,
+      voteAccount,
+      lamports: 3 * LAMPORTS_PER_SOL,
+    })
+    await warpToNextEpoch(provider)
+
+    const { instruction } = await mergeStakeInstruction({
+      program,
+      configAccount,
+      sourceStakeAccount: second,
+      destinationStakeAccount: first,
+    })
+    await provider.sendIx([], instruction)
+    await assertNotExist(provider, second)
+    expect((await provider.connection.getAccountInfo(first))?.lamports).toEqual(
+      6 * LAMPORTS_PER_SOL,
+    )
+  })
+
+  it('cannot merge settlement stake into a smaller destination', async () => {
+    const { voteAccount, validatorIdentity } = await createVoteAccount({
+      provider,
+    })
+    await executeInitBondInstruction({
+      program,
+      provider,
+      configAccount,
+      voteAccount,
+      validatorIdentity,
+    })
+    const { settlementAccount } = await executeInitSettlement({
+      configAccount,
+      program,
+      provider,
+      voteAccount,
+      operatorAuthority,
+      maxTotalClaim: 10 * LAMPORTS_PER_SOL,
+      currentEpoch: await currentEpoch(provider),
+    })
+    const [stakerAuthority] = settlementStakerAuthority(
+      settlementAccount,
+      program.programId,
+    )
+    const small = await createSettlementFundedDelegatedStake({
+      program,
+      provider,
+      configAccount,
+      settlementAccount,
+      voteAccount,
+      lamports: 2 * LAMPORTS_PER_SOL,
+    })
+    const large = await createSettlementFundedDelegatedStake({
+      program,
+      provider,
+      configAccount,
+      settlementAccount,
+      voteAccount,
+      lamports: 8 * LAMPORTS_PER_SOL,
+    })
+    await warpToNextEpoch(provider)
+
+    const { instruction: ixToSmaller } = await mergeStakeInstruction({
+      program,
+      configAccount,
+      sourceStakeAccount: large,
+      destinationStakeAccount: small,
+      settlementAccount,
+      stakerAuthority,
+    })
+    try {
+      await provider.sendIx([], ixToSmaller)
+      throw new Error('failure expected; destination holds fewer lamports')
+    } catch (e) {
+      verifyError(e, Errors, 6087, 'at least as many lamports as the source')
+    }
+    expect((await provider.connection.getAccountInfo(large))?.lamports).toEqual(
+      8 * LAMPORTS_PER_SOL,
+    )
+
+    const { instruction: ixToLarger } = await mergeStakeInstruction({
+      program,
+      configAccount,
+      sourceStakeAccount: small,
+      destinationStakeAccount: large,
+      settlementAccount,
+      stakerAuthority,
+    })
+    await provider.sendIx([], ixToLarger)
+    await assertNotExist(provider, small)
+    const merged = await getStakeAccount(program.provider, large)
+    expect(merged.staker).toEqual(stakerAuthority)
+    expect(merged.balanceLamports).toEqual(10 * LAMPORTS_PER_SOL)
   })
 
   async function createBondsFundedStakeAccountActivated(

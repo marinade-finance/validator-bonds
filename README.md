@@ -140,7 +140,12 @@ operator can `cancel_settlement` and `reset_stake` to fund another one, dropping
 leaves. `reset_stake` returns the stake to the bond without re-delegating it, and any overfunded
 excess returns to the bond once the settlement closes. A live vote account is funded and reset as
 before. A vote-owned address with zeroed data can be initialized by anyone, who then passes as the
-bond's validator identity; only the vote account's withdraw authority can leave it in that state.
+bond's validator identity. Not only the vote account's withdraw authority can bring a closed vote
+account back: once it is closed, the holder of the vote account address keypair can create a vote
+account at the same address with their own node identity, or allocate a zeroed vote-owned account
+there for anyone to initialize. Whoever then names the node identity of that account can replace
+the bond authority and, after `withdraw_lockup_epochs`, withdraw the bond. Validators should withdraw
+the bond before closing the vote account and keep the vote account keypair as safe as a bond key.
 
 A returned account can still be cooling down while holding fewer lamports than its recorded stake,
 because claims withdrew from it; funding it then picks a split the stake program rejects with

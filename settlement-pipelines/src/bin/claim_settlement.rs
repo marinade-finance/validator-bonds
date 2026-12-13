@@ -1,12 +1,12 @@
 use anchor_client::{DynSigner, Program};
 use anyhow::anyhow;
 use clap::Parser;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use serde::Serialize;
 use settlement_pipelines::arguments::{
     init_from_opts, ExecutionOpts, GlobalOpts, InitializedGlobalOpts, ReportOpts, TipPolicyOpts,
 };
-use settlement_pipelines::executor::execute;
+use settlement_pipelines::executor::{execute, RunSummary};
 use settlement_pipelines::init::{get_executor, init_log};
 use settlement_pipelines::json_data::load_merkle_tree_collections;
 use settlement_pipelines::marinade_liquid::{
@@ -19,7 +19,7 @@ use settlement_pipelines::reporting_data::{ReportingReasonSettlement, Settlement
 use settlement_pipelines::settlement_data::{parse_from_merkle_tree_collections, SettlementRecord};
 use settlement_pipelines::settlements::{list_claimable_settlements, ClaimableSettlementsReturn};
 use settlement_pipelines::stake_accounts::{
-    get_stake_state_type, prepare_merge_instructions, prioritize_for_claiming,
+    plan_merges_into_largest, prepare_merge_instructions, prioritize_for_claiming,
     STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
 };
 use settlement_pipelines::stake_accounts_cache::StakeAccountsCache;
@@ -32,7 +32,7 @@ use solana_sdk::sysvar::clock::ID as clock_id;
 use solana_sdk_ids::sysvar::stake_history::ID as stake_history_id;
 use solana_stake_interface::program::ID as stake_program_id;
 use solana_transaction_builder::{group, Group};
-use solana_transaction_builder_executor::RunConfig;
+use solana_transaction_builder_executor::{GroupOutcome, GroupStatus, RunConfig, RunReport};
 use solana_transaction_executor::TransactionExecutor;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -61,6 +61,11 @@ use validator_bonds_common::settlements::{
 use validator_bonds_common::stake_accounts::{
     collect_stake_accounts, filter_settlement_sources, CollectedStakeAccounts, StakeActivation,
 };
+
+/// A claim whose source stake account vanished between planning and execution (e.g. merged into
+/// another stake account of the settlement) is planned again from reloaded stake accounts at
+/// most this many times; then it is reported as an error.
+const MAX_CLAIM_SOURCE_RELOADS: usize = 3;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -268,21 +273,15 @@ async fn merge_stake_accounts(
     let mut groups: Vec<Group> = vec![];
     let mut settlements_with_merge_operation: HashSet<Pubkey> = HashSet::new();
     for claimable_settlement in claimable_settlements.iter() {
-        let mergeable_stake_accounts = if claimable_settlement.stake_accounts.len() > 1 {
-            let destination_stake = claimable_settlement.stake_accounts[0];
-            let destination_type = get_stake_state_type(&destination_stake.2, stake_activation);
-            let possible_to_merge = claimable_settlement.stake_accounts.iter().skip(1).collect();
-            settlements_with_merge_operation.insert(claimable_settlement.settlement_address);
-            Some((destination_stake.0, destination_type, possible_to_merge))
-        } else {
-            None
-        };
-        if let Some((destination_stake, destination_type, possible_to_merge)) =
-            mergeable_stake_accounts
+        // every state group is merged into its largest account
+        for (destination, destination_type, possible_to_merge) in
+            plan_merges_into_largest(&claimable_settlement.stake_accounts, stake_activation)
         {
+            settlements_with_merge_operation.insert(claimable_settlement.settlement_address);
             let (merge_groups, _) = prepare_merge_instructions(
                 possible_to_merge,
-                destination_stake,
+                destination.0,
+                destination.1,
                 destination_type,
                 &claimable_settlement.settlement_address,
                 None,
@@ -305,24 +304,90 @@ async fn merge_stake_accounts(
     .await;
     reporting.add_tx_execution_result(&summary, "MergeSettlementStakeAccounts");
     // after execution let's consult which stake accounts were not merged
-    let (withdrawer_authority, _) = find_bonds_withdrawer_authority(config_address);
     for settlement_address in settlements_with_merge_operation {
-        let (stake_authority, _) = find_settlement_staker_authority(&settlement_address);
         for s in claimable_settlements
             .iter_mut()
             .filter(|s| s.settlement_address == settlement_address)
         {
-            let stake_accounts = collect_stake_accounts(
+            s.stake_accounts = load_settlement_sources(
                 rpc_client.clone(),
-                Some(&withdrawer_authority),
-                Some(&stake_authority),
+                config_address,
+                &settlement_address,
+                &s.vote_account,
+                stake_activation,
             )
             .await?;
-            s.stake_accounts =
-                filter_settlement_sources(stake_accounts, &s.vote_account, stake_activation);
         }
     }
     Ok(())
+}
+
+/// Stake accounts of the settlement that can pay its claims.
+async fn load_settlement_sources(
+    rpc_client: Arc<RpcClient>,
+    config_address: &Pubkey,
+    settlement_address: &Pubkey,
+    vote_account: &Pubkey,
+    stake_activation: &StakeActivation,
+) -> anyhow::Result<CollectedStakeAccounts> {
+    let (withdrawer_authority, _) = find_bonds_withdrawer_authority(config_address);
+    let (stake_authority, _) = find_settlement_staker_authority(settlement_address);
+    let stake_accounts = collect_stake_accounts(
+        rpc_client,
+        Some(&withdrawer_authority),
+        Some(&stake_authority),
+    )
+    .await?;
+    Ok(filter_settlement_sources(
+        stake_accounts,
+        vote_account,
+        stake_activation,
+    ))
+}
+
+/// A claim whose transaction failed or was not sent, and whose source stake account is no longer
+/// among the settlement's sources (e.g. it was merged into another stake account of the
+/// settlement between planning and execution): (group id, tree node index, source).
+fn vanished_source_claims(
+    outcomes: &[GroupOutcome],
+    claim_sources: &HashMap<String, (u64, Pubkey)>,
+    current_sources: &HashSet<Pubkey>,
+) -> Vec<(String, u64, Pubkey)> {
+    outcomes
+        .iter()
+        .filter(|outcome| {
+            matches!(
+                outcome.status,
+                GroupStatus::Failed { .. }
+                    | GroupStatus::NotSent { .. }
+                    | GroupStatus::NotLanded { .. }
+            )
+        })
+        .filter_map(|outcome| {
+            claim_sources
+                .get(&outcome.id)
+                .filter(|(_, source)| !current_sources.contains(source))
+                .map(|(index, source)| (outcome.id.clone(), *index, *source))
+        })
+        .collect()
+}
+
+/// The summary without the outcomes of `group_ids`.
+fn without_groups(summary: &RunSummary, group_ids: &HashSet<&str>) -> RunSummary {
+    RunSummary {
+        report: RunReport {
+            groups: summary
+                .report
+                .groups
+                .iter()
+                .filter(|outcome| !group_ids.contains(outcome.id.as_str()))
+                .cloned()
+                .collect(),
+            transactions: summary.report.transactions.clone(),
+        },
+        tx_count: summary.tx_count,
+        ix_count: summary.ix_count,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -331,7 +396,7 @@ async fn claim_settlement(
     rpc_client: Arc<RpcClient>,
     transaction_executor: Arc<TransactionExecutor>,
     fee_payer: &Arc<Keypair>,
-    claimable_settlement: ClaimableSettlementsReturn,
+    mut claimable_settlement: ClaimableSettlementsReturn,
     settlement_json_data: &SettlementRecord,
     config_address: &Pubkey,
     run_config: &RunConfig,
@@ -342,14 +407,149 @@ async fn claim_settlement(
     minimal_stake_lamports: u64,
     stake_activation: &StakeActivation,
 ) -> anyhow::Result<()> {
+    // tree node indexes to claim again, the claims whose source stake account vanished
+    let mut retry_indexes: Option<HashSet<u64>> = None;
+    let mut source_reloads: usize = 0;
+    loop {
+        let (groups, claim_sources) = plan_claim_groups(
+            program,
+            rpc_client.clone(),
+            &claimable_settlement,
+            settlement_json_data,
+            config_address,
+            reporting,
+            settlement_claimed_amounts,
+            stake_accounts_to_cache,
+            marinade_liquid,
+            minimal_stake_lamports,
+            stake_activation,
+            retry_indexes.as_ref(),
+        )
+        .await?;
+
+        let summary = execute(
+            &transaction_executor,
+            &fee_payer.pubkey(),
+            groups,
+            &[fee_payer.clone() as Arc<dyn Signer + Send + Sync>],
+            run_config,
+        )
+        .await;
+        let execution_message = format!(
+            "ClaimSettlement {}",
+            claimable_settlement.settlement_address
+        );
+
+        // a failed claim whose source stake account is gone is planned again from reloaded accounts
+        let has_failed_claims = summary.report.groups.iter().any(|outcome| {
+            matches!(
+                outcome.status,
+                GroupStatus::Failed { .. }
+                    | GroupStatus::NotSent { .. }
+                    | GroupStatus::NotLanded { .. }
+            )
+        });
+        let vanished = if has_failed_claims {
+            match load_settlement_sources(
+                rpc_client.clone(),
+                config_address,
+                &claimable_settlement.settlement_address,
+                &claimable_settlement.vote_account,
+                stake_activation,
+            )
+            .await
+            {
+                Ok(reloaded) => {
+                    let current_sources: HashSet<Pubkey> = reloaded.iter().map(|s| s.0).collect();
+                    let vanished = vanished_source_claims(
+                        &summary.report.groups,
+                        &claim_sources,
+                        &current_sources,
+                    );
+                    if !vanished.is_empty() {
+                        // reloaded balances already reflect the claims that landed
+                        for (pubkey, _, _) in claimable_settlement
+                            .stake_accounts
+                            .iter()
+                            .chain(reloaded.iter())
+                        {
+                            settlement_claimed_amounts.remove(pubkey);
+                        }
+                        claimable_settlement.stake_accounts = reloaded;
+                    }
+                    vanished
+                }
+                Err(e) => {
+                    reporting.retryable().with_err(e).add();
+                    vec![]
+                }
+            }
+        } else {
+            vec![]
+        };
+        if vanished.is_empty() {
+            reporting.add_tx_execution_result(&summary, execution_message);
+            break;
+        }
+        let vanished_ids: HashSet<&str> = vanished.iter().map(|(id, _, _)| id.as_str()).collect();
+        reporting
+            .add_tx_execution_result(&without_groups(&summary, &vanished_ids), &execution_message);
+        if source_reloads >= MAX_CLAIM_SOURCE_RELOADS {
+            for (_, index, source) in vanished.iter() {
+                reporting.error().with_msg(format!(
+                    "Claim source stake account {} of settlement {} vanished, index {} (epoch {}) not claimed after {} reloads of the settlement stake accounts",
+                    source,
+                    claimable_settlement.settlement_address,
+                    index,
+                    claimable_settlement.settlement.epoch_created_for,
+                    MAX_CLAIM_SOURCE_RELOADS,
+                )).add();
+            }
+            break;
+        }
+        source_reloads += 1;
+        warn!(
+            "Settlement {}: {} claims failed as their source stake accounts vanished, reloaded stake accounts and claiming again ({}/{})",
+            claimable_settlement.settlement_address,
+            vanished.len(),
+            source_reloads,
+            MAX_CLAIM_SOURCE_RELOADS,
+        );
+        retry_indexes = Some(vanished.iter().map(|(_, index, _)| *index).collect());
+    }
+
+    Ok(())
+}
+
+/// Claim groups of the not yet claimed tree nodes (only `retry_indexes` when given), each with
+/// the tree node index and the source stake account it claims from, keyed by group id.
+#[allow(clippy::too_many_arguments)]
+async fn plan_claim_groups(
+    program: &Program<Arc<DynSigner>>,
+    rpc_client: Arc<RpcClient>,
+    claimable_settlement: &ClaimableSettlementsReturn,
+    settlement_json_data: &SettlementRecord,
+    config_address: &Pubkey,
+    reporting: &mut ReportHandler<ClaimSettlementsReport>,
+    settlement_claimed_amounts: &mut HashMap<Pubkey, u64>,
+    stake_accounts_to_cache: &mut StakeAccountsCache,
+    marinade_liquid: &mut Option<anyhow::Result<MarinadeLiquidStakeList>>,
+    minimal_stake_lamports: u64,
+    stake_activation: &StakeActivation,
+    retry_indexes: Option<&HashSet<u64>>,
+) -> anyhow::Result<(Vec<Group>, HashMap<String, (u64, Pubkey)>)> {
     let (bonds_withdrawer_authority, _) = find_bonds_withdrawer_authority(config_address);
     let empty_stake_accounts: CollectedStakeAccounts = vec![];
     let mut groups: Vec<Group> = vec![];
+    let mut claim_sources: HashMap<String, (u64, Pubkey)> = HashMap::new();
     for tree_node in settlement_json_data.tree_nodes.iter() {
         assert_eq!(
             claimable_settlement.settlement_address,
             settlement_json_data.settlement_address
         );
+        if retry_indexes.is_some_and(|indexes| !indexes.contains(&tree_node.index)) {
+            continue;
+        }
         if claimable_settlement
             .settlement_claims
             .is_set(tree_node.index)
@@ -515,32 +715,14 @@ async fn claim_settlement(
                     tree_node_hash: tree_node.hash().to_bytes(),
                 },
             });
-        groups.push(group(
-            format!(
-                "claim {} {}",
-                settlement_json_data.settlement_address, tree_node.index
-            ),
-            req.instructions(),
-        )?);
+        let group_id = format!(
+            "claim {} {}",
+            settlement_json_data.settlement_address, tree_node.index
+        );
+        claim_sources.insert(group_id.clone(), (tree_node.index, stake_account_from));
+        groups.push(group(group_id, req.instructions())?);
     }
-
-    let summary = execute(
-        &transaction_executor,
-        &fee_payer.pubkey(),
-        groups,
-        &[fee_payer.clone() as Arc<dyn Signer + Send + Sync>],
-        run_config,
-    )
-    .await;
-    reporting.add_tx_execution_result(
-        &summary,
-        format!(
-            "ClaimSettlement {}",
-            claimable_settlement.settlement_address
-        ),
-    );
-
-    Ok(())
+    Ok((groups, claim_sources))
 }
 
 fn get_settlement_from_json<'a>(
@@ -1265,5 +1447,96 @@ impl ReportSerializable for ClaimSettlementsReport {
             serde_json::to_value(summary)
                 .unwrap_or_else(|e| serde_json::json!({"error": e.to_string()}))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solana_sdk::signature::Signature;
+
+    fn outcome(id: &str, status: GroupStatus) -> GroupOutcome {
+        GroupOutcome {
+            id: id.to_string(),
+            status,
+        }
+    }
+
+    fn failed() -> GroupStatus {
+        GroupStatus::Failed {
+            error: "AccountNotFound".to_string(),
+            logs: vec![],
+            signature: None,
+        }
+    }
+
+    #[test]
+    fn vanished_source_claims_are_failed_claims_whose_source_is_gone() {
+        let (gone, kept) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let claim_sources: HashMap<String, (u64, Pubkey)> = HashMap::from([
+            ("landed".to_string(), (0, gone)),
+            ("failed-gone".to_string(), (1, gone)),
+            ("failed-kept".to_string(), (2, kept)),
+            ("not-sent-gone".to_string(), (3, gone)),
+            ("not-landed-gone".to_string(), (4, gone)),
+            ("unknown-gone".to_string(), (5, gone)),
+        ]);
+        let outcomes = vec![
+            outcome(
+                "landed",
+                GroupStatus::Landed {
+                    signature: Signature::default(),
+                    slot: 1,
+                },
+            ),
+            outcome("failed-gone", failed()),
+            outcome("failed-kept", failed()),
+            outcome(
+                "not-sent-gone",
+                GroupStatus::NotSent {
+                    reason: "simulation failed".to_string(),
+                },
+            ),
+            outcome("not-landed-gone", GroupStatus::NotLanded { attempts: 3 }),
+            // may still land, claiming it again could fail as already claimed
+            outcome(
+                "unknown-gone",
+                GroupStatus::Unknown {
+                    reason: "timeout".to_string(),
+                    signatures: vec![],
+                },
+            ),
+        ];
+
+        let mut vanished =
+            vanished_source_claims(&outcomes, &claim_sources, &HashSet::from([kept]));
+        vanished.sort();
+
+        assert_eq!(
+            vanished,
+            vec![
+                ("failed-gone".to_string(), 1, gone),
+                ("not-landed-gone".to_string(), 4, gone),
+                ("not-sent-gone".to_string(), 3, gone),
+            ]
+        );
+    }
+
+    #[test]
+    fn without_groups_drops_only_the_given_outcomes() {
+        let summary = RunSummary {
+            report: RunReport {
+                groups: vec![outcome("a", failed()), outcome("b", failed())],
+                transactions: vec![],
+            },
+            tx_count: 2,
+            ix_count: 2,
+        };
+
+        let filtered = without_groups(&summary, &HashSet::from(["a"]));
+
+        assert_eq!(filtered.errors().len(), 1);
+        assert!(filtered.errors()[0].starts_with("b: "));
+        assert_eq!(filtered.tx_count, 2);
     }
 }

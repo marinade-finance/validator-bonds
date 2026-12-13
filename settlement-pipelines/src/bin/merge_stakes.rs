@@ -199,6 +199,8 @@ async fn merge_stake(
             debug!("Only single stake account found for {merge_stake_accounts:?}, skipping");
             continue;
         }
+        // sorted by lamports descending: the first is the largest, merge_stake requires
+        // the destination to hold at least as many lamports as the source
         let destination_stake = &merge_stake_accounts[0].0;
         let destination_stake_state_type = merge_stake_accounts[0].1;
         let possible_to_merge: Vec<&CollectedStakeAccount> = merge_stake_accounts
@@ -210,6 +212,7 @@ async fn merge_stake(
         let (merge_groups, non_mergeable) = prepare_merge_instructions(
             possible_to_merge,
             destination_stake.0,
+            destination_stake.1,
             destination_stake_state_type,
             &Pubkey::default(), // not caring about settlements, just not-settled stake accounts
             Some(vote_account),

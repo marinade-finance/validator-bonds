@@ -108,6 +108,8 @@ The admin authority can utilize the `slots_to_start_settlement_claiming` option 
 
 In the event that the operator authority's hot wallet key is compromised, the admin authority gains time until the `slots_to_start_settlement_claiming` period elapses to switch the operator authority to another wallet and manage the cancellation of any unauthorized settlements.
 
+The delay counts from `init_settlement` only; `fund_settlement` records no slot and adds no delay. Once the delay of a settlement has elapsed, the operator can fund it and claim from it in the same transaction: inactive stake is paid out at once, active stake from the next epoch. The admin's time to react therefore starts when an unauthorized settlement is created, an event that moves no funds and looks like any legitimate `init_settlement`. Monitoring must alert on every on-chain settlement that is not in the expected settlement list (`verify-settlement` reports these as unknown settlements, funded or not) and run often enough that the admin can act well within `slots_to_start_settlement_claiming`.
+
 **IMPORTANT:** If the admin authority is held under a multisig or DAO management system, it must be positioned for immediate transaction execution to implement changes once all required signatures are obtained.
 
 ## Deployment
