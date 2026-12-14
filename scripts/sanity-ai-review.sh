@@ -73,8 +73,8 @@ How the institutional payouts are computed, per validator, over its institutiona
   institutional validator rewards less the distributor fee.
 - The digest table 'Institutional reward drivers' holds these inputs per validator for both epochs;
   name the inputs that moved and by how much.
-- The average APY of the check is a 5% trimmed mean over Select validators, so one outlier does not
-  move it alone; the digest prints the same mean.
+- The average APY of the check is a 5% trimmed mean over Select validators: it damps a single
+  validator's spike but does not rule it out; the digest prints the same mean.
   Where a failed check carries "leaveOneOut", read it first: "explainedByTopDriver": true means the
   metric is within the thresholds once its top driver validator is left out, so it is a single-validator
   outlier; name the validator, its value and the metric without it. false means more than one validator
