@@ -2026,6 +2026,12 @@ impl World {
                             "merged stakes that are not both funded with matching stakers",
                         );
                     }
+                    if pb.lamports() < pa.lamports() {
+                        self.flag(
+                            "merge_into_smaller",
+                            "merged stake into a destination holding fewer lamports than the source",
+                        );
+                    }
                     if e.post.lamports(&a) != 0 && e.post.lamports(&b) != 0 {
                         self.flag("merge_no_drain", "merge did not close the source");
                     }

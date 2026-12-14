@@ -266,4 +266,7 @@ pub enum ErrorCode {
 
     #[msg("Settlement epoch is in the future")]
     SettlementEpochInFuture, // 6086 0x17c6
+
+    #[msg("Merge destination stake account must hold at least as many lamports as the source")]
+    MergeDestinationSmallerThanSource, // 6087 0x17c7
 }

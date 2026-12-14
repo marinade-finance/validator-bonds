@@ -35,6 +35,7 @@
     "test": "pnpm test:validator"
   },
   "dependencies": {
+    "@anza-xyz/solana-rpc-get-stake-activation": "1.0.1",
     "@coral-xyz/anchor": "npm:@anchor-lang/core@^1.2.1",
     "@ledgerhq/hw-app-solana": "7.13.0",
     "@marinade.finance/anchor-common": "6.0.0",

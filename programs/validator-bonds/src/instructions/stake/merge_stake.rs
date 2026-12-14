@@ -105,6 +105,14 @@ impl MergeStake<'_> {
             )));
         }
 
+        let source_lamports = ctx.accounts.source_stake.get_lamports();
+        let destination_lamports = ctx.accounts.destination_stake.get_lamports();
+        if destination_lamports < source_lamports {
+            return Err(error!(ErrorCode::MergeDestinationSmallerThanSource)
+                .with_account_name("destination_stake")
+                .with_values((destination_lamports, source_lamports)));
+        }
+
         let (settlement_staker_authority, settlement_bump) =
             find_settlement_staker_authority(&settlement);
 

@@ -1,6 +1,11 @@
 import assert from 'assert'
 
-import { logDebug } from '@marinade.finance/ts-common'
+import {
+  getStakeActivatingAndDeactivating,
+  getStakeHistory,
+} from '@anza-xyz/solana-rpc-get-stake-activation'
+import { logDebug, logWarn } from '@marinade.finance/ts-common'
+import { SYSVAR_STAKE_HISTORY_PUBKEY } from '@solana/web3.js'
 import BN from 'bn.js'
 
 import { getBond, getConfig, getWithdrawRequest } from '../api'
@@ -16,6 +21,7 @@ import { findStakeAccounts, minimalSizeStakeAccount } from '../web3.js'
 
 import type { ValidatorBondsProgram, WithdrawRequest } from '../sdk'
 import type { StakeAccountParsed } from '../web3.js'
+import type { StakeHistoryEntry } from '@anza-xyz/solana-rpc-get-stake-activation'
 import type { Wallet as WalletInterface } from '@coral-xyz/anchor/dist/cjs/provider'
 import type { LoggerPlaceholder } from '@marinade.finance/ts-common'
 import type { ProgramAccountInfo } from '@marinade.finance/web3js-1x'
@@ -171,58 +177,72 @@ export async function orchestrateWithdrawDeposit({
   const withdrawStakeAccounts: PublicKey[] = []
   const splitStakeAccounts: Keypair[] = []
 
-  // there are some stake accounts to withdraw from
-  if (stakeAccountsToWithdraw.accounts.length > 0) {
-    const destinationStakeAccount = stakeAccountsToWithdraw.accounts[0]
-    assert(destinationStakeAccount !== undefined)
-    // going through from the second item that we want to merge all to the first one
-    for (
-      let mergeIndex = 1;
-      mergeIndex < stakeAccountsToWithdraw.accounts.length;
-      mergeIndex++
-    ) {
-      // merging possible only for the stake accounts of the same state
-      const sourceStakeAccount = stakeAccountsToWithdraw.accounts[mergeIndex]
-      assert(sourceStakeAccount !== undefined)
+  // each state group is merged into its largest account, merge_stake rejects a smaller destination
+  const stateGroups = new Map<
+    string,
+    ProgramAccountInfo<StakeAccountParsed>[]
+  >()
+  const stakeHistory = getStakeHistory(
+    await program.provider.connection.getParsedAccountInfo(
+      SYSVAR_STAKE_HISTORY_PUBKEY,
+    ),
+  )
+  for (const stakeAccount of stakeAccountsToWithdraw.accounts) {
+    const stateKey = mergeStateKey(
+      stakeAccount,
+      BigInt(currentEpoch),
+      stakeHistory,
+    )
+    const group = stateGroups.get(stateKey) ?? []
+    group.push(stakeAccount)
+    stateGroups.set(stateKey, group)
+  }
+  const groups = [...stateGroups.values()]
+  const { whole, split, withdrawn } = planWithdrawClaims(
+    groups.map(group =>
+      group.reduce((sum, s) => sum.add(new BN(s.account.lamports)), new BN(0)),
+    ),
+    amountToWithdraw,
+    minimalSizeStakeAccount(minimumStakeLamports),
+  )
+  if (withdrawn.lt(amountToWithdraw)) {
+    logWarn(
+      logger,
+      `Stake accounts of the bond ${bondAccount.toBase58()} cover only ` +
+        `${withdrawn.toString()} of ${amountToWithdraw.toString()} lamports to withdraw ` +
+        'now, claim again after the stake accounts change state',
+    )
+  }
+  const claimedGroups = (split === undefined ? whole : [...whole, split]).map(
+    index => {
+      const group = groups[index]
+      assert(group !== undefined)
+      return group
+    },
+  )
 
-      if (
-        isFullyActive(sourceStakeAccount, currentEpoch) ===
-          isFullyActive(destinationStakeAccount, currentEpoch) &&
-        sourceStakeAccount.account.data.isCoolingDown ===
-          destinationStakeAccount.account.data.isCoolingDown
-      ) {
-        const mergeIx = await mergeStakeInstruction({
-          program,
-          configAccount,
-          sourceStakeAccount: sourceStakeAccount.publicKey,
-          destinationStakeAccount: destinationStakeAccount.publicKey,
-        })
-        logDebug(
-          logger,
-          `Merging stake account: ${sourceStakeAccount.publicKey.toBase58()} -> ` +
-            `${destinationStakeAccount.publicKey.toBase58()}`,
-        )
-        instructions.push(mergeIx.instruction)
-      } else {
-        // not possible to merge so let's just to try to withdraw directly the stake account
-        const withdrawRequest = await claimWithdrawRequestInstruction({
-          program,
-          configAccount,
-          withdrawRequestAccount,
-          bondAccount,
-          stakeAccount: sourceStakeAccount.publicKey,
-          authority,
-          voteAccount: withdrawRequestData.voteAccount,
-          splitStakeRentPayer,
-          withdrawer,
-        })
-        withdrawStakeAccounts.push(sourceStakeAccount.publicKey)
-        splitStakeAccounts.push(withdrawRequest.splitStakeAccount)
-        instructions.push(withdrawRequest.instruction)
+  for (const group of claimedGroups) {
+    const destinationStakeAccount = group.reduce((largest, s) =>
+      s.account.lamports > largest.account.lamports ? s : largest,
+    )
+    for (const sourceStakeAccount of group) {
+      if (sourceStakeAccount === destinationStakeAccount) {
+        continue
       }
+      const mergeIx = await mergeStakeInstruction({
+        program,
+        configAccount,
+        sourceStakeAccount: sourceStakeAccount.publicKey,
+        destinationStakeAccount: destinationStakeAccount.publicKey,
+      })
+      logDebug(
+        logger,
+        `Merging stake account: ${sourceStakeAccount.publicKey.toBase58()} -> ` +
+          `${destinationStakeAccount.publicKey.toBase58()}`,
+      )
+      instructions.push(mergeIx.instruction)
     }
 
-    // managing the withdraw request for the first stake account in the list
     const withdrawRequest = await claimWithdrawRequestInstruction({
       program,
       configAccount,
@@ -257,13 +277,97 @@ export async function orchestrateWithdrawDeposit({
   }
 }
 
-function isFullyActive(
+/**
+ * Merge group key of a stake account; transient stake, which native merge rejects, gets its own.
+ * @param epoch current epoch
+ * @param stakeHistory entries of the stake history sysvar
+ * @returns key shared by the stake accounts that can be merged together
+ */
+export function mergeStateKey(
   stakeAccount: ProgramAccountInfo<StakeAccountParsed>,
-  epoch: BN | number,
-): boolean {
-  return (
-    new BN(
-      stakeAccount.account.data.activationEpoch || Number.MAX_SAFE_INTEGER,
-    ).lt(new BN(epoch)) && !stakeAccount.account.data.isCoolingDown
-  )
+  epoch: bigint,
+  stakeHistory: StakeHistoryEntry[],
+): string {
+  const { voter, stakedLamports, activationEpoch, deactivationEpoch } =
+    stakeAccount.account.data
+  if (
+    voter === null ||
+    stakedLamports === null ||
+    activationEpoch === null ||
+    deactivationEpoch === null
+  ) {
+    return 'initialized'
+  }
+  const { effective, activating, deactivating } =
+    getStakeActivatingAndDeactivating(
+      {
+        voterPubkey: voter.toBytes(),
+        stake: BigInt(stakedLamports.toString()),
+        activationEpoch: BigInt(activationEpoch.toString()),
+        deactivationEpoch: BigInt(deactivationEpoch.toString()),
+      },
+      epoch,
+      stakeHistory,
+    )
+  if (activating > 0n || deactivating > 0n) {
+    return stakeAccount.publicKey.toBase58()
+  }
+  return effective > 0n ? 'active' : 'inactive'
+}
+
+const MAX_PLANNED_GROUPS = 16
+
+/**
+ * Picks the merge groups to claim so that every claim passes claim_withdraw_request:
+ * whole groups fit the remaining amount, one group split last keeps the minimal size on both sides.
+ * @param groupLamports lamports of each merge group
+ * @param minimalSize minimal size of a stake account
+ * @returns indexes of the groups claimed whole, the group split last, and the lamports withdrawn
+ * @throws when there are more groups than can be planned
+ */
+export function planWithdrawClaims(
+  groupLamports: BN[],
+  amountToWithdraw: BN,
+  minimalSize: BN,
+): { whole: number[]; split?: number; withdrawn: BN } {
+  if (groupLamports.length > MAX_PLANNED_GROUPS) {
+    throw new Error(
+      `Claim withdraw request failed: ${groupLamports.length} stake account groups ` +
+        `of different states (max ${MAX_PLANNED_GROUPS}), claim after they finish (de)activating.`,
+    )
+  }
+  const claimCount = (plan: { whole: number[]; split?: number }) =>
+    plan.whole.length + (plan.split === undefined ? 0 : 1)
+  let best: { whole: number[]; split?: number; withdrawn: BN } = {
+    whole: [],
+    withdrawn: new BN(0),
+  }
+  for (let mask = 0; mask < 1 << groupLamports.length; mask++) {
+    const whole = groupLamports.flatMap((_, i) => ((mask >> i) & 1 ? [i] : []))
+    const sum = groupLamports.reduce(
+      (acc, lamports, i) => (whole.includes(i) ? acc.add(lamports) : acc),
+      new BN(0),
+    )
+    const remaining = amountToWithdraw.sub(sum)
+    if (remaining.isNeg()) {
+      continue
+    }
+    const split = remaining.lt(minimalSize)
+      ? -1
+      : groupLamports.findIndex(
+          (lamports, i) =>
+            !whole.includes(i) && lamports.sub(remaining).gte(minimalSize),
+        )
+    const plan =
+      split === -1
+        ? { whole, withdrawn: sum }
+        : { whole, split, withdrawn: amountToWithdraw }
+    if (
+      plan.withdrawn.gt(best.withdrawn) ||
+      (plan.withdrawn.eq(best.withdrawn) && claimCount(plan) < claimCount(best))
+    ) {
+      best = plan
+    }
+  }
+  return best
 }

@@ -1,6 +1,7 @@
 use anchor_client::{DynSigner, Program};
 use anyhow::anyhow;
 use log::warn;
+use settlement_common::constants::MARINADE_LIQUID_STAKER_AUTHORITY;
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::clock::Clock;
 use solana_sdk::pubkey::Pubkey;
@@ -18,7 +19,7 @@ use validator_bonds::instructions::MergeStakeArgs;
 use validator_bonds::ID as validator_bonds_id;
 use validator_bonds_common::constants::find_event_authority;
 use validator_bonds_common::stake_accounts::{
-    is_locked, CollectedStakeAccount, CollectedStakeAccounts, StakeActivation,
+    is_locked, settlement_source, CollectedStakeAccount, CollectedStakeAccounts, StakeActivation,
 };
 
 // The bonds program checks the stored Meta.rent_exempt_reserve, which the stake program still pins at this value (SIMD-0490) even though live rent is now lower (SIMD-0437); for live rent use fetch_stake_account_rent.
@@ -32,7 +33,6 @@ pub async fn fetch_stake_account_rent(rpc_client: Arc<RpcClient>) -> anyhow::Res
         .map_err(|e| anyhow!("Cannot fetch stake account rent exemption: {e:?}"))
 }
 
-pub const MARINADE_LIQUID_STAKER_AUTHORITY: &str = "4bZ6o3eUUNXhKuqjdCnCoPAoLgWiuLYixKaxoa8PpiKk";
 pub const MARINADE_INSTITUTIONAL_STAKER_AUTHORITY: &str =
     "STNi1NHDUi6Hvibvonawgze8fM83PFLeJhuGMEXyGps";
 
@@ -185,7 +185,7 @@ fn get_claiming_priority_key(
         Pubkey::default()
     };
     // Marinade liquid and institutional stake accounts need a different priority to other types
-    if staker == Pubkey::from_str(MARINADE_LIQUID_STAKER_AUTHORITY).unwrap() {
+    if staker == MARINADE_LIQUID_STAKER_AUTHORITY {
         match get_stake_state_type(stake_account, stake_activation) {
             StakeAccountStateType::DelegatedAndActive => ClaimingPriorityKey::simple(0),
             StakeAccountStateType::DelegatedAndActivating => ClaimingPriorityKey::simple(1),
@@ -237,25 +237,63 @@ pub fn filter_settlement_funded(
 }
 
 /// Sum of lamports held by the stake accounts funding a Settlement — those whose staker authority
-/// is `settlement_staker_authority` — with each account's retained `minimal_stake_lamports` buffer
-/// excluded so the result reflects the claim-covering amount. It is a balance check only and does
-/// not consider delegation or lockup state.
+/// is `settlement_staker_authority` and that can pay its claims now (`settlement_source`) — with
+/// each account's retained `minimal_stake_lamports` buffer excluded so the result reflects the
+/// claim-covering amount.
 ///
 /// Used because Marinade-funded settlements are funded by creating such a stake account directly
 /// instead of via the `fund_settlement` instruction, so their `Settlement.lamports_funded` stays
 /// `0` and the stake accounts are the only on-chain record of how much was funded.
 pub fn settlement_funded_claimable_lamports(
     settlement_staker_authority: &Pubkey,
+    vote_account: &Pubkey,
     stake_accounts: &CollectedStakeAccounts,
     minimal_stake_lamports: u64,
+    stake_activation: &StakeActivation,
 ) -> u64 {
     stake_accounts
         .iter()
         .filter(|(_, _, state)| {
             matches!(state.authorized(), Some(authorized) if authorized.staker == *settlement_staker_authority)
+                && settlement_source(state, vote_account, stake_activation).is_some()
         })
         .map(|(_, lamports, _)| lamports.saturating_sub(minimal_stake_lamports))
         .sum()
+}
+
+/// Per stake state with 2+ accounts: (largest account as destination, state, the other accounts).
+pub fn plan_merges_into_largest<'a>(
+    stake_accounts: &'a [CollectedStakeAccount],
+    stake_activation: &StakeActivation,
+) -> Vec<(
+    &'a CollectedStakeAccount,
+    StakeAccountStateType,
+    Vec<&'a CollectedStakeAccount>,
+)> {
+    let mut by_state: Vec<(StakeAccountStateType, Vec<&'a CollectedStakeAccount>)> = vec![];
+    for stake_account in stake_accounts {
+        let state_type = get_stake_state_type(&stake_account.2, stake_activation);
+        match by_state.iter_mut().find(|(s, _)| *s == state_type) {
+            Some((_, accounts)) => accounts.push(stake_account),
+            None => by_state.push((state_type, vec![stake_account])),
+        }
+    }
+    by_state
+        .into_iter()
+        .filter(|(_, accounts)| accounts.len() > 1)
+        .map(|(state_type, accounts)| {
+            let destination = accounts
+                .iter()
+                .copied()
+                .reduce(|largest, a| if a.1 > largest.1 { a } else { largest })
+                .expect("state group is not empty");
+            let sources = accounts
+                .into_iter()
+                .filter(|a| a.0 != destination.0)
+                .collect();
+            (destination, state_type, sources)
+        })
+        .collect()
 }
 
 /// One merge group per source into `destination_stake`, and the sources that cannot merge.
@@ -263,6 +301,7 @@ pub fn settlement_funded_claimable_lamports(
 pub async fn prepare_merge_instructions(
     stake_accounts_to_merge: Vec<&CollectedStakeAccount>,
     destination_stake: Pubkey,
+    destination_lamports: u64,
     destination_stake_state_type: StakeAccountStateType,
     settlement_address: &Pubkey,
     vote_account_address: Option<&Pubkey>,
@@ -276,7 +315,9 @@ pub async fn prepare_merge_instructions(
     // one source merged twice fails the whole transaction it is batched in
     let mut seen: HashSet<Pubkey> = HashSet::new();
     // can we merge stake accounts? (stake accounts can be merged only when both in the same state)
-    for (stake_account_address, _, stake_account_state) in stake_accounts_to_merge {
+    for (stake_account_address, stake_account_lamports, stake_account_state) in
+        stake_accounts_to_merge
+    {
         if *stake_account_address == destination_stake || !seen.insert(*stake_account_address) {
             continue;
         }
@@ -288,6 +329,17 @@ pub async fn prepare_merge_instructions(
                 "Cannot merge stake accounts {} and {} for funding settlement {} (vote account {}) as they are in different states",
                 stake_account_address,
                 destination_stake,
+                settlement_address,
+                vote_account_address.map_or_else(|| "not-known".to_string(), |v| v.to_string())
+            );
+            non_mergeable_stake_accounts.push(*stake_account_address);
+        } else if *stake_account_lamports > destination_lamports {
+            warn!(
+                "Cannot merge stake account {} ({} lamports) into smaller {} ({} lamports) for settlement {} (vote account {})",
+                stake_account_address,
+                stake_account_lamports,
+                destination_stake,
+                destination_lamports,
                 settlement_address,
                 vote_account_address.map_or_else(|| "not-known".to_string(), |v| v.to_string())
             );
@@ -366,7 +418,7 @@ mod tests {
             ),
         ];
         assert_eq!(
-            settlement_funded_claimable_lamports(&staker, &accounts, MIN),
+            settlement_funded_claimable_lamports(&staker, &VOTE, &accounts, MIN, &at_epoch()),
             8 * SOL
         );
     }
@@ -381,11 +433,11 @@ mod tests {
             initialized_stake(Pubkey::new_unique(), withdrawer),
         )];
         assert_eq!(
-            settlement_funded_claimable_lamports(&staker, &accounts, MIN),
+            settlement_funded_claimable_lamports(&staker, &VOTE, &accounts, MIN, &at_epoch()),
             0
         );
         assert_eq!(
-            settlement_funded_claimable_lamports(&staker, &vec![], MIN),
+            settlement_funded_claimable_lamports(&staker, &VOTE, &vec![], MIN, &at_epoch()),
             0
         );
     }
@@ -401,7 +453,7 @@ mod tests {
             initialized_stake(staker, withdrawer),
         )];
         assert_eq!(
-            settlement_funded_claimable_lamports(&staker, &accounts, MIN),
+            settlement_funded_claimable_lamports(&staker, &VOTE, &accounts, MIN, &at_epoch()),
             0
         );
     }
@@ -412,6 +464,91 @@ mod tests {
     }
 
     const EPOCH: u64 = 1014;
+    const VOTE: Pubkey = Pubkey::new_from_array([7; 32]);
+
+    #[allow(deprecated)]
+    fn funded_delegation(
+        staker: Pubkey,
+        voter_pubkey: Pubkey,
+        activation_epoch: u64,
+        deactivation_epoch: u64,
+        lockup: Lockup,
+    ) -> StakeStateV2 {
+        StakeStateV2::Stake(
+            Meta {
+                rent_exempt_reserve: STAKE_ACCOUNT_PSEUDO_RENT_EXEMPT_RESERVE,
+                authorized: Authorized {
+                    staker,
+                    withdrawer: Pubkey::new_unique(),
+                },
+                lockup,
+            },
+            Stake {
+                delegation: Delegation {
+                    voter_pubkey,
+                    stake: 10 * SOL,
+                    activation_epoch,
+                    deactivation_epoch,
+                    ..Delegation::default()
+                },
+                ..Stake::default()
+            },
+            StakeFlags::empty(),
+        )
+    }
+
+    // only accounts that can pay the settlement's claims count as its funding
+    #[test]
+    fn funded_claimable_counts_only_accounts_that_can_pay_claims() {
+        let staker = Pubkey::new_unique();
+        let account = |lamports: u64, state: StakeStateV2| (Pubkey::new_unique(), lamports, state);
+        let accounts: CollectedStakeAccounts = vec![
+            // deactivated stake of the vote account: counts
+            account(
+                2 * SOL + MIN,
+                funded_delegation(staker, VOTE, EPOCH - 5, EPOCH - 2, Lockup::default()),
+            ),
+            // active stake: cannot pay claims
+            account(
+                40 * SOL + MIN,
+                funded_delegation(staker, VOTE, EPOCH - 5, u64::MAX, Lockup::default()),
+            ),
+            // still deactivating: cannot pay claims yet
+            account(
+                30 * SOL + MIN,
+                funded_delegation(staker, VOTE, EPOCH - 5, EPOCH, Lockup::default()),
+            ),
+            // deactivated but delegated to another vote account
+            account(
+                20 * SOL + MIN,
+                funded_delegation(
+                    staker,
+                    Pubkey::new_unique(),
+                    EPOCH - 5,
+                    EPOCH - 2,
+                    Lockup::default(),
+                ),
+            ),
+            // deactivated but locked
+            account(
+                10 * SOL + MIN,
+                funded_delegation(
+                    staker,
+                    VOTE,
+                    EPOCH - 5,
+                    EPOCH - 2,
+                    Lockup {
+                        epoch: EPOCH + 1,
+                        ..Lockup::default()
+                    },
+                ),
+            ),
+        ];
+        assert_eq!(
+            settlement_funded_claimable_lamports(&staker, &VOTE, &accounts, MIN, &at_epoch()),
+            2 * SOL
+        );
+    }
 
     fn delegated_between(activation_epoch: u64, deactivation_epoch: u64) -> StakeStateV2 {
         StakeStateV2::Stake(
@@ -478,6 +615,7 @@ mod tests {
         let (groups, non_mergeable) = prepare_merge_instructions(
             vec![&source, &destination, &source],
             destination.0,
+            destination.1,
             StakeAccountStateType::Initialized,
             &Pubkey::new_unique(),
             None,
@@ -498,5 +636,83 @@ mod tests {
             vec![format!("merge {}", source.0)]
         );
         assert_eq!(groups[0].instructions().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn merge_groups_leave_a_source_larger_than_the_destination() {
+        let rpc_client = Arc::new(RpcClient::new("http://localhost:8899".to_string()));
+        let program =
+            validator_bonds_common::get_validator_bonds_program(rpc_client, None).unwrap();
+        let state = initialized_stake(Pubkey::new_unique(), Pubkey::new_unique());
+        let destination: CollectedStakeAccount = (Pubkey::new_unique(), 2 * SOL, state);
+        let smaller: CollectedStakeAccount = (Pubkey::new_unique(), SOL, state);
+        let equal: CollectedStakeAccount = (Pubkey::new_unique(), 2 * SOL, state);
+        let larger: CollectedStakeAccount = (Pubkey::new_unique(), 3 * SOL, state);
+
+        let (groups, non_mergeable) = prepare_merge_instructions(
+            vec![&smaller, &larger, &equal],
+            destination.0,
+            destination.1,
+            StakeAccountStateType::Initialized,
+            &Pubkey::new_unique(),
+            None,
+            &program,
+            &Pubkey::new_unique(),
+            &Pubkey::new_unique(),
+            &at_epoch(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(non_mergeable, vec![larger.0]);
+        assert_eq!(
+            groups
+                .iter()
+                .map(|g| g.id().to_string())
+                .collect::<Vec<_>>(),
+            vec![format!("merge {}", smaller.0), format!("merge {}", equal.0)]
+        );
+    }
+
+    #[test]
+    fn merge_plan_picks_the_largest_account_per_state() {
+        let (staker, withdrawer) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let initialized = initialized_stake(staker, withdrawer);
+        let active = delegated_between(EPOCH - 1, u64::MAX);
+        let small_init: CollectedStakeAccount = (Pubkey::new_unique(), SOL, initialized);
+        let large_init: CollectedStakeAccount = (Pubkey::new_unique(), 5 * SOL, initialized);
+        let lone_active: CollectedStakeAccount = (Pubkey::new_unique(), 9 * SOL, active);
+        let mid_init: CollectedStakeAccount = (Pubkey::new_unique(), 3 * SOL, initialized);
+        let accounts = vec![small_init, lone_active, large_init, mid_init];
+
+        let plan = plan_merges_into_largest(&accounts, &at_epoch());
+
+        // the active account is alone in its state, nothing to merge it with
+        assert_eq!(plan.len(), 1);
+        let (destination, state_type, sources) = &plan[0];
+        assert_eq!(destination.0, large_init.0);
+        assert_eq!(*state_type, StakeAccountStateType::Initialized);
+        assert_eq!(
+            sources.iter().map(|s| s.0).collect::<Vec<_>>(),
+            vec![small_init.0, mid_init.0]
+        );
+        assert!(sources.iter().all(|s| s.1 <= destination.1));
+    }
+
+    #[test]
+    fn merge_plan_keeps_the_first_of_equal_accounts_as_destination() {
+        let state = initialized_stake(Pubkey::new_unique(), Pubkey::new_unique());
+        let first: CollectedStakeAccount = (Pubkey::new_unique(), 2 * SOL, state);
+        let second: CollectedStakeAccount = (Pubkey::new_unique(), 2 * SOL, state);
+        let accounts = vec![first, second];
+
+        let plan = plan_merges_into_largest(&accounts, &at_epoch());
+
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0].0 .0, first.0);
+        assert_eq!(
+            plan[0].2.iter().map(|s| s.0).collect::<Vec<_>>(),
+            vec![second.0]
+        );
     }
 }
