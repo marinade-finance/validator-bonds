@@ -4,7 +4,7 @@ import {
   getStakeActivatingAndDeactivating,
   getStakeHistory,
 } from '@anza-xyz/solana-rpc-get-stake-activation'
-import { logDebug } from '@marinade.finance/ts-common'
+import { logDebug, logWarn } from '@marinade.finance/ts-common'
 import { SYSVAR_STAKE_HISTORY_PUBKEY } from '@solana/web3.js'
 import BN from 'bn.js'
 
@@ -197,14 +197,31 @@ export async function orchestrateWithdrawDeposit({
     group.push(stakeAccount)
     stateGroups.set(stateKey, group)
   }
-  const groupLamports = (group: ProgramAccountInfo<StakeAccountParsed>[]) =>
-    group.reduce((sum, s) => sum.add(new BN(s.account.lamports)), new BN(0))
-  // the group with the most lamports is claimed last, it takes the split of the remainder
-  const sortedGroups = [...stateGroups.values()].sort((a, b) =>
-    groupLamports(a).cmp(groupLamports(b)),
+  const groups = [...stateGroups.values()]
+  const { whole, split, withdrawn } = planWithdrawClaims(
+    groups.map(group =>
+      group.reduce((sum, s) => sum.add(new BN(s.account.lamports)), new BN(0)),
+    ),
+    amountToWithdraw,
+    minimalSizeStakeAccount(minimumStakeLamports),
+  )
+  if (withdrawn.lt(amountToWithdraw)) {
+    logWarn(
+      logger,
+      `Stake accounts of the bond ${bondAccount.toBase58()} cover only ` +
+        `${withdrawn.toString()} of ${amountToWithdraw.toString()} lamports to withdraw ` +
+        'now, claim again after the stake accounts change state',
+    )
+  }
+  const claimedGroups = (split === undefined ? whole : [...whole, split]).map(
+    index => {
+      const group = groups[index]
+      assert(group !== undefined)
+      return group
+    },
   )
 
-  for (const group of sortedGroups) {
+  for (const group of claimedGroups) {
     const destinationStakeAccount = group.reduce((largest, s) =>
       s.account.lamports > largest.account.lamports ? s : largest,
     )
@@ -296,4 +313,61 @@ export function mergeStateKey(
     return stakeAccount.publicKey.toBase58()
   }
   return effective > 0n ? 'active' : 'inactive'
+}
+
+const MAX_PLANNED_GROUPS = 16
+
+/**
+ * Picks the merge groups to claim so that every claim passes claim_withdraw_request:
+ * whole groups fit the remaining amount, one group split last keeps the minimal size on both sides.
+ * @param groupLamports lamports of each merge group
+ * @param minimalSize minimal size of a stake account
+ * @returns indexes of the groups claimed whole, the group split last, and the lamports withdrawn
+ * @throws when there are more groups than can be planned
+ */
+export function planWithdrawClaims(
+  groupLamports: BN[],
+  amountToWithdraw: BN,
+  minimalSize: BN,
+): { whole: number[]; split?: number; withdrawn: BN } {
+  if (groupLamports.length > MAX_PLANNED_GROUPS) {
+    throw new Error(
+      `Claim withdraw request failed: ${groupLamports.length} stake account groups ` +
+        `of different states (max ${MAX_PLANNED_GROUPS}), claim after they finish (de)activating.`,
+    )
+  }
+  const claimCount = (plan: { whole: number[]; split?: number }) =>
+    plan.whole.length + (plan.split === undefined ? 0 : 1)
+  let best: { whole: number[]; split?: number; withdrawn: BN } = {
+    whole: [],
+    withdrawn: new BN(0),
+  }
+  for (let mask = 0; mask < 1 << groupLamports.length; mask++) {
+    const whole = groupLamports.flatMap((_, i) => ((mask >> i) & 1 ? [i] : []))
+    const sum = groupLamports.reduce(
+      (acc, lamports, i) => (whole.includes(i) ? acc.add(lamports) : acc),
+      new BN(0),
+    )
+    const remaining = amountToWithdraw.sub(sum)
+    if (remaining.isNeg()) {
+      continue
+    }
+    const split = remaining.lt(minimalSize)
+      ? -1
+      : groupLamports.findIndex(
+          (lamports, i) =>
+            !whole.includes(i) && lamports.sub(remaining).gte(minimalSize),
+        )
+    const plan =
+      split === -1
+        ? { whole, withdrawn: sum }
+        : { whole, split, withdrawn: amountToWithdraw }
+    if (
+      plan.withdrawn.gt(best.withdrawn) ||
+      (plan.withdrawn.eq(best.withdrawn) && claimCount(plan) < claimCount(best))
+    ) {
+      best = plan
+    }
+  }
+  return best
 }
