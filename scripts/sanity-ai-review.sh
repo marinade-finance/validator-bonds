@@ -77,9 +77,10 @@ How the institutional payouts are computed, per validator, over its institutiona
   validator's spike but does not rule it out; the digest prints the same mean.
   Where a failed check carries "leaveOneOut", read it first: "explainedByTopDriver": true means the
   metric is within the thresholds once its top driver validator is left out, so it is a single-validator
-  outlier; name the validator, its value and the metric without it. false means more than one validator
-  moved it: name the drivers it lists, or a network-wide driver (e.g. psrPercentileApy moved as well),
-  otherwise it is unexplained.
+  outlier; name the validator, its value and the metric without it. false means no single removal brings
+  it back, so several outliers or a shift of many validators moved it: name the drivers it lists, or a
+  network-wide driver (e.g. psrPercentileApy moved as well), otherwise it is unexplained.
+  "scoreWithout" is the check's own score of the metric without that validator.
 TEXT
 )
     ;;
