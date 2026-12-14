@@ -14,6 +14,7 @@ while [[ "$#" -gt 0 ]]; do
     --bonds-config) BONDS_CONFIG="$2"; shift ;;
     --rpc-url) RPC_URL_ARG="$2"; shift ;;
     --gs-bucket) GS_BUCKET="$2"; shift ;;
+    --institutional-bucket) INSTITUTIONAL_BUCKET="$2"; shift ;;
     --top) TOP="$2"; shift ;;
     *) echo "Unknown parameter passed: $1" >&2; exit 1 ;;
   esac
@@ -22,7 +23,7 @@ done
 
 if [[ -z "$EPOCH" || -z "$SETTLEMENTS_FILES_ARG" || -z "$BONDS_CONFIG" || -z "$GS_BUCKET" ]]; then
   echo "Usage: $0 --epoch <N> --settlements-files <a.json,b.json> --bonds-config <pubkey> --gs-bucket <gs://...>" \
-    "[--config-files <c.yaml,...>] [--rpc-url <url>] [--top <count>]" >&2
+    "[--config-files <c.yaml,...>] [--rpc-url <url>] [--top <count>] [--institutional-bucket <gs://...>]" >&2
   exit 1
 fi
 
@@ -170,6 +171,64 @@ if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
       else "| vote account | claim SOL | bond active SOL |", "|---|---|---|",
         ($short[] | "| \(.vote) | \(.claim | sol) | \(.active / 1e9) |") end
   '
+  echo
+fi
+
+# the inputs the institutional claims are computed from, so a claim change can be traced to its driver
+if [[ -n "$INSTITUTIONAL_BUCKET" ]]; then
+  echo "##### Institutional reward drivers"
+  echo
+  if gcloud storage cp -q "$INSTITUTIONAL_BUCKET/$PREV_EPOCH/institutional-payouts.json" "$WORK_DIR/payouts-prev.json" 2>/dev/null \
+    && gcloud storage cp -q "$INSTITUTIONAL_BUCKET/$EPOCH/institutional-payouts.json" "$WORK_DIR/payouts-cur.json" 2>/dev/null; then
+    echo "Rewards of the whole validator stake, prev → now. 'kept by validator' is its commission plus block (priority) fees,"
+    echo "the only rewards that fund the payout claims; stakers' MEV and inflation raise the APY only."
+    echo
+    jq -r -n --argjson top "$TOP" --slurpfile prev "$WORK_DIR/payouts-prev.json" --slurpfile cur "$WORK_DIR/payouts-cur.json" "$JQ_LIB"'
+      def row: "| " + join(" | ") + " |";
+      def num: tonumber? // 0;
+      def pct: num * 10000 | round / 100 | tostring + "%";
+      def per_vote: (.validatorPayoutInfo | map({key: .voteAccount, value: {
+          staker: (.distributeToStakersLamports | num), distributor: (.distributorFeeLamports | num)}}) | from_entries) as $pay
+        | [.validators[] | select(.isInstitutional)] | map({key: .voteAccount, value: {
+          name: (.name // "-"), apy: (.apy | num), uptime: (.uptime | num),
+          mev: (.stakersMevRewards | num), inflation: (.stakersInflationRewards | num),
+          priority: (.validatorTotalPriorityRewards | num), kept: (.validatorRewards | num), total: (.totalRewards | num),
+          staker: ($pay[.voteAccount].staker // 0), distributor: ($pay[.voteAccount].distributor // 0)}}) | from_entries;
+      def totals: [.[]] | {n: length, mev: (map(.mev) | add), inflation: (map(.inflation) | add),
+        priority: (map(.priority) | add), kept: (map(.kept) | add), total: (map(.total) | add),
+        apy: ((map(.apy) | add) / ([length, 1] | max)), staker: (map(.staker) | add), distributor: (map(.distributor) | add)};
+      ($prev[0] | per_vote) as $p | ($cur[0] | per_vote) as $c
+      | ($p | totals) as $tp | ($c | totals) as $tc
+      | def ab($a; $b): "\($a) → \($b)";
+      "| total over \($tp.n) → \($tc.n) institutional validators | prev | now |", "|---|---|---|",
+      "| stakers inflation SOL | \($tp.inflation | sol) | \($tc.inflation | sol) |",
+      "| stakers MEV SOL | \($tp.mev | sol) | \($tc.mev | sol) |",
+      "| block (priority) fees SOL | \($tp.priority | sol) | \($tc.priority | sol) |",
+      "| kept by validator SOL | \($tp.kept | sol) | \($tc.kept | sol) |",
+      "| total rewards SOL | \($tp.total | sol) | \($tc.total | sol) |",
+      "| average APY | \($tp.apy | pct) | \($tc.apy | pct) |",
+      "| PSR percentile APY | \($prev[0].psrPercentileData.psrPercentileApy | pct) | \($cur[0].psrPercentileData.psrPercentileApy | pct) |",
+      "| staker payout SOL | \($tp.staker | sol) | \($tc.staker | sol) |",
+      "| distributor payout SOL | \($tp.distributor | sol) | \($tc.distributor | sol) |",
+      "",
+      "Top \($top) validators by change of payout (staker + distributor), plus the 3 largest APY moves:",
+      "",
+      ([$c | keys[] | . as $v | {vote: $v, a: ($p[$v] // null), c: $c[$v]} | select(.a != null)
+        | . + {dpay: ((.c.staker + .c.distributor) - (.a.staker + .a.distributor) | if . < 0 then -. else . end),
+               dapy: (.c.apy - .a.apy | if . < 0 then -. else . end)}] as $all
+       | ([$all | sort_by(-.dpay) | .[:$top][] | .vote] + [$all | sort_by(-.dapy) | .[:3][] | .vote] | unique) as $picked
+       | (["vote account", "name", "APY", "stakers MEV SOL", "block fees SOL", "kept by validator SOL",
+           "uptime now", "staker payout SOL", "distributor payout SOL"] | row),
+         "|---|---|---|---|---|---|---|---|---|",
+         ($all | map(select(.vote as $v | $picked | index($v))) | sort_by(-.dpay)[]
+           | [.vote, .c.name, ab(.a.apy | pct; .c.apy | pct), ab(.a.mev | sol; .c.mev | sol),
+              ab(.a.priority | sol; .c.priority | sol), ab(.a.kept | sol; .c.kept | sol),
+              (.c.uptime * 10000 | round / 10000 | tostring),
+              ab(.a.staker | sol; .c.staker | sol), ab(.a.distributor | sol; .c.distributor | sol)] | row))
+    '
+  else
+    echo "> WARNING: institutional-payouts.json is not available for both epochs in $INSTITUTIONAL_BUCKET"
+  fi
   echo
 fi
 

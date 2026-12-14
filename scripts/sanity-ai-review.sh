@@ -52,6 +52,7 @@ TEXT
   institutional*)
     settlements_files="institutional-distribution-settlements.json,institutional-direct-staking-settlements.json"
     config_files="institutional-distribution-config.json"
+    INSTITUTIONAL_BUCKET="${gs_bucket_institutional:-}"
     FORMULAS=$(cat <<'TEXT'
 How the institutional payouts are computed, per Select validator, over its institutional (Select) stake share:
 - APY counts all rewards of the stake: stakers' inflation and MEV plus the rewards the validator keeps.
@@ -136,7 +137,8 @@ pnpm --dir "$SCRIPT_DIR/.." -r build
   --settlements-files "$settlements_files" \
   --config-files "$config_files" \
   --bonds-config "$("$SCRIPT_DIR/bonds-config-pubkey.sh" "$CLAIM_TYPE")" \
-  --rpc-url "$RPC_URL" > "$OUT_DIR/context.md"
+  --rpc-url "$RPC_URL" \
+  ${INSTITUTIONAL_BUCKET:+--institutional-bucket "$INSTITUTIONAL_BUCKET"} > "$OUT_DIR/context.md"
 if grep -q "is missing for epoch" "$OUT_DIR/context.md"; then
   GUARDS+=("a settlements file is missing in GCS for epoch $EPOCH or $((EPOCH - 1))")
 fi
@@ -186,7 +188,10 @@ Your task:
 - List validators whose claim exceeds their active bond only as information: partial funding is normal.
 - Explain the change with the formulas below. A claim change that follows from a moved input of the
   formula (bid, stake, block fees, uptime, a charged penalty) is explained, not a contradiction.
-- Where a failed check carries "leaveOneOut", read it first: "explainedByTopDriver": true means the
+  For institutional claims the digest table 'Institutional reward drivers' holds these inputs per
+  validator for both epochs; name the inputs that moved and by how much.
+- The institutional average APY is a 5% trimmed mean, so one validator outlier does not move it alone.
+  Where a failed check carries "leaveOneOut", read it first: "explainedByTopDriver": true means the
   metric is within the thresholds once its top driver validator is left out, so it is a single-validator
   outlier; name the validator, its value and the metric without it. false means every validator moved,
   so it needs a network-wide driver (e.g. psrPercentileApy moved as well), otherwise it is unexplained.
