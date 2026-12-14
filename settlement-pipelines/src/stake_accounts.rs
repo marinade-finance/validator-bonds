@@ -1,6 +1,7 @@
 use anchor_client::{DynSigner, Program};
 use anyhow::anyhow;
 use log::warn;
+use settlement_common::constants::MARINADE_LIQUID_STAKER_AUTHORITY;
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::clock::Clock;
 use solana_sdk::pubkey::Pubkey;
@@ -32,7 +33,6 @@ pub async fn fetch_stake_account_rent(rpc_client: Arc<RpcClient>) -> anyhow::Res
         .map_err(|e| anyhow!("Cannot fetch stake account rent exemption: {e:?}"))
 }
 
-pub const MARINADE_LIQUID_STAKER_AUTHORITY: &str = "4bZ6o3eUUNXhKuqjdCnCoPAoLgWiuLYixKaxoa8PpiKk";
 pub const MARINADE_INSTITUTIONAL_STAKER_AUTHORITY: &str =
     "STNi1NHDUi6Hvibvonawgze8fM83PFLeJhuGMEXyGps";
 
@@ -185,7 +185,7 @@ fn get_claiming_priority_key(
         Pubkey::default()
     };
     // Marinade liquid and institutional stake accounts need a different priority to other types
-    if staker == Pubkey::from_str(MARINADE_LIQUID_STAKER_AUTHORITY).unwrap() {
+    if staker == MARINADE_LIQUID_STAKER_AUTHORITY {
         match get_stake_state_type(stake_account, stake_activation) {
             StakeAccountStateType::DelegatedAndActive => ClaimingPriorityKey::simple(0),
             StakeAccountStateType::DelegatedAndActivating => ClaimingPriorityKey::simple(1),
@@ -237,16 +237,13 @@ pub fn filter_settlement_funded(
 }
 
 /// Sum of lamports held by the stake accounts funding a Settlement — those whose staker authority
-/// is `settlement_staker_authority` and that can pay its claims now (`settlement_source`:
-/// initialized, or deactivated and delegated to `vote_account`, and not locked) — with each
-/// account's retained `minimal_stake_lamports` buffer excluded so the result reflects the
-/// claim-covering amount. An account that cannot pay claims (e.g. active stake) does not count as
-/// funding.
+/// is `settlement_staker_authority` and that can pay its claims now (`settlement_source`) — with
+/// each account's retained `minimal_stake_lamports` buffer excluded so the result reflects the
+/// claim-covering amount.
 ///
 /// Used because Marinade-funded settlements are funded by creating such a stake account directly
-/// (initialized, not delegated) instead of via the `fund_settlement` instruction, so their
-/// `Settlement.lamports_funded` stays `0` and the stake accounts are the only on-chain record of
-/// how much was funded.
+/// instead of via the `fund_settlement` instruction, so their `Settlement.lamports_funded` stays
+/// `0` and the stake accounts are the only on-chain record of how much was funded.
 pub fn settlement_funded_claimable_lamports(
     settlement_staker_authority: &Pubkey,
     vote_account: &Pubkey,
@@ -264,10 +261,7 @@ pub fn settlement_funded_claimable_lamports(
         .sum()
 }
 
-/// Plans merges of `stake_accounts`: per stake state the account holding the most lamports is the
-/// destination and the other accounts of that state are its sources, as `merge_stake` requires the
-/// destination to hold at least as many lamports as the source. States with a single account are
-/// left out. Groups keep the order of their first account; equal lamports keep the first account.
+/// Per stake state with 2+ accounts: (largest account as destination, state, the other accounts).
 pub fn plan_merges_into_largest<'a>(
     stake_accounts: &'a [CollectedStakeAccount],
     stake_activation: &StakeActivation,
@@ -302,9 +296,7 @@ pub fn plan_merges_into_largest<'a>(
         .collect()
 }
 
-/// One merge group per source into `destination_stake`, and the sources that cannot merge:
-/// those of another state and those holding more lamports than `destination_lamports`
-/// (`merge_stake` requires the destination to hold at least as many lamports as the source).
+/// One merge group per source into `destination_stake`, and the sources that cannot merge.
 #[allow(clippy::too_many_arguments)]
 pub async fn prepare_merge_instructions(
     stake_accounts_to_merge: Vec<&CollectedStakeAccount>,
@@ -474,6 +466,7 @@ mod tests {
     const EPOCH: u64 = 1014;
     const VOTE: Pubkey = Pubkey::new_from_array([7; 32]);
 
+    #[allow(deprecated)]
     fn funded_delegation(
         staker: Pubkey,
         voter_pubkey: Pubkey,

@@ -199,8 +199,7 @@ async fn merge_stake(
             debug!("Only single stake account found for {merge_stake_accounts:?}, skipping");
             continue;
         }
-        // sorted by lamports descending: the first is the largest, merge_stake requires
-        // the destination to hold at least as many lamports as the source
+        // sorted by lamports descending, so the first is the largest
         let destination_stake = &merge_stake_accounts[0].0;
         let destination_stake_state_type = merge_stake_accounts[0].1;
         let possible_to_merge: Vec<&CollectedStakeAccount> = merge_stake_accounts

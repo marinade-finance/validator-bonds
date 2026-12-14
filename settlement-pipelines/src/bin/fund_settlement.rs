@@ -420,9 +420,7 @@ async fn prepare_funding(
                     {
                         None
                     } else {
-                        // the state of the first (most undelegated) account is preferred, and the
-                        // largest account of that state is the destination, as merge_stake
-                        // requires the destination to hold at least as many lamports as the source
+                        // merge_stake needs the largest account of the preferred state as destination
                         let stake_type = get_stake_state_type(
                             &stake_accounts_to_fund[0].state,
                             &stake_activation,

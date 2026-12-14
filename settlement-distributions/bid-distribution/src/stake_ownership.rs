@@ -1,23 +1,15 @@
+use settlement_common::constants::MARINADE_LIQUID_STAKER_AUTHORITY;
 use snapshot_parser::stake_meta::StakeMetaCollection;
-use solana_sdk::pubkey;
 use solana_sdk::pubkey::Pubkey;
 use validator_bonds::constants::MARINADE_LIQUID_STAKE_WITHDRAW_AUTHORITY;
 
-/// Staker authority of the Marinade liquid staking stake accounts.
-pub const MARINADE_LIQUID_STAKER_AUTHORITY: Pubkey =
-    pubkey!("4bZ6o3eUUNXhKuqjdCnCoPAoLgWiuLYixKaxoa8PpiKk");
-
 /// A stake account with the Marinade liquid staker authority but another withdraw authority.
-///
-/// The liquid program holds both authorities of its stake accounts, so liquid stake is counted only
-/// together with the liquid withdraw authority.
 pub fn is_foreign_liquid_stake(stake_authority: &Pubkey, withdraw_authority: &Pubkey) -> bool {
     *stake_authority == MARINADE_LIQUID_STAKER_AUTHORITY
         && *withdraw_authority != MARINADE_LIQUID_STAKE_WITHDRAW_AUTHORITY
 }
 
-/// The collection without foreign liquid stake (`is_foreign_liquid_stake`), and the addresses of
-/// the stake accounts left out.
+/// The collection without foreign liquid stake, and the addresses of the stake accounts left out.
 pub fn without_foreign_liquid_stake(
     collection: &StakeMetaCollection,
 ) -> (StakeMetaCollection, Vec<Pubkey>) {

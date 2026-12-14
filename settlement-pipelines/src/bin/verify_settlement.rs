@@ -565,6 +565,7 @@ mod tests {
 
     // active stake cannot pay claims, so it does not make an unfunded settlement look funded
     #[test]
+    #[allow(deprecated)]
     fn active_stake_does_not_count_as_funding() {
         let epoch = 992u64;
         let addr = Pubkey::new_unique();

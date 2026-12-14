@@ -1,3 +1,4 @@
+import { CliCommandError } from '@marinade.finance/cli-common'
 import {
   computeUnitLimitOption,
   executeTxHandleErrors,
@@ -96,6 +97,21 @@ async function manageMerge({
     confirmWaitTime,
     skipPreflight,
   } = getCliContext()
+
+  const [sourceInfo, destinationInfo] =
+    await provider.connection.getMultipleAccountsInfo([source, destination])
+  if (
+    sourceInfo &&
+    destinationInfo &&
+    destinationInfo.lamports < sourceInfo.lamports
+  ) {
+    throw new CliCommandError({
+      msg:
+        `Destination stake account ${destination.toBase58()} (${destinationInfo.lamports} lamports) ` +
+        `holds fewer lamports than source ${source.toBase58()} (${sourceInfo.lamports} lamports), ` +
+        'swap --source and --destination',
+    })
+  }
 
   const tx = await transaction(provider)
   const signers: (Signer | Wallet)[] = [wallet]

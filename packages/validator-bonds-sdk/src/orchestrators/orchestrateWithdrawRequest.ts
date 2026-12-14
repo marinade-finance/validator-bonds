@@ -1,6 +1,11 @@
 import assert from 'assert'
 
+import {
+  getStakeActivatingAndDeactivating,
+  getStakeHistory,
+} from '@anza-xyz/solana-rpc-get-stake-activation'
 import { logDebug } from '@marinade.finance/ts-common'
+import { SYSVAR_STAKE_HISTORY_PUBKEY } from '@solana/web3.js'
 import BN from 'bn.js'
 
 import { getBond, getConfig, getWithdrawRequest } from '../api'
@@ -16,6 +21,7 @@ import { findStakeAccounts, minimalSizeStakeAccount } from '../web3.js'
 
 import type { ValidatorBondsProgram, WithdrawRequest } from '../sdk'
 import type { StakeAccountParsed } from '../web3.js'
+import type { StakeHistoryEntry } from '@anza-xyz/solana-rpc-get-stake-activation'
 import type { Wallet as WalletInterface } from '@coral-xyz/anchor/dist/cjs/provider'
 import type { LoggerPlaceholder } from '@marinade.finance/ts-common'
 import type { ProgramAccountInfo } from '@marinade.finance/web3js-1x'
@@ -171,20 +177,22 @@ export async function orchestrateWithdrawDeposit({
   const withdrawStakeAccounts: PublicKey[] = []
   const splitStakeAccounts: Keypair[] = []
 
-  // merging is possible only for stake accounts of the same state, and merge_stake
-  // requires the destination to hold at least as many lamports as the source:
-  // each state group is merged into its largest account, which is then claimed
+  // each state group is merged into its largest account, merge_stake rejects a smaller destination
   const stateGroups = new Map<
     string,
     ProgramAccountInfo<StakeAccountParsed>[]
   >()
+  const stakeHistory = getStakeHistory(
+    await program.provider.connection.getParsedAccountInfo(
+      SYSVAR_STAKE_HISTORY_PUBKEY,
+    ),
+  )
   for (const stakeAccount of stakeAccountsToWithdraw.accounts) {
-    // a still deactivating stake is transient, native merge rejects it: claimed on its own
-    const { isCoolingDown, deactivationEpoch } = stakeAccount.account.data
-    const stateKey =
-      isCoolingDown && deactivationEpoch?.gten(currentEpoch)
-        ? stakeAccount.publicKey.toBase58()
-        : `${isFullyActive(stakeAccount, currentEpoch)}-${isCoolingDown}`
+    const stateKey = mergeStateKey(
+      stakeAccount,
+      BigInt(currentEpoch),
+      stakeHistory,
+    )
     const group = stateGroups.get(stateKey) ?? []
     group.push(stakeAccount)
     stateGroups.set(stateKey, group)
@@ -252,13 +260,40 @@ export async function orchestrateWithdrawDeposit({
   }
 }
 
-function isFullyActive(
+/**
+ * Merge group key of a stake account; transient stake, which native merge rejects, gets its own.
+ * @param epoch current epoch
+ * @param stakeHistory entries of the stake history sysvar
+ * @returns key shared by the stake accounts that can be merged together
+ */
+export function mergeStateKey(
   stakeAccount: ProgramAccountInfo<StakeAccountParsed>,
-  epoch: BN | number,
-): boolean {
-  return (
-    new BN(
-      stakeAccount.account.data.activationEpoch || Number.MAX_SAFE_INTEGER,
-    ).lt(new BN(epoch)) && !stakeAccount.account.data.isCoolingDown
-  )
+  epoch: bigint,
+  stakeHistory: StakeHistoryEntry[],
+): string {
+  const { voter, stakedLamports, activationEpoch, deactivationEpoch } =
+    stakeAccount.account.data
+  if (
+    voter === null ||
+    stakedLamports === null ||
+    activationEpoch === null ||
+    deactivationEpoch === null
+  ) {
+    return 'initialized'
+  }
+  const { effective, activating, deactivating } =
+    getStakeActivatingAndDeactivating(
+      {
+        voterPubkey: voter.toBytes(),
+        stake: BigInt(stakedLamports.toString()),
+        activationEpoch: BigInt(activationEpoch.toString()),
+        deactivationEpoch: BigInt(deactivationEpoch.toString()),
+      },
+      epoch,
+      stakeHistory,
+    )
+  if (activating > 0n || deactivating > 0n) {
+    return stakeAccount.publicKey.toBase58()
+  }
+  return effective > 0n ? 'active' : 'inactive'
 }

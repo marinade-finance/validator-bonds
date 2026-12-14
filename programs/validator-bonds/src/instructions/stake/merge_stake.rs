@@ -105,8 +105,6 @@ impl MergeStake<'_> {
             )));
         }
 
-        // merging consolidates into the larger account: the destination has to hold at least
-        // as many lamports as the source
         let source_lamports = ctx.accounts.source_stake.get_lamports();
         let destination_lamports = ctx.accounts.destination_stake.get_lamports();
         if destination_lamports < source_lamports {

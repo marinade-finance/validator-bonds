@@ -62,9 +62,7 @@ use validator_bonds_common::stake_accounts::{
     collect_stake_accounts, filter_settlement_sources, CollectedStakeAccounts, StakeActivation,
 };
 
-/// A claim whose source stake account vanished between planning and execution (e.g. merged into
-/// another stake account of the settlement) is planned again from reloaded stake accounts at
-/// most this many times; then it is reported as an error.
+/// Re-plans of claims whose source stake account vanished before the run reports them as errors.
 const MAX_CLAIM_SOURCE_RELOADS: usize = 3;
 
 #[derive(Parser, Debug)]
@@ -345,9 +343,7 @@ async fn load_settlement_sources(
     ))
 }
 
-/// A claim whose transaction failed or was not sent, and whose source stake account is no longer
-/// among the settlement's sources (e.g. it was merged into another stake account of the
-/// settlement between planning and execution): (group id, tree node index, source).
+/// Failed claims whose source stake account vanished: (group id, tree node index, source).
 fn vanished_source_claims(
     outcomes: &[GroupOutcome],
     claim_sources: &HashMap<String, (u64, Pubkey, u64)>,
@@ -372,22 +368,33 @@ fn vanished_source_claims(
         .collect()
 }
 
-/// Reserves the amount of each claim with an unknown outcome at its source, as it may still land.
-fn reserve_unknown_claims(
+/// Source and amount of each claim with an unknown outcome, it may still land.
+fn unknown_claims(
     outcomes: &[GroupOutcome],
     claim_sources: &HashMap<String, (u64, Pubkey, u64)>,
+) -> Vec<(Pubkey, u64)> {
+    outcomes
+        .iter()
+        .filter(|outcome| matches!(outcome.status, GroupStatus::Unknown { .. }))
+        .filter_map(|outcome| claim_sources.get(&outcome.id))
+        .map(|(_, source, claim)| (*source, *claim))
+        .collect()
+}
+
+/// Clears the reservations of the reloaded `sources` and reserves every unknown claim again.
+fn reserve_after_reload<'a>(
     claimed_amounts: &mut HashMap<Pubkey, u64>,
+    sources: impl Iterator<Item = &'a Pubkey>,
+    unknown_claims: &[(Pubkey, u64)],
 ) {
-    for outcome in outcomes {
-        if let (GroupStatus::Unknown { .. }, Some((_, source, claim))) =
-            (&outcome.status, claim_sources.get(&outcome.id))
-        {
-            *claimed_amounts.entry(*source).or_insert(0) += claim;
-        }
+    for source in sources {
+        claimed_amounts.remove(source);
+    }
+    for (source, claim) in unknown_claims {
+        *claimed_amounts.entry(*source).or_insert(0) += claim;
     }
 }
 
-/// The summary without the outcomes of `group_ids`.
 fn without_groups(summary: &RunSummary, group_ids: &HashSet<&str>) -> RunSummary {
     RunSummary {
         report: RunReport {
@@ -425,6 +432,8 @@ async fn claim_settlement(
     // tree node indexes to claim again, the claims whose source stake account vanished
     let mut retry_indexes: Option<HashSet<u64>> = None;
     let mut source_reloads: usize = 0;
+    // retry rounds plan only the vanished claims, so unknown claims of all rounds are kept here
+    let mut unknown: Vec<(Pubkey, u64)> = vec![];
     loop {
         let (groups, claim_sources) = plan_claim_groups(
             program,
@@ -454,6 +463,7 @@ async fn claim_settlement(
             "ClaimSettlement {}",
             claimable_settlement.settlement_address
         );
+        unknown.extend(unknown_claims(&summary.report.groups, &claim_sources));
 
         // a failed claim whose source stake account is gone is planned again from reloaded accounts
         let has_failed_claims = summary.report.groups.iter().any(|outcome| {
@@ -482,18 +492,14 @@ async fn claim_settlement(
                         &current_sources,
                     );
                     if !vanished.is_empty() {
-                        // reloaded balances already reflect the claims that landed
-                        for (pubkey, _, _) in claimable_settlement
-                            .stake_accounts
-                            .iter()
-                            .chain(reloaded.iter())
-                        {
-                            settlement_claimed_amounts.remove(pubkey);
-                        }
-                        reserve_unknown_claims(
-                            &summary.report.groups,
-                            &claim_sources,
+                        reserve_after_reload(
                             settlement_claimed_amounts,
+                            claimable_settlement
+                                .stake_accounts
+                                .iter()
+                                .chain(reloaded.iter())
+                                .map(|(pubkey, _, _)| pubkey),
+                            &unknown,
                         );
                         claimable_settlement.stake_accounts = reloaded;
                     }
@@ -541,8 +547,7 @@ async fn claim_settlement(
     Ok(())
 }
 
-/// Claim groups of the not yet claimed tree nodes (only `retry_indexes` when given), each with
-/// the tree node index, the source stake account and the amount it claims, keyed by group id.
+/// Claim groups and, by group id, each claim's (tree node index, source, amount).
 #[allow(clippy::too_many_arguments)]
 async fn plan_claim_groups(
     program: &Program<Arc<DynSigner>>,
@@ -1564,7 +1569,7 @@ mod tests {
     }
 
     #[test]
-    fn reserve_unknown_claims_reserves_only_unknown_outcomes() {
+    fn reload_reserves_only_unknown_outcomes() {
         let (source, other) = (Pubkey::new_unique(), Pubkey::new_unique());
         let claim_sources: HashMap<String, (u64, Pubkey, u64)> = HashMap::from([
             ("unknown-1".to_string(), (0, source, 8)),
@@ -1590,8 +1595,47 @@ mod tests {
         ];
         let mut claimed_amounts: HashMap<Pubkey, u64> = HashMap::new();
 
-        reserve_unknown_claims(&outcomes, &claim_sources, &mut claimed_amounts);
+        reserve_after_reload(
+            &mut claimed_amounts,
+            [source, other].iter(),
+            &unknown_claims(&outcomes, &claim_sources),
+        );
 
         assert_eq!(claimed_amounts, HashMap::from([(source, 11)]));
+    }
+
+    // a retry round plans only the vanished claims, its reload must keep earlier unknown claims
+    #[test]
+    fn unknown_claim_of_an_earlier_round_stays_reserved_after_a_later_reload() {
+        let (s1, s2, s3) = (
+            Pubkey::new_unique(),
+            Pubkey::new_unique(),
+            Pubkey::new_unique(),
+        );
+        let unknown_status = || GroupStatus::Unknown {
+            reason: "timeout".to_string(),
+            signatures: vec![],
+        };
+        let mut claimed_amounts: HashMap<Pubkey, u64> = HashMap::new();
+        let mut unknown: Vec<(Pubkey, u64)> = vec![];
+
+        // round 1: claim A on s1 is unknown, claim B on s2 failed as s2 vanished
+        let round_1_sources: HashMap<String, (u64, Pubkey, u64)> =
+            HashMap::from([("A".to_string(), (0, s1, 7)), ("B".to_string(), (1, s2, 5))]);
+        unknown.extend(unknown_claims(
+            &[outcome("A", unknown_status()), outcome("B", failed())],
+            &round_1_sources,
+        ));
+        reserve_after_reload(&mut claimed_amounts, [s1, s2].iter(), &unknown);
+        assert_eq!(claimed_amounts, HashMap::from([(s1, 7)]));
+
+        // round 2 plans only B, now on s3, which vanishes again: A is not in this round's outcomes
+        *claimed_amounts.entry(s3).or_insert(0) += 5;
+        let round_2_sources: HashMap<String, (u64, Pubkey, u64)> =
+            HashMap::from([("B".to_string(), (1, s3, 5))]);
+        unknown.extend(unknown_claims(&[outcome("B", failed())], &round_2_sources));
+        reserve_after_reload(&mut claimed_amounts, [s1, s3].iter(), &unknown);
+
+        assert_eq!(claimed_amounts, HashMap::from([(s1, 7)]));
     }
 }
