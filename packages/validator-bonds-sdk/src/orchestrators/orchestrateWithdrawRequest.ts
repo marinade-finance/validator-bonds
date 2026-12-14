@@ -179,9 +179,12 @@ export async function orchestrateWithdrawDeposit({
     ProgramAccountInfo<StakeAccountParsed>[]
   >()
   for (const stakeAccount of stakeAccountsToWithdraw.accounts) {
+    // a still deactivating stake is transient, native merge rejects it: claimed on its own
+    const { isCoolingDown, deactivationEpoch } = stakeAccount.account.data
     const stateKey =
-      `${isFullyActive(stakeAccount, currentEpoch)}-` +
-      `${stakeAccount.account.data.isCoolingDown}`
+      isCoolingDown && deactivationEpoch?.gten(currentEpoch)
+        ? stakeAccount.publicKey.toBase58()
+        : `${isFullyActive(stakeAccount, currentEpoch)}-${isCoolingDown}`
     const group = stateGroups.get(stateKey) ?? []
     group.push(stakeAccount)
     stateGroups.set(stateKey, group)

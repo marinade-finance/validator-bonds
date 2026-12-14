@@ -350,7 +350,7 @@ async fn load_settlement_sources(
 /// settlement between planning and execution): (group id, tree node index, source).
 fn vanished_source_claims(
     outcomes: &[GroupOutcome],
-    claim_sources: &HashMap<String, (u64, Pubkey)>,
+    claim_sources: &HashMap<String, (u64, Pubkey, u64)>,
     current_sources: &HashSet<Pubkey>,
 ) -> Vec<(String, u64, Pubkey)> {
     outcomes
@@ -366,10 +366,25 @@ fn vanished_source_claims(
         .filter_map(|outcome| {
             claim_sources
                 .get(&outcome.id)
-                .filter(|(_, source)| !current_sources.contains(source))
-                .map(|(index, source)| (outcome.id.clone(), *index, *source))
+                .filter(|(_, source, _)| !current_sources.contains(source))
+                .map(|(index, source, _)| (outcome.id.clone(), *index, *source))
         })
         .collect()
+}
+
+/// Reserves the amount of each claim with an unknown outcome at its source, as it may still land.
+fn reserve_unknown_claims(
+    outcomes: &[GroupOutcome],
+    claim_sources: &HashMap<String, (u64, Pubkey, u64)>,
+    claimed_amounts: &mut HashMap<Pubkey, u64>,
+) {
+    for outcome in outcomes {
+        if let (GroupStatus::Unknown { .. }, Some((_, source, claim))) =
+            (&outcome.status, claim_sources.get(&outcome.id))
+        {
+            *claimed_amounts.entry(*source).or_insert(0) += claim;
+        }
+    }
 }
 
 /// The summary without the outcomes of `group_ids`.
@@ -475,6 +490,11 @@ async fn claim_settlement(
                         {
                             settlement_claimed_amounts.remove(pubkey);
                         }
+                        reserve_unknown_claims(
+                            &summary.report.groups,
+                            &claim_sources,
+                            settlement_claimed_amounts,
+                        );
                         claimable_settlement.stake_accounts = reloaded;
                     }
                     vanished
@@ -522,7 +542,7 @@ async fn claim_settlement(
 }
 
 /// Claim groups of the not yet claimed tree nodes (only `retry_indexes` when given), each with
-/// the tree node index and the source stake account it claims from, keyed by group id.
+/// the tree node index, the source stake account and the amount it claims, keyed by group id.
 #[allow(clippy::too_many_arguments)]
 async fn plan_claim_groups(
     program: &Program<Arc<DynSigner>>,
@@ -537,11 +557,11 @@ async fn plan_claim_groups(
     minimal_stake_lamports: u64,
     stake_activation: &StakeActivation,
     retry_indexes: Option<&HashSet<u64>>,
-) -> anyhow::Result<(Vec<Group>, HashMap<String, (u64, Pubkey)>)> {
+) -> anyhow::Result<(Vec<Group>, HashMap<String, (u64, Pubkey, u64)>)> {
     let (bonds_withdrawer_authority, _) = find_bonds_withdrawer_authority(config_address);
     let empty_stake_accounts: CollectedStakeAccounts = vec![];
     let mut groups: Vec<Group> = vec![];
-    let mut claim_sources: HashMap<String, (u64, Pubkey)> = HashMap::new();
+    let mut claim_sources: HashMap<String, (u64, Pubkey, u64)> = HashMap::new();
     for tree_node in settlement_json_data.tree_nodes.iter() {
         assert_eq!(
             claimable_settlement.settlement_address,
@@ -719,7 +739,10 @@ async fn plan_claim_groups(
             "claim {} {}",
             settlement_json_data.settlement_address, tree_node.index
         );
-        claim_sources.insert(group_id.clone(), (tree_node.index, stake_account_from));
+        claim_sources.insert(
+            group_id.clone(),
+            (tree_node.index, stake_account_from, tree_node.claim),
+        );
         groups.push(group(group_id, req.instructions())?);
     }
     Ok((groups, claim_sources))
@@ -1473,13 +1496,13 @@ mod tests {
     #[test]
     fn vanished_source_claims_are_failed_claims_whose_source_is_gone() {
         let (gone, kept) = (Pubkey::new_unique(), Pubkey::new_unique());
-        let claim_sources: HashMap<String, (u64, Pubkey)> = HashMap::from([
-            ("landed".to_string(), (0, gone)),
-            ("failed-gone".to_string(), (1, gone)),
-            ("failed-kept".to_string(), (2, kept)),
-            ("not-sent-gone".to_string(), (3, gone)),
-            ("not-landed-gone".to_string(), (4, gone)),
-            ("unknown-gone".to_string(), (5, gone)),
+        let claim_sources: HashMap<String, (u64, Pubkey, u64)> = HashMap::from([
+            ("landed".to_string(), (0, gone, 1)),
+            ("failed-gone".to_string(), (1, gone, 1)),
+            ("failed-kept".to_string(), (2, kept, 1)),
+            ("not-sent-gone".to_string(), (3, gone, 1)),
+            ("not-landed-gone".to_string(), (4, gone, 1)),
+            ("unknown-gone".to_string(), (5, gone, 1)),
         ]);
         let outcomes = vec![
             outcome(
@@ -1538,5 +1561,37 @@ mod tests {
         assert_eq!(filtered.errors().len(), 1);
         assert!(filtered.errors()[0].starts_with("b: "));
         assert_eq!(filtered.tx_count, 2);
+    }
+
+    #[test]
+    fn reserve_unknown_claims_reserves_only_unknown_outcomes() {
+        let (source, other) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let claim_sources: HashMap<String, (u64, Pubkey, u64)> = HashMap::from([
+            ("unknown-1".to_string(), (0, source, 8)),
+            ("unknown-2".to_string(), (1, source, 3)),
+            ("failed".to_string(), (2, source, 100)),
+            ("landed".to_string(), (3, other, 100)),
+        ]);
+        let unknown = || GroupStatus::Unknown {
+            reason: "timeout".to_string(),
+            signatures: vec![],
+        };
+        let outcomes = vec![
+            outcome("unknown-1", unknown()),
+            outcome("unknown-2", unknown()),
+            outcome("failed", failed()),
+            outcome(
+                "landed",
+                GroupStatus::Landed {
+                    signature: Signature::default(),
+                    slot: 1,
+                },
+            ),
+        ];
+        let mut claimed_amounts: HashMap<Pubkey, u64> = HashMap::new();
+
+        reserve_unknown_claims(&outcomes, &claim_sources, &mut claimed_amounts);
+
+        assert_eq!(claimed_amounts, HashMap::from([(source, 11)]));
     }
 }
