@@ -127,8 +127,8 @@ steps:
     commands:
     - bond_type=$(buildkite-agent meta-data get bond_type)
     - echo "--- Storing bond events for $$bond_type"
-    # Select bond required = max(stake / 2000, this); the CLI default is 6 SOL, kept low until validators top up
-    - export MIN_BOND_BALANCE_SOL=2
+    # Select bond required = max(stake / 2000, this); keep in step with institutional-staking check-bonds.yml and select-dashboard
+    - export MIN_BOND_BALANCE_SOL=6
     - curl https://truststore.pki.rds.amazonaws.com/eu-west-1/eu-west-1-bundle.pem -o ./eu-west-1-bundle.pem
     - pnpm install
     - pnpm -r build
