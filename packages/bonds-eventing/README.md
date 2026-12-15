@@ -12,9 +12,11 @@ One subcommand per bond product:
   and derives events from auction state. Everything below this section describes this flow.
 - `institutional` — no auction; loads institutional (Select) bonds from the bonds API
   (`/bonds/institutional`) and institutional stake from the institutional staking API
-  (`/v1/validators/latest`). Bond adequacy uses the flat collateral rule — 1 SOL of bond
-  per 2000 SOL of institutional stake, `deficit = required - min(effective, fundable)` — mirroring
-  `check-bonds` in the institutional-staking repo. Fails the run when either API returns an
+  (`/v1/validators/latest`). Bond adequacy uses the flat collateral rule,
+  `required = max(stake / 2000, --min-bond-balance-sol)` and `deficit = required - effective`,
+  mirroring `check-bonds` in the institutional-staking repo. The minimum (env `MIN_BOND_BALANCE_SOL`,
+  default 6 SOL) is there because each open settlement locks about 1 SOL of the bond; a validator
+  with no institutional stake needs none. Fails the run when either API returns an
   empty list (evaluating against empty data would delist every tracked validator).
 
 Institutional runs emit only `first_seen`, `bond_underfunded_change`, `bond_balance_change`,
@@ -26,9 +28,10 @@ and the underfunded events carry `deficit_sol`/`required_sol` instead. Instituti
 so a pending withdraw request does not read as a settlement; for bidding it remains
 `funded - effective` because ds-sam exposes no settlement/withdraw split.
 
-Both flows measure the deficit against the lower of the balance and the bonds API
-`fundable_amount` (bidding reads it from `/bonds/bidding`); a null amount keeps the
-balance-only check. `bond_underfunded_change` then carries `fundable_balance_sol`, which
+Bidding measures the deficit against the lower of the balance and the bonds API
+`fundable_amount` (read from `/bonds/bidding`); a null amount keeps the balance-only check.
+Institutional reports `fundable_amount` for information only and measures `effective`.
+`bond_underfunded_change` carries `fundable_balance_sol` when the API has it, which
 marinade-notifications rejects unless it runs schema package 1.0.8 or later.
 
 ## Store and send
