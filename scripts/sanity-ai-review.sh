@@ -67,6 +67,7 @@ How the institutional payouts are computed, per validator, over its institutiona
   A rise of stakers' MEV raises APY but not the payout; a fall of block fees cuts staker payouts.
 - A validator whose uptime deviation exceeds psrGraceDowntimeBps (PSR outlier) also pays
   (1 - uptime) * expected rewards at max(psrPercentileApy, its APY), split by the same distributor fee.
+  Its validator fee is then what the institutional validator rewards leave after both payouts, often 0.
 - The claims of a validator are its staker payout plus its distributor fee; the validator fee stays
   with the validator and is never a claim.
 - A validator outside Select that holds institutional stake pays no validator fee: its stakers get the

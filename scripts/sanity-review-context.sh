@@ -180,7 +180,7 @@ if [[ -n "$INSTITUTIONAL_BUCKET" ]]; then
   echo
   if gcloud storage cp -q "$INSTITUTIONAL_BUCKET/$PREV_EPOCH/institutional-payouts.json" "$WORK_DIR/payouts-prev.json" 2>/dev/null \
     && gcloud storage cp -q "$INSTITUTIONAL_BUCKET/$EPOCH/institutional-payouts.json" "$WORK_DIR/payouts-cur.json" 2>/dev/null; then
-    echo "Rewards of the whole validator stake, prev → now; the payouts take the institutional stake share of them."
+    echo "Rewards of the whole validator stake ('total stake'), prev → now; the payouts take the institutional stake share of them."
     echo "'kept by validator' is its commission plus block (priority) fees, less the Jito priority share paid to stakers;"
     echo "only it funds the payout claims, stakers' MEV and inflation raise the APY only."
     echo "Validators are the Select ones plus any other that is paid; 'Select' says which."
@@ -204,7 +204,7 @@ if [[ -n "$INSTITUTIONAL_BUCKET" ]]; then
       def trimmed_apy: [.[] | select(.select and .effective > 0 and .apy > 0) | .apy] | sort | length as $n
         | (if $n < 3 then 0 else [1, ($n * 0.05 | floor)] | max end) as $t
         | .[$t:$n - $t] | if length == 0 then null else add / length end;
-      def totals: [.[]] | {n: length, select: (map(select(.select)) | length), stake: sum(.stake),
+      def totals: [.[]] | {n: length, select: (map(select(.select)) | length), effective: sum(.effective), stake: sum(.stake),
         mev: sum(.mev), inflation: sum(.inflation), priority: sum(.priority), kept: sum(.kept), total: sum(.total),
         apy: trimmed_apy, psr: sum(.psr), staker: sum(.staker), distributor: sum(.distributor)};
       def sel: if .select then "yes" else "no" end;
@@ -215,6 +215,7 @@ if [[ -n "$INSTITUTIONAL_BUCKET" ]]; then
                  | if . < 0 then -. else . end),
                dapy: (if .a == null or .c == null then 0 else .c.apy - .a.apy | if . < 0 then -. else . end end)}] as $all
       | "| total over \($tp.n) → \($tc.n) validators (Select \($tp.select) → \($tc.select)) | prev | now |", "|---|---|---|",
+      "| total stake SOL | \($tp.effective | sol) | \($tc.effective | sol) |",
       "| institutional stake SOL | \($tp.stake | sol) | \($tc.stake | sol) |",
       "| stakers inflation SOL | \($tp.inflation | sol) | \($tc.inflation | sol) |",
       "| stakers MEV SOL | \($tp.mev | sol) | \($tc.mev | sol) |",
@@ -232,11 +233,12 @@ if [[ -n "$INSTITUTIONAL_BUCKET" ]]; then
       "Top \($top) validators by change of payout (staker + distributor), plus the 3 largest APY moves:",
       "",
       (([$all | sort_by(-.dpay) | .[:$top][] | .vote] + [$all | sort_by(-.dapy) | .[:3][] | .vote] | unique) as $picked
-       | (["vote account", "name", "Select", "institutional stake SOL", "APY", "stakers MEV SOL", "block fees SOL",
+       | (["vote account", "name", "Select", "total stake SOL", "institutional stake SOL", "APY", "stakers MEV SOL", "block fees SOL",
            "kept by validator SOL", "uptime", "PSR fee SOL", "staker payout SOL", "distributor payout SOL"] | row),
-         "|---|---|---|---|---|---|---|---|---|---|---|---|",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
          ($all | map(select(.vote as $v | $picked | index($v))) | sort_by(-.dpay)[]
-           | [.vote, ((.c // .a).name), ab(side(.a; sel); side(.c; sel)), ab(side(.a; .stake | sol); side(.c; .stake | sol)),
+           | [.vote, ((.c // .a).name), ab(side(.a; sel); side(.c; sel)),
+              ab(side(.a; .effective | sol); side(.c; .effective | sol)), ab(side(.a; .stake | sol); side(.c; .stake | sol)),
               ab(side(.a; .apy | pct); side(.c; .apy | pct)), ab(side(.a; .mev | sol); side(.c; .mev | sol)),
               ab(side(.a; .priority | sol); side(.c; .priority | sol)), ab(side(.a; .kept | sol); side(.c; .kept | sol)),
               ab(side(.a; .uptime * 10000 | round / 10000); side(.c; .uptime * 10000 | round / 10000)),
