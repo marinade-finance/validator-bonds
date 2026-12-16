@@ -45,6 +45,7 @@ export function installInstitutional(program: Command) {
           'whatever the stake/2000 ratio says: each open settlement locks about 1 SOL of the bond',
       )
         .env('MIN_BOND_BALANCE_SOL')
+        .argParser(value => value.trim() || DEFAULT_MIN_BOND_BALANCE_SOL)
         .default(DEFAULT_MIN_BOND_BALANCE_SOL),
     )
     .action(manageInstitutional)
