@@ -26,14 +26,64 @@ OUT_DIR="./sanity-ai-review"
 mkdir -p "$OUT_DIR"
 IFS=',' read -ra STEPS <<< "$STEPS_ARG"
 
+# keep in step with bid-distribution generators/ and institutional-staking institutional-payouts.ts
 case "$CLAIM_TYPE" in
   unified)
     settlements_files="${SETTLEMENTS_FILES:?SETTLEMENTS_FILES must list the unified settlement sources}"
     config_files="settlement-config.yaml,settlement-config-direct-staking.yaml"
+    FORMULAS=$(cat <<'TEXT'
+How the unified settlements are computed, per validator (PMPE = SOL per 1000 SOL staked per epoch):
+- Bidding claim = Marinade active stake * auction effective static bid PMPE / 1000
+  + commission claims: Marinade's share of inflation, MEV and block rewards times the commission the
+  validator promised in the bond and did not deliver.
+  The bid part moves with the auction bids and the Marinade stake; the commission part moves with the
+  validator's rewards.
+- PriorityFee claim = Marinade activating stake * activating stake PMPE / 1000, a settlement of its own;
+  it moves with the stake Marinade activates on the validator.
+- Bidding fee = stakers' total rewards (rewards plus the bid) * effective fee, the fee clamped to
+  [min_fee, max_fee] of the settlement config to leave stakers the target PMPE, and never above the claim.
+  The fee goes to Marinade and DAO deposits; the rest of the claim goes to the stakers.
+- ProtectedEvent (PSR) claims pay stakers the rewards lost to downtime, commission increases or
+  a VAT-unadmitted validator; they move with protected events of the epoch, one validator at a time.
+- BondRiskFee, BidTooLowPenalty and BlacklistPenalty come from the ds-sam auction result of the epoch:
+  they appear or vanish with the auction, so a jump in them is explained by which validators were charged.
+TEXT
+)
     ;;
   institutional*)
     settlements_files="institutional-distribution-settlements.json,institutional-direct-staking-settlements.json"
     config_files="institutional-distribution-config.json"
+    INSTITUTIONAL_BUCKET="${gs_bucket_institutional:-}"
+    FORMULAS=$(cat <<'TEXT'
+How the institutional payouts are computed, per validator, over its institutional (Select) stake share:
+- APY counts all rewards of the stake: stakers' inflation and MEV plus the rewards the validator keeps.
+- The validator rewards are what the validator keeps for itself: its commission on inflation and MEV
+  plus block (priority) fees. Only these fund the payout claims, stakers' MEV and inflation never do.
+- validator fee = min(validatorFeeBps / 10000 / APY * institutional total rewards, institutional validator rewards)
+- distributor fee = min(distributorFeeBps / 10000 / APY * institutional total rewards, what the validator fee leaves)
+- staker payout = institutional validator rewards - validator fee - distributor fee
+- The bps are annual and divided by APY, so both fees are a flat rate on the stake: the distributor
+  claims stay flat while staker claims swing with the block fees the validators earned.
+  A rise of stakers' MEV raises APY but not the payout; a fall of block fees cuts staker payouts.
+- A validator whose uptime deviation exceeds psrGraceDowntimeBps (PSR outlier) also pays
+  (1 - uptime) * expected rewards at max(psrPercentileApy, its APY), split by the same distributor fee.
+  Its validator fee is then what the institutional validator rewards leave after both payouts, often 0.
+- The claims of a validator are its staker payout plus its distributor fee; the validator fee stays
+  with the validator and is never a claim.
+- A validator outside Select that holds institutional stake pays no validator fee: its stakers get the
+  institutional validator rewards less the distributor fee.
+- The digest table 'Institutional reward drivers' holds these inputs per validator for both epochs;
+  name the inputs that moved and by how much.
+- The average APY of the check is a 5% trimmed mean over Select validators: it damps a single
+  validator's spike but does not rule it out; the digest prints the same mean.
+  Where a failed check carries "leaveOneOut", read it first: "explainedByTopDriver": true means the
+  metric is within the thresholds once its top driver validator is left out, so it is a single-validator
+  outlier; name the validator, its value and the metric without it. false means no single removal brings
+  it back, so several outliers or a shift of many validators moved it: name the drivers it lists, or a
+  network-wide driver (e.g. psrPercentileApy moved as well), otherwise it is unexplained.
+  "scoreWithout" is the check's own score of the metric without that validator.
+TEXT
+)
     ;;
   *) echo "Unknown claim type '$CLAIM_TYPE'" >&2; exit 1 ;;
 esac
@@ -101,7 +151,8 @@ pnpm --dir "$SCRIPT_DIR/.." -r build
   --settlements-files "$settlements_files" \
   --config-files "$config_files" \
   --bonds-config "$("$SCRIPT_DIR/bonds-config-pubkey.sh" "$CLAIM_TYPE")" \
-  --rpc-url "$RPC_URL" > "$OUT_DIR/context.md"
+  --rpc-url "$RPC_URL" \
+  ${INSTITUTIONAL_BUCKET:+--institutional-bucket "$INSTITUTIONAL_BUCKET"} > "$OUT_DIR/context.md"
 if grep -q "is missing for epoch" "$OUT_DIR/context.md"; then
   GUARDS+=("a settlements file is missing in GCS for epoch $EPOCH or $((EPOCH - 1))")
 fi
@@ -149,6 +200,10 @@ Your task:
   or dropped validators, protected events, config change). Use numbers from the input only.
 - Say what is not explained by the input.
 - List validators whose claim exceeds their active bond only as information: partial funding is normal.
+- Explain the change with the formulas below. A claim change that follows from a moved input of the
+  formula (bid, stake, block fees, uptime, a charged penalty) is explained, not a contradiction.
+
+$FORMULAS
 
 Set "level" strictly:
 - "info" only when every failed check is a heuristic one AND the digest fully explains the movement by a
