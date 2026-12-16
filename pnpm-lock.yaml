@@ -21,7 +21,7 @@ importers:
         version: 7.13.0
       '@marinade.finance/eslint-config':
         specifier: 1.5.0
-        version: 1.5.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(prettier@3.10.2)(supports-color@8.1.1)(typescript@5.9.3)
+        version: 1.5.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(prettier@3.10.2)(supports-color@8.1.1)(typescript@5.9.3)
       '@marinade.finance/ts-common':
         specifier: 6.0.0
         version: 6.0.0
@@ -38,8 +38,8 @@ importers:
         specifier: 29.5.14
         version: 29.5.14
       '@types/node':
-        specifier: 22.20.7
-        version: 22.20.7
+        specifier: 22.20.8
+        version: 22.20.8
       eslint:
         specifier: 9.36.0
         version: 9.36.0(supports-color@8.1.1)
@@ -48,7 +48,7 @@ importers:
         version: 9.1.7
       jest:
         specifier: 29.7.0
-        version: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+        version: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       lint-staged:
         specifier: ^16.2.6
         version: 16.4.0
@@ -57,25 +57,25 @@ importers:
         version: 3.10.2
       sharp:
         specifier: ^0.35.6
-        version: 0.35.6(@types/node@22.20.7)
+        version: 0.35.6(@types/node@22.20.8)
       ts-jest:
         specifier: 29.4.15
-        version: 29.4.15(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(typescript@5.9.3)
+        version: 29.4.15(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
       ts-node:
         specifier: 10.9.2
-        version: 10.9.2(@types/node@22.20.7)(typescript@5.9.3)
+        version: 10.9.2(@types/node@22.20.8)(typescript@5.9.3)
       tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: 5.9.3
         version: 5.9.3
       vega:
-        specifier: ^6.2.0
-        version: 6.4.0
+        specifier: ^6.4.2
+        version: 6.4.2
       vega-lite:
         specifier: ^6.4.3
-        version: 6.5.0(vega@6.4.0)
+        version: 6.5.0(vega@6.4.2)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -120,8 +120,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@types/node':
-        specifier: 22.20.7
-        version: 22.20.7
+        specifier: 22.20.8
+        version: 22.20.8
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -212,7 +212,7 @@ importers:
     devDependencies:
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
-        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
+        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
 
   packages/validator-bonds-cli-core:
     dependencies:
@@ -237,7 +237,7 @@ importers:
         version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
-        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
+        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
       '@marinade.finance/ledger-hid-transport':
         specifier: 1.0.0
         version: 1.0.0
@@ -385,7 +385,7 @@ importers:
     devDependencies:
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
-        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
+        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
 
   packages/validator-bonds-codama:
     dependencies:
@@ -476,8 +476,8 @@ importers:
         specifier: 0.8.9
         version: 0.8.9
       '@noble/hashes':
-        specifier: 1.8.0
-        version: 1.8.0
+        specifier: 1.8.2
+        version: 1.8.2
       '@solana/web3.js':
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
@@ -497,8 +497,8 @@ importers:
         specifier: 4.3.2
         version: 4.3.2
       litesvm:
-        specifier: 1.6.3
-        version: 1.6.3(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+        specifier: 1.6.4
+        version: 1.6.4(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -519,7 +519,7 @@ importers:
         version: 6.0.0(@marinade.finance/config-common@6.0.0(class-transformer@0.5.1)(class-validator@0.15.1))(@marinade.finance/ts-common@6.0.0)(class-transformer@0.5.1)(class-validator@0.15.1)
       '@marinade.finance/jest-shell-matcher':
         specifier: 1.1.3
-        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
+        version: 1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)
       '@marinade.finance/solana-hw-wallet':
         specifier: 1.1.0
         version: 1.1.0(@ledgerhq/hw-app-solana@7.13.0)(@marinade.finance/ledger-hid-transport@1.0.0)(@marinade.finance/ts-common@6.0.0)(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))(class-validator@0.15.1)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
@@ -1514,6 +1514,10 @@ packages:
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
 
+  '@noble/hashes@1.8.2':
+    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
+    engines: {node: ^14.21.3 || >=16}
+
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
     engines: {node: '>= 8'}
@@ -2182,8 +2186,8 @@ packages:
   '@types/node@12.20.55':
     resolution: {integrity: sha512-J8xLz7q2OFulZ2cyGTLE1TbbZcjpno7FaN6zdJNrgAdrJ+DZzh/uFR6YrTb4C+nXakvud8Q4+rbhoIWlYQbUFQ==}
 
-  '@types/node@22.20.7':
-    resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
+  '@types/node@22.20.8':
+    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
 
   '@types/stack-utils@2.0.3':
     resolution: {integrity: sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw==}
@@ -4062,49 +4066,49 @@ packages:
     resolution: {integrity: sha512-ME4Fb83LgEgwNw96RKNvKV4VTLuXfoKudAmm2lP8Kk87KaMK0/Xrx/aAkMWmT8mDb+3MlFDspfbCs7adjRxA2g==}
     engines: {node: '>=20.0.0'}
 
-  litesvm-darwin-arm64@1.6.3:
-    resolution: {integrity: sha512-O9TJS8wfyT6IF4UF3Z7KmuCpej5RUzaPhDsrB+roi7r2x2LhXrmFAqXV90NYs1N6y7aSUh5ZcZ1+PTdgAGOhBA==}
-    engines: {node: '>= 20'}
+  litesvm-darwin-arm64@1.6.4:
+    resolution: {integrity: sha512-SJVHkiPOfv4WqS1aytMICEyBUrpChauN6padBQHa1EewIKaqkPKNK2FybbVXUCFc8oVMLZvfffjJ9c4iCRu55A==}
+    engines: {node: '>= 20.18.0'}
     cpu: [arm64]
     os: [darwin]
 
-  litesvm-darwin-x64@1.6.3:
-    resolution: {integrity: sha512-fFquRX1dZVLMpTjYTRUSA6VBhBOWe8IomCJwuHDAkQhBA1roEVF+lAUf+w7xHsgr9KXJKUIHsUf+ZZK/EzWGog==}
-    engines: {node: '>= 20'}
+  litesvm-darwin-x64@1.6.4:
+    resolution: {integrity: sha512-sJv7ZFYsRoje4B8a3gFo4q7EmztWFgBF7eKByPDCbOJXoTBAANgJGQdNP9G02m0u5nDVWpHTegFT6ncmWqKxqA==}
+    engines: {node: '>= 20.18.0'}
     cpu: [x64]
     os: [darwin]
 
-  litesvm-linux-arm64-gnu@1.6.3:
-    resolution: {integrity: sha512-M4S5m6DFgxfjT2mT5cUj9tRDz9nVixvko+pYS8+ZHlZD0LGA84IDb8bkpwQEoHNjBwBod7dP7FmNnk77MuKK9g==}
-    engines: {node: '>= 20'}
+  litesvm-linux-arm64-gnu@1.6.4:
+    resolution: {integrity: sha512-NqRrirBQ7HUMeSpvg3sI6kMujBM8bE3LBRLt7X6D2CbEF1NxL11K8piWaMaipX5XCu9gI/6W4APTSJC8Wk+meQ==}
+    engines: {node: '>= 20.18.0'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  litesvm-linux-arm64-musl@1.6.3:
-    resolution: {integrity: sha512-K/hm7JeOzBCL/i6jEABt26EiDkXrCba/CPMhU1KZOInENMql/iXXzcwbeRE4X0GQW1mEMPj0HRGE8yCREq9ksA==}
-    engines: {node: '>= 20'}
+  litesvm-linux-arm64-musl@1.6.4:
+    resolution: {integrity: sha512-614wP6t0aKbJa5WAfIDlS+E4RJJk4jLAI9LfK5+1tAw7R4yKxrZEhGYFcNdDSjOQM1+fL9he7ywgJ2vWrpJ8AQ==}
+    engines: {node: '>= 20.18.0'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  litesvm-linux-x64-gnu@1.6.3:
-    resolution: {integrity: sha512-qrbPh9dJmMrwikC+M5Crq9dBZpjMcW2MbKCqvbZz2jR0y7qLsgKyDpr1JgwRqLw/w9+mTpn35oGb5Q6MsO/PeA==}
-    engines: {node: '>= 20'}
+  litesvm-linux-x64-gnu@1.6.4:
+    resolution: {integrity: sha512-DH7U4eUahJ9QlO5L3PUxUN12Gvpx6TsApaf2buovCbl/JIdJw+BRgdMB85fxAvxIVyJ9L3Ym0sx5NAuuHlfddw==}
+    engines: {node: '>= 20.18.0'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  litesvm-linux-x64-musl@1.6.3:
-    resolution: {integrity: sha512-VmwinDMqJ3qB94KO7fyv3ENbqXDp8+5jmHnyU7pai1ru5UXQrcj6c0rb3JqReE1lcvUd5vjk8rCdZpLNq4fKMQ==}
-    engines: {node: '>= 20'}
+  litesvm-linux-x64-musl@1.6.4:
+    resolution: {integrity: sha512-3VZrmb91rY2H3G5R3atNuqi9iT7CVZKVvMQ0kMsV4FMkA9kfkfoIF3xfvJhJgXhLIY08F0HEC/G56085gr5VUg==}
+    engines: {node: '>= 20.18.0'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  litesvm@1.6.3:
-    resolution: {integrity: sha512-dvEbRdwW4q947DAte/vaNUeVspGTlbJpuyRbGjw01jrroqbCi7XHp1FHEiBDJxrAso52JMZWJyi/CLApIiL3rQ==}
-    engines: {node: '>= 20'}
+  litesvm@1.6.4:
+    resolution: {integrity: sha512-fu6GTjtkzTf5LJVAqGbpx5qxG40fQQ+AZAxENHvLlDMQ6+X3oaKn2YfRAzppyDARBfNKJw1aE+cTyoFz9EuUIg==}
+    engines: {node: '>= 20.18.0'}
 
   locate-path@5.0.0:
     resolution: {integrity: sha512-t7hw9pI+WvuwNJXwk5zVHpyhIqzg2qTlklJOf0mVxGSbe3Fp2VieZcduNYjaLDoy6p9uGpQEGWG87WpMKlNq8g==}
@@ -4990,8 +4994,8 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
-  tsx@4.23.15:
-    resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
+  tsx@4.23.16:
+    resolution: {integrity: sha512-AdAQF29QXfohymtFo7DAJVTfkiWrfPNVxlfs0vrS9Sly/FZfPBJRG308k51LNHY6lxPCdjIlxKwCGVY2kyqmKA==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -5112,8 +5116,8 @@ packages:
   vega-format@2.1.3:
     resolution: {integrity: sha512-VK0yh3BtK5MUoG7aAXuwb678r2wDdykAUFIKHd9MWvXNo857UqNzZfYixfyXi8xXBK2AV38R4IiQmNKUrXBMUA==}
 
-  vega-functions@6.2.0:
-    resolution: {integrity: sha512-MRFL7RjVmsv6iYuRZVvrDPZbySLa5Dzd5hC+0LTubysy8OrPengKZEHeRnibvHH6odg3IsKUV44Wv8dN3XzYAw==}
+  vega-functions@6.2.2:
+    resolution: {integrity: sha512-PaiDvSDhpGm3MkMFJC7dS6piepQsPM7L9PVCpv8tSrFjT/CyOb6IVVJ224jzKB7V+JTlcWVD73BMQ+WRWTFTPw==}
 
   vega-geo@5.1.3:
     resolution: {integrity: sha512-UfTVPV+O+7elFyUsw8FLjiDOJkF0VZanC5tHLaSSue5h+xLzG6SDKQ7xEBIQSaTBE8nLSBtHm45Qve0SFjILVQ==}
@@ -5182,8 +5186,8 @@ packages:
   vega-wordcloud@5.1.3:
     resolution: {integrity: sha512-DxghqU1U9VPSKWmvatyQiDNShz1XfKv/XnIGlRWYdfTMnZvD3Y46mdrxPBhqFMF6TQKjZKyeqz5GtukA/RaH5Q==}
 
-  vega@6.4.0:
-    resolution: {integrity: sha512-rHXCq2LpEWCLMjXBEj7hocY9G0/i5TGYRayGGSj06VTF4+l2IG2Z7oeZKCjWbUh/7hTE/mVhbaOPB72wCElh6g==}
+  vega@6.4.2:
+    resolution: {integrity: sha512-gbjB2fIVfPcuUWR642Gc8aN4wltIxOno2wVTN9/6VBm8bwOerAzl+a6C3SNA7OW5H73zl/5G3WrUfpg5+iUWpA==}
 
   walker@1.0.8:
     resolution: {integrity: sha512-ts/8E8l5b7kY0vlWLewOkDXMmPdLcVV4GmOQLyxuSswIJsweeFZtAsMF7k1Nszz+TYBQrlYRmzOnr398y1JemQ==}
@@ -5322,7 +5326,7 @@ snapshots:
     dependencies:
       '@anchor-lang/borsh': 1.2.1(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3))
       '@anchor-lang/errors': 1.2.1
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@solana/web3.js': 1.99.0(bufferutil@4.1.0)(typescript@5.9.3)
       bn.js: 5.2.5
       bs58: 4.0.1
@@ -5854,27 +5858,27 @@ snapshots:
   '@jest/console@29.7.0':
     dependencies:
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       jest-message-util: 29.7.0
       jest-util: 29.7.0
       slash: 3.0.0
 
-  '@jest/core@29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))':
+  '@jest/core@29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))':
     dependencies:
       '@jest/console': 29.7.0
       '@jest/reporters': 29.7.0(supports-color@8.1.1)
       '@jest/test-result': 29.7.0
       '@jest/transform': 29.7.0(supports-color@8.1.1)
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       ansi-escapes: 4.3.2
       chalk: 4.1.2
       ci-info: 3.9.0
       exit: 0.1.2
       graceful-fs: 4.2.11
       jest-changed-files: 29.7.0
-      jest-config: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest-config: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       jest-haste-map: 29.7.0
       jest-message-util: 29.7.0
       jest-regex-util: 29.6.3
@@ -5899,7 +5903,7 @@ snapshots:
     dependencies:
       '@jest/fake-timers': 29.7.0
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       jest-mock: 29.7.0
 
   '@jest/expect-utils@29.7.0':
@@ -5917,7 +5921,7 @@ snapshots:
     dependencies:
       '@jest/types': 29.6.3
       '@sinonjs/fake-timers': 10.3.0
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       jest-message-util: 29.7.0
       jest-mock: 29.7.0
       jest-util: 29.7.0
@@ -5939,7 +5943,7 @@ snapshots:
       '@jest/transform': 29.7.0(supports-color@8.1.1)
       '@jest/types': 29.6.3
       '@jridgewell/trace-mapping': 0.3.31
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       collect-v8-coverage: 1.0.3
       exit: 0.1.2
@@ -6009,7 +6013,7 @@ snapshots:
       '@jest/schemas': 29.6.3
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       '@types/yargs': 17.0.35
       chalk: 4.1.2
 
@@ -6108,7 +6112,7 @@ snapshots:
       - debug
       - supports-color
 
-  '@marinade.finance/eslint-config@1.5.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(prettier@3.10.2)(supports-color@8.1.1)(typescript@5.9.3)':
+  '@marinade.finance/eslint-config@1.5.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(prettier@3.10.2)(supports-color@8.1.1)(typescript@5.9.3)':
     dependencies:
       '@eslint/js': 9.39.5
       '@next/eslint-plugin-next': 16.4.2(eslint@9.36.0(supports-color@8.1.1))
@@ -6119,7 +6123,7 @@ snapshots:
       eslint-config-next: 16.4.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
       eslint-config-prettier: 10.1.8(eslint@9.36.0(supports-color@8.1.1))
       eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)
-      eslint-plugin-jest: 29.17.0(@typescript-eslint/eslint-plugin@8.71.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint-plugin-jest: 29.17.0(@typescript-eslint/eslint-plugin@8.71.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(supports-color@8.1.1)(typescript@5.9.3)
       eslint-plugin-n: 18.5.0(eslint@9.36.0(supports-color@8.1.1))(typescript@5.9.3)
       eslint-plugin-no-relative-import-paths: 1.7.3
       eslint-plugin-prettier: 5.5.7(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@9.36.0(supports-color@8.1.1)))(eslint@9.36.0(supports-color@8.1.1))(prettier@3.10.2)
@@ -6136,11 +6140,11 @@ snapshots:
       - supports-color
       - ts-declaration-location
 
-  '@marinade.finance/jest-shell-matcher@1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)':
+  '@marinade.finance/jest-shell-matcher@1.1.3(@jest/globals@29.7.0(supports-color@8.1.1))(expect@29.7.0)(jest-mock@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(spawn-with-mocks@1.0.2)':
     dependencies:
       '@jest/globals': 29.7.0(supports-color@8.1.1)
       expect: 29.7.0
-      jest: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       jest-mock: 29.7.0
       spawn-with-mocks: 1.0.2
 
@@ -6383,6 +6387,8 @@ snapshots:
       '@noble/hashes': 1.8.0
 
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@1.8.2': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -7143,7 +7149,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.7
       '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@solana/buffer-layout': 4.0.1
       '@solana/codecs-numbers': 5.5.1(typescript@5.9.3)
       agentkeepalive: 4.6.0
@@ -7208,7 +7214,7 @@ snapshots:
 
   '@types/bn.js@5.2.0':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   '@types/bun@1.4.5':
     dependencies:
@@ -7216,7 +7222,7 @@ snapshots:
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   '@types/eslint@9.6.1':
     dependencies:
@@ -7229,7 +7235,7 @@ snapshots:
 
   '@types/graceful-fs@4.1.9':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   '@types/istanbul-lib-coverage@2.0.6': {}
 
@@ -7252,7 +7258,7 @@ snapshots:
 
   '@types/node@12.20.55': {}
 
-  '@types/node@22.20.7':
+  '@types/node@22.20.8':
     dependencies:
       undici-types: 6.21.0
 
@@ -7262,11 +7268,11 @@ snapshots:
 
   '@types/ws@7.4.7':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   '@types/ws@8.18.1':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   '@types/yargs-parser@21.0.3': {}
 
@@ -7852,7 +7858,7 @@ snapshots:
 
   bun-types@1.4.5:
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       undici-types: 8.11.2
 
   bytes@3.1.2: {}
@@ -7956,13 +7962,13 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  create-jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)):
+  create-jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)):
     dependencies:
       '@jest/types': 29.6.3
       chalk: 4.1.2
       exit: 0.1.2
       graceful-fs: 4.2.11
-      jest-config: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest-config: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       jest-util: 29.7.0
       prompts: 2.4.2
     transitivePeerDependencies:
@@ -8421,13 +8427,13 @@ snapshots:
       - eslint-import-resolver-webpack
       - supports-color
 
-  eslint-plugin-jest@29.17.0(@typescript-eslint/eslint-plugin@8.71.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(supports-color@8.1.1)(typescript@5.9.3):
+  eslint-plugin-jest@29.17.0(@typescript-eslint/eslint-plugin@8.71.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(supports-color@8.1.1)(typescript@5.9.3):
     dependencies:
       '@typescript-eslint/utils': 8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
       eslint: 9.36.0(supports-color@8.1.1)
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 8.71.2(@typescript-eslint/parser@8.71.2(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.36.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
-      jest: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       typescript: 5.9.3
     transitivePeerDependencies:
       - supports-color
@@ -9120,7 +9126,7 @@ snapshots:
       '@jest/expect': 29.7.0(supports-color@8.1.1)
       '@jest/test-result': 29.7.0
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       co: 4.6.0
       dedent: 1.7.2
@@ -9140,16 +9146,16 @@ snapshots:
       - babel-plugin-macros
       - supports-color
 
-  jest-cli@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)):
+  jest-cli@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)):
     dependencies:
-      '@jest/core': 29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      '@jest/core': 29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       '@jest/test-result': 29.7.0
       '@jest/types': 29.6.3
       chalk: 4.1.2
-      create-jest: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      create-jest: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       exit: 0.1.2
       import-local: 3.2.0
-      jest-config: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest-config: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       jest-util: 29.7.0
       jest-validate: 29.7.0
       yargs: 17.7.2
@@ -9159,7 +9165,7 @@ snapshots:
       - supports-color
       - ts-node
 
-  jest-config@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)):
+  jest-config@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)):
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
       '@jest/test-sequencer': 29.7.0
@@ -9184,8 +9190,8 @@ snapshots:
       slash: 3.0.0
       strip-json-comments: 3.1.1
     optionalDependencies:
-      '@types/node': 22.20.7
-      ts-node: 10.9.2(@types/node@22.20.7)(typescript@5.9.3)
+      '@types/node': 22.20.8
+      ts-node: 10.9.2(@types/node@22.20.8)(typescript@5.9.3)
     transitivePeerDependencies:
       - babel-plugin-macros
       - supports-color
@@ -9214,7 +9220,7 @@ snapshots:
       '@jest/environment': 29.7.0
       '@jest/fake-timers': 29.7.0
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       jest-mock: 29.7.0
       jest-util: 29.7.0
 
@@ -9224,7 +9230,7 @@ snapshots:
     dependencies:
       '@jest/types': 29.6.3
       '@types/graceful-fs': 4.1.9
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       anymatch: 3.1.3
       fb-watchman: 2.0.2
       graceful-fs: 4.2.11
@@ -9263,7 +9269,7 @@ snapshots:
   jest-mock@29.7.0:
     dependencies:
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       jest-util: 29.7.0
 
   jest-pnp-resolver@1.2.3(jest-resolve@29.7.0):
@@ -9298,7 +9304,7 @@ snapshots:
       '@jest/test-result': 29.7.0
       '@jest/transform': 29.7.0(supports-color@8.1.1)
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       emittery: 0.13.1
       graceful-fs: 4.2.11
@@ -9326,7 +9332,7 @@ snapshots:
       '@jest/test-result': 29.7.0
       '@jest/transform': 29.7.0(supports-color@8.1.1)
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       cjs-module-lexer: 1.4.3
       collect-v8-coverage: 1.0.3
@@ -9372,7 +9378,7 @@ snapshots:
   jest-util@29.7.0:
     dependencies:
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       chalk: 4.1.2
       ci-info: 3.9.0
       graceful-fs: 4.2.11
@@ -9391,7 +9397,7 @@ snapshots:
     dependencies:
       '@jest/test-result': 29.7.0
       '@jest/types': 29.6.3
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       ansi-escapes: 4.3.2
       chalk: 4.1.2
       emittery: 0.13.1
@@ -9400,17 +9406,17 @@ snapshots:
 
   jest-worker@29.7.0:
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       jest-util: 29.7.0
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
-  jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)):
+  jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)):
     dependencies:
-      '@jest/core': 29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      '@jest/core': 29.7.0(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       '@jest/types': 29.6.3
       import-local: 3.2.0
-      jest-cli: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest-cli: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
     transitivePeerDependencies:
       - '@types/node'
       - babel-plugin-macros
@@ -9510,36 +9516,36 @@ snapshots:
       rfdc: 1.4.1
       wrap-ansi: 9.0.2
 
-  litesvm-darwin-arm64@1.6.3:
+  litesvm-darwin-arm64@1.6.4:
     optional: true
 
-  litesvm-darwin-x64@1.6.3:
+  litesvm-darwin-x64@1.6.4:
     optional: true
 
-  litesvm-linux-arm64-gnu@1.6.3:
+  litesvm-linux-arm64-gnu@1.6.4:
     optional: true
 
-  litesvm-linux-arm64-musl@1.6.3:
+  litesvm-linux-arm64-musl@1.6.4:
     optional: true
 
-  litesvm-linux-x64-gnu@1.6.3:
+  litesvm-linux-x64-gnu@1.6.4:
     optional: true
 
-  litesvm-linux-x64-musl@1.6.3:
+  litesvm-linux-x64-musl@1.6.4:
     optional: true
 
-  litesvm@1.6.3(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3):
+  litesvm@1.6.4(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3):
     dependencies:
       '@solana-program/system': 0.14.1(@solana/kit@8.6.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))
       '@solana-program/token': 0.16.1(@solana/kit@8.6.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))
       '@solana/kit': 8.6.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6)
     optionalDependencies:
-      litesvm-darwin-arm64: 1.6.3
-      litesvm-darwin-x64: 1.6.3
-      litesvm-linux-arm64-gnu: 1.6.3
-      litesvm-linux-arm64-musl: 1.6.3
-      litesvm-linux-x64-gnu: 1.6.3
-      litesvm-linux-x64-musl: 1.6.3
+      litesvm-darwin-arm64: 1.6.4
+      litesvm-darwin-x64: 1.6.4
+      litesvm-linux-arm64-gnu: 1.6.4
+      litesvm-linux-arm64-musl: 1.6.4
+      litesvm-linux-x64-gnu: 1.6.4
+      litesvm-linux-x64-musl: 1.6.4
     transitivePeerDependencies:
       - bufferutil
       - fastestsmallesttextencoderdecoder
@@ -10132,7 +10138,7 @@ snapshots:
       es-errors: 1.3.0
       es-object-atoms: 1.1.1
 
-  sharp@0.35.6(@types/node@22.20.7):
+  sharp@0.35.6(@types/node@22.20.8):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -10163,7 +10169,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
 
   shebang-command@2.0.0:
     dependencies:
@@ -10429,12 +10435,12 @@ snapshots:
     dependencies:
       typescript: 5.9.3
 
-  ts-jest@29.4.15(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@29.7.0)(jest@29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3)))(typescript@5.9.3):
+  ts-jest@29.4.15(@babel/core@7.29.7(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@29.7.0)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3):
     dependencies:
       bs-logger: 0.2.6
       fast-json-stable-stringify: 2.1.0
       handlebars: 4.7.10
-      jest: 29.7.0(@types/node@22.20.7)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3))
+      jest: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       json5: 2.2.3
       lodash.memoize: 4.1.2
       make-error: 1.3.6
@@ -10450,14 +10456,14 @@ snapshots:
       esbuild: 0.28.2
       jest-util: 29.7.0
 
-  ts-node@10.9.2(@types/node@22.20.7)(typescript@5.9.3):
+  ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       '@tsconfig/node10': 1.0.12
       '@tsconfig/node12': 1.0.11
       '@tsconfig/node14': 1.0.3
       '@tsconfig/node16': 1.0.4
-      '@types/node': 22.20.7
+      '@types/node': 22.20.8
       acorn: 8.16.0
       acorn-walk: 8.3.5
       arg: 4.1.3
@@ -10477,7 +10483,7 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  tsx@4.23.15:
+  tsx@4.23.16:
     dependencies:
       esbuild: 0.28.2
     optionalDependencies:
@@ -10652,7 +10658,7 @@ snapshots:
       vega-time: 3.3.0
       vega-util: 2.1.3
 
-  vega-functions@6.2.0:
+  vega-functions@6.2.2:
     dependencies:
       d3-array: 3.2.4
       d3-color: 3.1.0
@@ -10691,11 +10697,11 @@ snapshots:
       vega-scenegraph: 5.3.0
       vega-util: 2.1.3
 
-  vega-lite@6.5.0(vega@6.4.0):
+  vega-lite@6.5.0(vega@6.4.2):
     dependencies:
       json-stringify-pretty-compact: 4.0.0
       tslib: 2.8.1
-      vega: 6.4.0
+      vega: 6.4.2
       vega-event-selector: 4.0.0
       vega-expression: 6.2.2
       vega-util: 2.1.3
@@ -10712,7 +10718,7 @@ snapshots:
     dependencies:
       vega-dataflow: 6.1.3
       vega-event-selector: 4.0.0
-      vega-functions: 6.2.0
+      vega-functions: 6.2.2
       vega-scale: 8.1.3
       vega-util: 2.1.3
 
@@ -10797,7 +10803,7 @@ snapshots:
       d3-timer: 3.0.1
       vega-dataflow: 6.1.3
       vega-format: 2.1.3
-      vega-functions: 6.2.0
+      vega-functions: 6.2.2
       vega-runtime: 7.1.3
       vega-scenegraph: 5.3.0
       vega-util: 2.1.3
@@ -10816,7 +10822,7 @@ snapshots:
       vega-statistics: 2.0.0
       vega-util: 2.1.3
 
-  vega@6.4.0:
+  vega@6.4.2:
     dependencies:
       vega-crossfilter: 5.1.3
       vega-dataflow: 6.1.3
@@ -10825,7 +10831,7 @@ snapshots:
       vega-expression: 6.2.2
       vega-force: 5.1.3
       vega-format: 2.1.3
-      vega-functions: 6.2.0
+      vega-functions: 6.2.2
       vega-geo: 5.1.3
       vega-hierarchy: 5.1.3
       vega-label: 2.1.3

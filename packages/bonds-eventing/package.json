@@ -44,7 +44,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "reflect-metadata": "0.2.2"
   },
   "engines": {
