@@ -106,6 +106,7 @@ steps:
     depends_on: setup-env-verify
     allow_dependency_failure: true
     soft_fail: true
+    timeout_in_minutes: 10
     if: "build.env('NOTIFY_FEED') == 'true'"
     env:
       scoring_api_url: https://scoring.marinade.finance
@@ -121,7 +122,7 @@ steps:
       bond_threshold_sol=$(buildkite-agent meta-data get unfunded_bond_threshold_sol)
       min_stake_sol=$(buildkite-agent meta-data get unfunded_bond_min_stake_sol)
 
-      curl --fail -sS -A curl/8.5.0 "$$scoring_api_url/api/v1/scores/sam?lastEpochs=2" -o ./sam-scores.json
+      curl --fail -sS --max-time 60 -A curl/8.5.0 "$$scoring_api_url/api/v1/scores/sam?lastEpochs=2" -o ./sam-scores.json
       pnpm install
       pnpm cli:check check-bond-funding \
         --sam-scores ./sam-scores.json \
@@ -130,7 +131,8 @@ steps:
         --min-stake-sol "$$min_stake_sol"
 
       sam_epoch=$(jq -r '.epoch' ./unfunded-bonds-report.json)
-      marker="$gs_bucket/$$sam_epoch/buildkite/unfunded-bonds-report.json"
+      marker="$gs_bucket/buildkite/unfunded-bonds-report.$$sam_epoch.json"
+      gcloud storage ls "$gs_bucket" > /dev/null
       if [[ -n "$(gcloud storage ls "$$marker" 2> /dev/null)" ]]; then
         echo "Unfunded bonds already reported for auction epoch $$sam_epoch: $$marker"
         exit 0
@@ -143,7 +145,7 @@ steps:
           --slurpfile r ./unfunded-bonds-report.json \
           '{channel: $$channel, text: $$r[0].slackText, blocks: ($$r[0].slackBlocks + [{type: "context", elements: [{type: "mrkdwn", text: $$link}]}])}' \
           > ./slack-payload.json
-        curl -sS --fail "$${SLACK_API}" -X POST \
+        curl -sS --fail --max-time 60 "$${SLACK_API}" -X POST \
           -H 'Content-type: application/json; charset=utf-8' \
           -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" \
           -d @./slack-payload.json -o ./slack-response.json

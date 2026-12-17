@@ -174,15 +174,51 @@ describe('buildSlackBlocks', () => {
     )
   })
 
-  it('states the thresholds and the stake totals', () => {
+  it('states the thresholds and compares totals over the same validators', () => {
     const [, summary] = blocks([
       rawScore('A', 1115, 0, 6000),
       rawScore('A', 1116, 0, 5000),
       rawScore('B', 1116, 0, 3000),
     ])
     expect(summary?.text?.text).toBe(
-      '*Report only.* Bond < 5 SOL and Marinade stake ≥ 1000 SOL. Total stake: 6,000 → 8,000 SOL.',
+      '*Report only.* Bond < 5 SOL and Marinade stake ≥ 1000 SOL. Total stake: 6,000 → 5,000 SOL, plus 3,000 SOL on 1 new.',
     )
+  })
+
+  it('omits the new part when every validator has previous values', () => {
+    const [, summary] = blocks([
+      rawScore('A', 1115, 0, 6000),
+      rawScore('A', 1116, 0, 5000),
+    ])
+    expect(summary?.text?.text).toContain('Total stake: 6,000 → 5,000 SOL.')
+  })
+
+  it('states a single total when every validator is new', () => {
+    const [, summary] = blocks([
+      rawScore('A', 1116, 0, 5000),
+      rawScore('B', 1116, 0, 3000),
+    ])
+    expect(summary?.text?.text).toContain('Total stake: 8,000 SOL, all new.')
+  })
+
+  it('rounds the bond down so a value below the threshold never shows it', () => {
+    const [, , rows] = blocks([rawScore('A', 1116, 4.996, 5000)])
+    expect(rows?.text?.text).toContain('| bond new → 4.99')
+  })
+
+  it('caps the rows and states how many are left out', () => {
+    const raw = Array.from({ length: 201 }, (_, i) =>
+      rawScore(`V${String(i).padStart(3, '0')}`, 1116, 0, 1_000_000 - i),
+    )
+    const all = blocks(raw)
+    const rowSections = all.slice(2, -1)
+    expect(rowSections).toHaveLength(25)
+    expect(rowSections[24]?.text?.text).toContain('V199')
+    expect(rowSections[24]?.text?.text).not.toContain('V200')
+    expect(all.at(-1)?.text?.text).toBe(
+      '… and 1 more, see the unfunded-bonds-report.json artifact',
+    )
+    expect(all.length).toBeLessThan(50)
   })
 
   it('shows previous and current stake split and bond for a validator', () => {
@@ -335,7 +371,13 @@ describe('manageCheckBondFunding', () => {
 
   it('rejects a negative threshold', () => {
     expect(() => run([rawScore('A', 1116, 0, 5000)], new Decimal(-1))).toThrow(
-      'Thresholds must not be negative',
+      'Thresholds must be finite and not negative',
     )
+  })
+
+  it.each([NaN, Infinity])('rejects a %s threshold', value => {
+    expect(() =>
+      run([rawScore('A', 1116, 0, 5000)], new Decimal(value)),
+    ).toThrow('Thresholds must be finite and not negative')
   })
 })

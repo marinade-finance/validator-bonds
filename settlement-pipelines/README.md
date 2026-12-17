@@ -34,6 +34,7 @@ There are 6 pipelines used for the binary commands.
   to gcloud list.
   Unified runs with `NOTIFY_FEED=true` also post the unfunded-bonds report (`check-bond-funding`) once per auction epoch,
   thresholds `UNFUNDED_BOND_THRESHOLD_SOL` (default 5) and `UNFUNDED_BOND_MIN_STAKE_SOL` (default 1000).
+  To re-post within the same epoch, e.g. with changed thresholds, delete the marker `buildkite/unfunded-bonds-report.<epoch>.json` in the bonds bucket.
 
 ## Usage
 

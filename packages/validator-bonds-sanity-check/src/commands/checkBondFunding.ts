@@ -167,13 +167,14 @@ export function selectUnfundedBonds(
 }
 
 const ROWS_PER_SECTION = 8
+const MAX_ROWS = 200
 
 function formatStake(stake: Decimal): string {
   return stake.toDecimalPlaces(0).toNumber().toLocaleString('en-US')
 }
 
 function formatBond(bond: Decimal | null): string {
-  return bond === null ? 'none' : bond.toFixed(2)
+  return bond === null ? 'none' : bond.toFixed(2, Decimal.ROUND_DOWN)
 }
 
 function change<T>(
@@ -209,21 +210,33 @@ export function buildSlackBlocks(report: BondFundingReport): unknown[] {
   }
   const epochs =
     previousEpoch === null ? `${epoch}` : `${previousEpoch} → ${epoch}`
-  const currentTotal = Decimal.sum(
-    ...validators.map(v => v.current.marinadeActivatedStakeSol),
+  const sumStake = (values: FundingValues[]) =>
+    formatStake(Decimal.sum(0, ...values.map(v => v.marinadeActivatedStakeSol)))
+  const known = validators.flatMap(v =>
+    v.previous ? [{ previous: v.previous, current: v.current }] : [],
   )
-  const previousTotals = validators.flatMap(v =>
-    v.previous ? [v.previous.marinadeActivatedStakeSol] : [],
+  const newCount = validators.length - known.length
+  const newTotal = sumStake(
+    validators.filter(v => v.previous === null).map(v => v.current),
   )
   const total =
-    previousTotals.length === 0
-      ? formatStake(currentTotal)
-      : `${formatStake(Decimal.sum(...previousTotals))} → ${formatStake(currentTotal)}`
+    known.length === 0
+      ? `${newTotal} SOL, all new`
+      : `${sumStake(known.map(v => v.previous))} → ${sumStake(known.map(v => v.current))} SOL` +
+        (newCount > 0 ? `, plus ${newTotal} SOL on ${newCount} new` : '')
 
+  const shown = validators.slice(0, MAX_ROWS)
   const rowSections = []
-  for (let i = 0; i < validators.length; i += ROWS_PER_SECTION) {
-    const rows = validators.slice(i, i + ROWS_PER_SECTION).map(formatRow)
+  for (let i = 0; i < shown.length; i += ROWS_PER_SECTION) {
+    const rows = shown.slice(i, i + ROWS_PER_SECTION).map(formatRow)
     rowSections.push(mrkdwnSection('```' + rows.join('\n') + '```'))
+  }
+  if (validators.length > MAX_ROWS) {
+    rowSections.push(
+      mrkdwnSection(
+        `… and ${validators.length - MAX_ROWS} more, see the unfunded-bonds-report.json artifact`,
+      ),
+    )
   }
 
   return [
@@ -236,7 +249,7 @@ export function buildSlackBlocks(report: BondFundingReport): unknown[] {
     },
     mrkdwnSection(
       `*Report only.* Bond < ${report.bondThresholdSol.toString()} SOL and ` +
-        `Marinade stake ≥ ${report.minStakeSol.toString()} SOL. Total stake: ${total} SOL.`,
+        `Marinade stake ≥ ${report.minStakeSol.toString()} SOL. Total stake: ${total}.`,
     ),
     ...rowSections,
   ]
@@ -263,9 +276,11 @@ export function manageCheckBondFunding({
   minStakeSol: Decimal
 }) {
   const { logger } = getContext()
-  if (bondThresholdSol.isNegative() || minStakeSol.isNegative()) {
+  if (
+    [bondThresholdSol, minStakeSol].some(t => !t.isFinite() || t.isNegative())
+  ) {
     throw CliCommandError.instance(
-      `Thresholds must not be negative, got bond ${bondThresholdSol.toString()} and stake ${minStakeSol.toString()}`,
+      `Thresholds must be finite and not negative, got bond ${bondThresholdSol.toString()} and stake ${minStakeSol.toString()}`,
     )
   }
 
