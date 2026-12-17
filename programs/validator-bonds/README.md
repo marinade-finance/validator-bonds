@@ -117,7 +117,7 @@ The delay counts from `init_settlement` only; `fund_settlement` records no slot 
 ```sh
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
 echo "Building version $VERSION"
-# mainnet deploys only SBPF v3 since SIMD-0500; releases up to v2.3.0 were v0, verify them without --arch v3
+# mainnet deploys only SBPF v3 (SIMD-0500); rebuild releases up to v2.3.0 with --arch v0
 anchor build --verifiable --arch v3 --tools-version v1.54 --ignore-keys \
   --env "GIT_REV=`git rev-parse HEAD | cut -c1-7`" --env "GIT_REV_NAME=${VERSION}"
 
@@ -212,12 +212,12 @@ solana-verify remote submit-job --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSd
 and IDL buffers, hands them to the governance and renders the proposal with the steps voters use to check it.
 `.github/program-buffer.toml` holds the build settings, read at the built ref. The caller passes the same values as
 inputs: a key the file sets wins, and a key it omits falls back to the input (every key, at the release tags so far,
-which have no file), so change both together. The file pins the image and the `cargo-args` that bake `GIT_REV`
+which have no file), so change both together. The file pins the image, `arch` and the `cargo-args` that bake `GIT_REV`
 (`{commit_short}`, the first 7 characters of the commit, as the steps above cut it) and `GIT_REV_NAME` into
 security_txt; the verified-build record stores those arguments, so a rebuild of a workflow release matches. Tags up to
 v2.3.0 do not reproduce through the workflow: v2.3.0 baked the 8-character `d607a311`, so a run of that tag reports a
-hash other than mainnet's; verify it with its command in `CHANGELOG.md`. Both set `arch` v3, the only SBPF version
-mainnet deploys since SIMD-0500, so a tag whose file has no `arch` builds v3 too and no longer matches a v0 deployment.
+hash other than mainnet's; verify it with its command in `CHANGELOG.md`. A tag whose file has no `arch` takes the caller's
+v3, the only SBPF version mainnet deploys since SIMD-0500, so it no longer matches a v0 deployment.
 `.github/workflows/verifiable-build.yml` builds the same image and arch but cannot reproduce a deployment
 (security_txt bakes in `GIT_REV`).
 
