@@ -117,8 +117,8 @@ The delay counts from `init_settlement` only; `fund_settlement` records no slot 
 ```sh
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
 echo "Building version $VERSION"
-# SBPF v0 matches the deployed program; a newer arch changes the verifiable-build hash
-anchor build --verifiable --arch v0 --tools-version v1.54 --ignore-keys \
+# mainnet deploys only SBPF v3 (SIMD-0500); rebuild releases up to v2.3.0 with --arch v0
+anchor build --verifiable --arch v3 --tools-version v1.54 --ignore-keys \
   --env "GIT_REV=`git rev-parse HEAD | cut -c1-7`" --env "GIT_REV_NAME=${VERSION}"
 
 # 1. DEPLOY
@@ -169,7 +169,7 @@ COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 # the image `anchor build --verifiable` uses; solana-verify builds with its default tools v1.54
 solana-verify -um verify-from-repo https://github.com/marinade-finance/validator-bonds \
   --library-name validator_bonds \
-  --base-image quay.io/ottersec/anchor:v1.2.1 \
+  --base-image quay.io/ottersec/anchor:v1.2.1 --arch v3 \
   --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4 --commit-hash "${COMMIT_HASH}" \
   -- --config env.GIT_REV=\'${COMMIT_HASH}\' --config env.GIT_REV_NAME=\'${VERSION}\'
 
@@ -177,7 +177,7 @@ solana-verify -um verify-from-repo https://github.com/marinade-finance/validator
 VERSION='v'`grep version programs/validator-bonds/Cargo.toml | sed 's/.*"\([^"]\+\)".*/\1/'`
 COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 solana-verify build --library-name validator_bonds \
-  --base-image quay.io/ottersec/anchor:v1.2.1 \
+  --base-image quay.io/ottersec/anchor:v1.2.1 --arch v3 \
   -- --config env.GIT_REV=\'${COMMIT_HASH}\' --config env.GIT_REV_NAME=\'${VERSION}\'
 solana-verify get-executable-hash target/deploy/validator_bonds.so
 solana-verify -um get-program-hash vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
@@ -193,6 +193,7 @@ COMMIT_HASH=`git rev-parse HEAD | cut -c1-7`
 echo "Verification version $VERSION, commit hash $COMMIT_HASH"
 solana-verify -um export-pda-tx https://github.com/marinade-finance/validator-bonds \
   --library-name validator_bonds --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4 \
+  --base-image quay.io/ottersec/anchor:v1.2.1 --arch v3 \
   --commit-hash "${COMMIT_HASH}" --uploader 6YAju4nd4t7kyuHV6NvVpMepMk11DgWyYjKVJUak2EEm --encoding base64 \
   -- --config env.GIT_REV=\'${COMMIT_HASH}\' --config env.GIT_REV_NAME=\'${VERSION}\'
 
@@ -211,12 +212,14 @@ solana-verify remote submit-job --program-id vBoNdEvzMrSai7is21XgVYik65mqtaKXuSd
 and IDL buffers, hands them to the governance and renders the proposal with the steps voters use to check it.
 `.github/program-buffer.toml` holds the build settings, read at the built ref. The caller passes the same values as
 inputs: a key the file sets wins, and a key it omits falls back to the input (every key, at the release tags so far,
-which have no file), so change both together. The file pins the image and the `cargo-args` that bake `GIT_REV`
+which have no file), so change both together. The file pins the image, `arch` and the `cargo-args` that bake `GIT_REV`
 (`{commit_short}`, the first 7 characters of the commit, as the steps above cut it) and `GIT_REV_NAME` into
 security_txt; the verified-build record stores those arguments, so a rebuild of a workflow release matches. Tags up to
 v2.3.0 do not reproduce through the workflow: v2.3.0 baked the 8-character `d607a311`, so a run of that tag reports a
-hash other than mainnet's; verify it with its command in `CHANGELOG.md`. `.github/workflows/verifiable-build.yml` pins
-another image and cannot reproduce a deployment (security_txt bakes in `GIT_REV`).
+hash other than mainnet's; verify it with its command in `CHANGELOG.md`. A tag whose file has no `arch` takes the caller's
+v3, the only SBPF version mainnet deploys since SIMD-0500, so it no longer matches a v0 deployment.
+`.github/workflows/verifiable-build.yml` builds the same image and arch but cannot reproduce a deployment
+(security_txt bakes in `GIT_REV`).
 
 Before the first run that is not a dry run, the repository needs (the setup script of the Program Upgrade Ceremony in
 internal-docs creates them):

@@ -25,6 +25,7 @@ jobs:
     with:
       library-name: 'validator_bonds'
       # Cargo.lock pins solana-program 3.0.0 and 4.0.0, so the image cannot be derived from it
-      base-image: 'solanafoundation/solana-verifiable-build:3.1.12'
+      base-image: 'quay.io/ottersec/anchor:v1.2.1'
+      arch: 'v3'
       # security_txt bakes in env!("GIT_REV"), which a caller cannot supply, so a build here never matches the deployment
       verify-onchain: false
