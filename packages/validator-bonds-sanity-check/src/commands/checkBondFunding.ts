@@ -1,5 +1,37 @@
+import { readFileSync, writeFileSync } from 'fs'
+
 import { CliCommandError } from '@marinade.finance/cli-common'
+import { getContext } from '@marinade.finance/ts-common'
 import Decimal from 'decimal.js'
+
+import type { Command } from 'commander'
+
+export function installCheckBondFunding(program: Command) {
+  program
+    .command('check-bond-funding')
+    .description(
+      'Report validators holding Marinade stake while their bond is below a threshold, ' +
+        'comparing the latest SAM auction with the previous one',
+    )
+    .requiredOption(
+      '--sam-scores <path>',
+      'Path to SAM scores JSON of the last two auctions (scoring API /api/v1/scores/sam?lastEpochs=2)',
+    )
+    .requiredOption('--output <path>', 'Path to write the report JSON to')
+    .option(
+      '--bond-threshold-sol <sol>',
+      'A bond balance below this value counts as unfunded; a missing bond always does',
+      d => new Decimal(d),
+      new Decimal(5),
+    )
+    .option(
+      '--min-stake-sol <sol>',
+      'Minimum Marinade stake (liquid and native) for a validator to be reported',
+      d => new Decimal(d),
+      new Decimal(1000),
+    )
+    .action(manageCheckBondFunding)
+}
 
 export type SamScore = {
   voteAccount: string
@@ -208,4 +240,69 @@ export function buildSlackBlocks(report: BondFundingReport): unknown[] {
     ),
     ...rowSections,
   ]
+}
+
+function fundingValuesJson(values: FundingValues) {
+  return {
+    bondBalanceSol: values.bondBalanceSol?.toNumber() ?? null,
+    marinadeActivatedStakeSol: values.marinadeActivatedStakeSol.toNumber(),
+    marinadeLiquidStakeSol: values.marinadeLiquidStakeSol.toNumber(),
+    marinadeNativeStakeSol: values.marinadeNativeStakeSol.toNumber(),
+  }
+}
+
+export function manageCheckBondFunding({
+  samScores,
+  output,
+  bondThresholdSol,
+  minStakeSol,
+}: {
+  samScores: string
+  output: string
+  bondThresholdSol: Decimal
+  minStakeSol: Decimal
+}) {
+  const { logger } = getContext()
+  if (bondThresholdSol.isNegative() || minStakeSol.isNegative()) {
+    throw CliCommandError.instance(
+      `Thresholds must not be negative, got bond ${bondThresholdSol.toString()} and stake ${minStakeSol.toString()}`,
+    )
+  }
+
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(samScores, 'utf-8'))
+  } catch (err) {
+    throw CliCommandError.instance(
+      `Failed to read SAM scores from ${samScores}`,
+      err,
+    )
+  }
+  const report = selectUnfundedBonds(
+    parseSamScores(raw),
+    bondThresholdSol,
+    minStakeSol,
+  )
+
+  writeFileSync(
+    output,
+    JSON.stringify({
+      epoch: report.epoch,
+      previousEpoch: report.previousEpoch,
+      bondThresholdSol: bondThresholdSol.toNumber(),
+      minStakeSol: minStakeSol.toNumber(),
+      validators: report.validators.map(v => ({
+        voteAccount: v.voteAccount,
+        current: fundingValuesJson(v.current),
+        previous: v.previous && fundingValuesJson(v.previous),
+      })),
+      slackText: `Unfunded bonds with Marinade stake: ${report.validators.length} validators, epoch ${report.epoch}`,
+      slackBlocks: buildSlackBlocks(report),
+    }),
+  )
+  logger.info(
+    `Epoch ${report.epoch} (previous ${report.previousEpoch ?? 'none'}): ` +
+      `${report.validators.length} validators with Marinade stake >= ${minStakeSol.toString()} SOL ` +
+      `and bond < ${bondThresholdSol.toString()} SOL, report written to ${output}`,
+  )
 }

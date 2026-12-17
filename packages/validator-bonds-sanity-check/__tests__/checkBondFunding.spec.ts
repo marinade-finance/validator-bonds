@@ -1,9 +1,14 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+
 import { CLIContext } from '@marinade.finance/cli-common'
 import { NULL_LOG, setContext } from '@marinade.finance/ts-common'
 import Decimal from 'decimal.js'
 
 import {
   buildSlackBlocks,
+  manageCheckBondFunding,
   parseSamScores,
   selectUnfundedBonds,
 } from '../src/commands/checkBondFunding'
@@ -256,5 +261,81 @@ describe('parseSamScores', () => {
         { ...record, values: { ...record.values, bondBalanceSol: '0' } },
       ]),
     ).toThrow()
+  })
+})
+
+describe('manageCheckBondFunding', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'bond-funding-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  function run(raw: unknown, bondThresholdSol = BOND_THRESHOLD): string {
+    const samScores = join(dir, 'sam-scores.json')
+    const output = join(dir, 'report.json')
+    writeFileSync(samScores, JSON.stringify(raw))
+    manageCheckBondFunding({
+      samScores,
+      output,
+      bondThresholdSol,
+      minStakeSol: MIN_STAKE,
+    })
+    return output
+  }
+
+  it('writes the report with numbers and the Slack payload parts', () => {
+    const output = run([
+      rawScore('A', 1115, 1, 6000, 5000),
+      rawScore('A', 1116, null, 5000, 4000),
+    ])
+    const report = JSON.parse(readFileSync(output, 'utf-8'))
+    expect(report).toEqual({
+      epoch: 1116,
+      previousEpoch: 1115,
+      bondThresholdSol: 5,
+      minStakeSol: 1000,
+      validators: [
+        {
+          voteAccount: 'A',
+          current: {
+            bondBalanceSol: null,
+            marinadeActivatedStakeSol: 5000,
+            marinadeLiquidStakeSol: 4000,
+            marinadeNativeStakeSol: 1000,
+          },
+          previous: {
+            bondBalanceSol: 1,
+            marinadeActivatedStakeSol: 6000,
+            marinadeLiquidStakeSol: 5000,
+            marinadeNativeStakeSol: 1000,
+          },
+        },
+      ],
+      slackText: 'Unfunded bonds with Marinade stake: 1 validators, epoch 1116',
+      slackBlocks: expect.any(Array),
+    })
+    expect(report.slackBlocks).toHaveLength(3)
+  })
+
+  it('rejects a missing input file', () => {
+    expect(() =>
+      manageCheckBondFunding({
+        samScores: join(dir, 'missing.json'),
+        output: join(dir, 'report.json'),
+        bondThresholdSol: BOND_THRESHOLD,
+        minStakeSol: MIN_STAKE,
+      }),
+    ).toThrow('Failed to read SAM scores')
+  })
+
+  it('rejects a negative threshold', () => {
+    expect(() => run([rawScore('A', 1116, 0, 5000)], new Decimal(-1))).toThrow(
+      'Thresholds must not be negative',
+    )
   })
 })
