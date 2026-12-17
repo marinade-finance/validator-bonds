@@ -133,3 +133,79 @@ export function selectUnfundedBonds(
 
   return { epoch, previousEpoch, bondThresholdSol, minStakeSol, validators }
 }
+
+const ROWS_PER_SECTION = 8
+
+function formatStake(stake: Decimal): string {
+  return stake.toDecimalPlaces(0).toNumber().toLocaleString('en-US')
+}
+
+function formatBond(bond: Decimal | null): string {
+  return bond === null ? 'none' : bond.toFixed(2)
+}
+
+function change<T>(
+  previous: FundingValues | null,
+  current: FundingValues,
+  pick: (v: FundingValues) => T,
+  format: (value: T) => string,
+): string {
+  const from = previous === null ? 'new' : format(pick(previous))
+  return `${from} → ${format(pick(current))}`
+}
+
+function formatRow({ voteAccount, previous, current }: UnfundedBond): string {
+  const stake = (pick: (v: FundingValues) => Decimal) =>
+    change(previous, current, pick, formatStake)
+  return (
+    `${voteAccount}\n` +
+    `  stake ${stake(v => v.marinadeActivatedStakeSol)}` +
+    ` (liquid ${stake(v => v.marinadeLiquidStakeSol)},` +
+    ` native ${stake(v => v.marinadeNativeStakeSol)})` +
+    ` | bond ${change(previous, current, v => v.bondBalanceSol, formatBond)}`
+  )
+}
+
+function mrkdwnSection(text: string) {
+  return { type: 'section', text: { type: 'mrkdwn', text } }
+}
+
+export function buildSlackBlocks(report: BondFundingReport): unknown[] {
+  const { validators, epoch, previousEpoch } = report
+  if (validators.length === 0) {
+    return []
+  }
+  const epochs =
+    previousEpoch === null ? `${epoch}` : `${previousEpoch} → ${epoch}`
+  const currentTotal = Decimal.sum(
+    ...validators.map(v => v.current.marinadeActivatedStakeSol),
+  )
+  const previousTotals = validators.flatMap(v =>
+    v.previous ? [v.previous.marinadeActivatedStakeSol] : [],
+  )
+  const total =
+    previousTotals.length === 0
+      ? formatStake(currentTotal)
+      : `${formatStake(Decimal.sum(...previousTotals))} → ${formatStake(currentTotal)}`
+
+  const rowSections = []
+  for (let i = 0; i < validators.length; i += ROWS_PER_SECTION) {
+    const rows = validators.slice(i, i + ROWS_PER_SECTION).map(formatRow)
+    rowSections.push(mrkdwnSection('```' + rows.join('\n') + '```'))
+  }
+
+  return [
+    {
+      type: 'header',
+      text: {
+        type: 'plain_text',
+        text: `Unfunded bonds with Marinade stake (${validators.length}) - epoch ${epochs}`,
+      },
+    },
+    mrkdwnSection(
+      `*Report only.* Bond < ${report.bondThresholdSol.toString()} SOL and ` +
+        `Marinade stake ≥ ${report.minStakeSol.toString()} SOL. Total stake: ${total} SOL.`,
+    ),
+    ...rowSections,
+  ]
+}

@@ -3,6 +3,7 @@ import { NULL_LOG, setContext } from '@marinade.finance/ts-common'
 import Decimal from 'decimal.js'
 
 import {
+  buildSlackBlocks,
   parseSamScores,
   selectUnfundedBonds,
 } from '../src/commands/checkBondFunding'
@@ -137,6 +138,98 @@ describe('selectUnfundedBonds', () => {
     const report = select([rawScore('A', 1116, 100, 5000)])
     expect(report.epoch).toBe(1116)
     expect(report.validators).toEqual([])
+  })
+})
+
+type Block = { type: string; text?: { type: string; text: string } }
+
+function blocks(raw: unknown[]): Block[] {
+  return buildSlackBlocks(select(raw)) as Block[]
+}
+
+const QUICKNODE = '5s3vajJvaAbabQvxFdiMfg14y23b2jvK6K2Mw4PYcYK'
+
+describe('buildSlackBlocks', () => {
+  it('puts the count and both epochs into the header', () => {
+    const [header] = blocks([
+      rawScore('A', 1115, 0, 5000),
+      rawScore('A', 1116, 0, 5000),
+      rawScore('B', 1116, 0, 3000),
+    ])
+    expect(header?.type).toBe('header')
+    expect(header?.text?.text).toBe(
+      'Unfunded bonds with Marinade stake (2) - epoch 1115 → 1116',
+    )
+  })
+
+  it('puts only the current epoch into the header without a previous one', () => {
+    const [header] = blocks([rawScore('A', 1116, 0, 5000)])
+    expect(header?.text?.text).toBe(
+      'Unfunded bonds with Marinade stake (1) - epoch 1116',
+    )
+  })
+
+  it('states the thresholds and the stake totals', () => {
+    const [, summary] = blocks([
+      rawScore('A', 1115, 0, 6000),
+      rawScore('A', 1116, 0, 5000),
+      rawScore('B', 1116, 0, 3000),
+    ])
+    expect(summary?.text?.text).toBe(
+      '*Report only.* Bond < 5 SOL and Marinade stake ≥ 1000 SOL. Total stake: 6,000 → 8,000 SOL.',
+    )
+  })
+
+  it('shows previous and current stake split and bond for a validator', () => {
+    const [, , rows] = blocks([
+      rawScore(QUICKNODE, 1115, 0.5, 174056.13, 170000.4),
+      rawScore(QUICKNODE, 1116, 0, 173930.24, 169900.2),
+    ])
+    expect(rows?.type).toBe('section')
+    expect(rows?.text?.text).toBe(
+      '```' +
+        QUICKNODE +
+        '\n  stake 174,056 → 173,930 (liquid 170,000 → 169,900, native 4,056 → 4,030) | bond 0.50 → 0.00```',
+    )
+  })
+
+  it('marks a validator without previous values as new', () => {
+    const [, , rows] = blocks([
+      rawScore('B', 1115, 0, 5000),
+      rawScore('A', 1116, 0, 5000),
+    ])
+    expect(rows?.text?.text).toBe(
+      '```A\n  stake new → 5,000 (liquid new → 5,000, native new → 0) | bond new → 0.00```',
+    )
+  })
+
+  it('shows a missing bond as none', () => {
+    const [, , rows] = blocks([
+      rawScore('A', 1115, null, 5000),
+      rawScore('A', 1116, null, 5000),
+    ])
+    expect(rows?.text?.text).toContain('| bond none → none')
+  })
+
+  it('splits rows into sections that fit the Slack text limit', () => {
+    const raw = Array.from({ length: 30 }, (_, i) =>
+      rawScore(
+        QUICKNODE.slice(0, 42) + String(i).padStart(2, '0'),
+        1116,
+        0,
+        9_999_999 - i,
+      ),
+    )
+    raw.push(...raw.map(r => ({ ...r, epoch: 1115, scoringRunId: 1115 })))
+    const rowSections = blocks(raw).slice(2)
+    expect(rowSections).toHaveLength(4)
+    for (const section of rowSections) {
+      expect(section.text?.text.length).toBeLessThanOrEqual(3000)
+    }
+  })
+
+  it('returns no blocks for an empty report', () => {
+    expect(blocks([rawScore('A', 1116, 100, 5000)])).toEqual([])
   })
 })
 
