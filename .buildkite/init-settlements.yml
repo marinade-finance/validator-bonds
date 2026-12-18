@@ -235,9 +235,12 @@ steps:
         exit 0
       fi
       marker="$gs_bucket/$$epoch/buildkite/$$DISCORD_REPORT_FILE"
-      if [[ -n "$(gcloud storage ls "$$marker" 2> /dev/null)" ]]; then
+      if marker_ls=$(gcloud storage ls "$$marker" 2>&1); then
         echo "Discord report of epoch $$epoch already sent ($$marker), skipping"
         exit 0
+      elif [[ "$$marker_ls" != *"matched no objects"* ]]; then
+        echo "$$marker_ls"
+        exit 1
       fi
       echo "--- Processing discord report '$$DISCORD_REPORT_FILE' -> webhook '$$DISCORD_WEBHOOK_VAR'"
       gcloud storage cp "$gs_bucket/$$epoch/$$DISCORD_REPORT_FILE" "./discord-report.txt"
@@ -247,7 +250,11 @@ steps:
         report=$(cat "$$report_chunk")
         curl --fail "$$webhook_url" -H "Content-Type: application/json" -d "$(jq -n --arg report "$$report" '{"content": ("```\n"+$$report+"```"), "embeds": null, "attachments": []}')"
       done
-      gcloud storage cp "./discord-report.txt" "$$marker"
+      for attempt in 1 2 3; do
+        gcloud storage cp "./discord-report.txt" "$$marker" && break
+        [[ $$attempt -lt 3 ]] || exit 1
+        sleep 10
+      done
       rm -f ./discord-report.txt ./discord-report.txt.chunk-*
     # posts only once the settlements exist, a failed or repeated build of the epoch posts nothing
     depends_on: "init-settlement"
