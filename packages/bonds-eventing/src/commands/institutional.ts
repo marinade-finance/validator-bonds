@@ -2,8 +2,10 @@ import { getContext, lamportsToSol } from '@marinade.finance/ts-common'
 import { Option } from 'commander'
 
 import { addStoreOptions } from './options'
-import { logResolvedConfig, parseConfig } from '../config'
+import { logResolvedConfig, parseConfig, parseSolToLamports } from '../config'
 import {
+  ALLOWED_STAKE_PER_BOND_RATIO,
+  DEFAULT_MIN_BOND_BALANCE_SOL,
   evaluateInstitutionalDeltas,
   institutionalValidatorToState,
 } from '../evaluate-institutional-deltas'
@@ -36,6 +38,16 @@ export function installInstitutional(program: Command) {
         .env('INSTITUTIONAL_API_URL')
         .default('https://institutional-staking.marinade.finance'),
     )
+    .addOption(
+      new Option(
+        '--min-bond-balance-sol <sol>',
+        'Minimum Select bond balance in SOL required from every validator with institutional stake, ' +
+          'whatever the stake/2000 ratio says: each open settlement locks about 1 SOL of the bond',
+      )
+        .env('MIN_BOND_BALANCE_SOL')
+        .argParser(value => value.trim() || DEFAULT_MIN_BOND_BALANCE_SOL)
+        .default(DEFAULT_MIN_BOND_BALANCE_SOL),
+    )
     .action(manageInstitutional)
 }
 
@@ -43,8 +55,15 @@ async function manageInstitutional(opts: Record<string, unknown>) {
   const { logger } = getContext()
   const config = parseConfig(opts)
   const bondType = 'institutional'
+  const minBondLamports = parseSolToLamports(
+    '--min-bond-balance-sol',
+    String(opts.minBondBalanceSol),
+  )
 
   logResolvedConfig(logger, config)
+  logger.info(
+    `Required Select bond: max(stake / ${ALLOWED_STAKE_PER_BOND_RATIO}, ${lamportsToSol(minBondLamports).toString()} SOL)`,
+  )
 
   const { validators, epoch } = await runInstitutional(config, logger)
   const vat = await fetchVatForecastOrNull(config.validatorsApiUrl, logger)
@@ -56,13 +75,14 @@ async function manageInstitutional(opts: Record<string, unknown>) {
     validators,
     epoch,
     voteAccountOf: v => v.voteAccount,
-    ...institutionalHandlers(vat, logger),
+    ...institutionalHandlers(vat, logger, minBondLamports),
   })
 }
 
 export function institutionalHandlers(
   vat: VatForecast | null,
   logger: LoggerWrapper,
+  minBondLamports: bigint,
 ): PipelineHandlers<InstitutionalValidatorData> {
   // The institutional API reports the last closed epoch; the VAT verdict is of the running one.
   const projectionOf = (v: InstitutionalValidatorData): Projection => ({
@@ -80,7 +100,13 @@ export function institutionalHandlers(
   const forEpochOf = (epoch: number) => (vat?.epoch ?? epoch) + 1
   return {
     evaluate: (vals, previousState, ep) => [
-      ...evaluateInstitutionalDeltas(vals, previousState, ep, logger),
+      ...evaluateInstitutionalDeltas(
+        vals,
+        previousState,
+        ep,
+        logger,
+        minBondLamports,
+      ),
       ...evaluateProjectedDeltas(
         vals,
         previousState,
@@ -93,7 +119,7 @@ export function institutionalHandlers(
       ),
     ],
     toState: (v, ep, prev) => ({
-      ...institutionalValidatorToState(v, ep),
+      ...institutionalValidatorToState(v, ep, minBondLamports),
       projected_penalties: diffProjectedPenalties(
         prev?.projected_penalties,
         projectionOf(v),

@@ -25,20 +25,32 @@ const BOND_TYPE: BondType = 'institutional'
 // Mirrors ALLOWED_STAKE_PER_BOND_RATIO in institutional-staking check-bonds.ts
 export const ALLOWED_STAKE_PER_BOND_RATIO = 2000n
 
-// Unknown fundable (rows stored before the bonds API had it) keeps the effective-only check
+// Mirrors DEFAULT_MIN_BOND_BALANCE_SOL in institutional-staking check-bonds.ts
+export const DEFAULT_MIN_BOND_BALANCE_SOL = '6'
+
+/**
+ * Required bond = max(stake / 2000, minimum), measured on effective. Fundable is not used:
+ * the ~1 SOL floor each open settlement locks returns to the bond when it closes,
+ * and each open settlement locking one is why a small stake needs the minimum.
+ * No stake needs no minimum.
+ */
 export function computeFlatDeficit(
   stakeLamports: bigint,
   effectiveLamports: bigint,
-  fundableLamports: bigint | null,
-): { requiredLamports: bigint; deficitLamports: bigint } {
-  const requiredLamports = stakeLamports / ALLOWED_STAKE_PER_BOND_RATIO
-  const usableLamports =
-    fundableLamports !== null && fundableLamports < effectiveLamports
-      ? fundableLamports
-      : effectiveLamports
+  minBondLamports: bigint,
+): {
+  requiredLamports: bigint
+  deficitLamports: bigint
+  byMinimum: boolean
+} {
+  const byRatio = stakeLamports / ALLOWED_STAKE_PER_BOND_RATIO
+  const byMinimum = stakeLamports > 0n && minBondLamports > byRatio
+  const requiredLamports = byMinimum ? minBondLamports : byRatio
   const deficitLamports =
-    requiredLamports > usableLamports ? requiredLamports - usableLamports : 0n
-  return { requiredLamports, deficitLamports }
+    requiredLamports > effectiveLamports
+      ? requiredLamports - effectiveLamports
+      : 0n
+  return { requiredLamports, deficitLamports, byMinimum }
 }
 
 export function evaluateInstitutionalDeltas(
@@ -46,6 +58,7 @@ export function evaluateInstitutionalDeltas(
   previousState: Map<string, ValidatorState>,
   epoch: number,
   logger: LoggerWrapper,
+  minBondLamports: bigint,
 ): BondsEventV1[] {
   const events: BondsEventV1[] = []
   const seenVoteAccounts = new Set<string>()
@@ -53,10 +66,10 @@ export function evaluateInstitutionalDeltas(
   for (const v of currentValidators) {
     seenVoteAccounts.add(v.voteAccount)
     const prev = previousState.get(v.voteAccount)
-    const { requiredLamports, deficitLamports } = computeFlatDeficit(
+    const { requiredLamports, deficitLamports, byMinimum } = computeFlatDeficit(
       v.institutionalStakeLamports,
       v.effectiveAmountLamports,
-      v.fundableAmountLamports,
+      minBondLamports,
     )
     const balanceSol = lamportsToSol(v.effectiveAmountLamports).toNumber()
     const fundableSol =
@@ -111,6 +124,7 @@ export function evaluateInstitutionalDeltas(
               : `(active balance ${fmtSol(balanceSol)} SOL, ` +
                 `fundable balance ${fmtSol(fundableSol)} SOL, `) +
             `required ${fmtSol(requiredSol)} SOL ` +
+            (byMinimum ? '(minimum bond balance) ' : '') +
             `for ${fmtSol(stakeSol)} SOL institutional stake).`,
           {
             previous_epochs: null,
@@ -190,6 +204,7 @@ export function evaluateInstitutionalDeltas(
 export function institutionalValidatorToState(
   v: InstitutionalValidatorData,
   epoch: number,
+  minBondLamports: bigint,
 ): ValidatorState {
   return {
     vote_account: v.voteAccount,
@@ -206,7 +221,7 @@ export function institutionalValidatorToState(
     deficit_lamports: computeFlatDeficit(
       v.institutionalStakeLamports,
       v.effectiveAmountLamports,
-      v.fundableAmountLamports,
+      minBondLamports,
     ).deficitLamports,
     settlement_claims_lamports: v.settlementClaimsLamports,
     sam_eligible: false,

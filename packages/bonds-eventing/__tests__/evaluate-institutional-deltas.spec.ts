@@ -63,55 +63,43 @@ function makePrevState(
 
 describe('computeFlatDeficit', () => {
   it('requires 1 SOL of bond per 2000 SOL of stake (floor division)', () => {
-    const { requiredLamports, deficitLamports } = computeFlatDeficit(
+    const { requiredLamports, deficitLamports, byMinimum } = computeFlatDeficit(
       30_000_000_000_001n,
       10_000_000_000n,
-      null,
+      0n,
     )
     expect(requiredLamports).toBe(15_000_000_000n)
     expect(deficitLamports).toBe(5_000_000_000n)
+    expect(byMinimum).toBe(false)
   })
 
   it('returns zero deficit for a well-funded bond', () => {
     const { deficitLamports } = computeFlatDeficit(
       30_000_000_000_000n,
       20_000_000_000n,
-      null,
+      6_000_000_000n,
     )
     expect(deficitLamports).toBe(0n)
   })
 
-  it('measures the deficit against the lower of effective and fundable', () => {
-    const stake = 30_000_000_000_000n // requires 15 SOL
+  it('holds a small stake to the minimum balance', () => {
+    const stake = 3_000_000_000_000n // 1.5 SOL by the ratio
+    expect(computeFlatDeficit(stake, 5_000_000_000n, 6_000_000_000n)).toEqual({
+      requiredLamports: 6_000_000_000n,
+      deficitLamports: 1_000_000_000n,
+      byMinimum: true,
+    })
     expect(
-      computeFlatDeficit(stake, 20_000_000_000n, 20_000_000_000n)
-        .deficitLamports,
+      computeFlatDeficit(stake, 6_000_000_000n, 6_000_000_000n).deficitLamports,
     ).toBe(0n)
-    expect(
-      computeFlatDeficit(stake, 20_000_000_000n, 15_000_000_000n)
-        .deficitLamports,
-    ).toBe(0n)
-    expect(computeFlatDeficit(stake, 20_000_000_000n, 0n).deficitLamports).toBe(
-      15_000_000_000n,
-    )
-    expect(
-      computeFlatDeficit(stake, 10_000_000_000n, 12_000_000_000n)
-        .deficitLamports,
-    ).toBe(5_000_000_000n)
-    expect(
-      computeFlatDeficit(stake, 10_000_000_000n, 4_000_000_000n)
-        .deficitLamports,
-    ).toBe(11_000_000_000n)
   })
 
-  it('returns zero required for zero stake', () => {
-    const { requiredLamports, deficitLamports } = computeFlatDeficit(
-      0n,
-      0n,
-      null,
-    )
-    expect(requiredLamports).toBe(0n)
-    expect(deficitLamports).toBe(0n)
+  it('returns zero required for zero stake whatever the minimum', () => {
+    expect(computeFlatDeficit(0n, 0n, 6_000_000_000n)).toEqual({
+      requiredLamports: 0n,
+      deficitLamports: 0n,
+      byMinimum: false,
+    })
   })
 })
 
@@ -122,6 +110,7 @@ describe('evaluateInstitutionalDeltas', () => {
       new Map(),
       993,
       logger,
+      0n,
     )
 
     expect(events).toHaveLength(1)
@@ -155,6 +144,7 @@ describe('evaluateInstitutionalDeltas', () => {
       previousState,
       993,
       logger,
+      0n,
     )
 
     expect(events).toHaveLength(1)
@@ -193,6 +183,7 @@ describe('evaluateInstitutionalDeltas', () => {
       previousState,
       993,
       logger,
+      0n,
     )
 
     const underfunded = events.filter(
@@ -210,6 +201,7 @@ describe('evaluateInstitutionalDeltas', () => {
       new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
       993,
       logger,
+      0n,
     )
     expect(events).toHaveLength(0)
   })
@@ -225,6 +217,7 @@ describe('evaluateInstitutionalDeltas', () => {
       previousState,
       993,
       logger,
+      0n,
     )
 
     const balanceEvents = events.filter(
@@ -245,6 +238,7 @@ describe('evaluateInstitutionalDeltas', () => {
       new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
       993,
       logger,
+      0n,
     )
     const settlements = withSettlement.filter(
       e => e.inner_type === 'settlement_applied',
@@ -266,6 +260,7 @@ describe('evaluateInstitutionalDeltas', () => {
       new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
       993,
       logger,
+      0n,
     )
     expect(
       belowDust.filter(e => e.inner_type === 'settlement_applied'),
@@ -279,6 +274,7 @@ describe('evaluateInstitutionalDeltas', () => {
       new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
       993,
       logger,
+      0n,
     )
     expect(
       events.filter(e => e.inner_type === 'settlement_applied'),
@@ -300,7 +296,13 @@ describe('evaluateInstitutionalDeltas', () => {
       [unfunded.vote_account, unfunded],
     ])
 
-    const events = evaluateInstitutionalDeltas([], previousState, 993, logger)
+    const events = evaluateInstitutionalDeltas(
+      [],
+      previousState,
+      993,
+      logger,
+      0n,
+    )
 
     expect(events).toHaveLength(1)
     const event = events[0]!
@@ -330,6 +332,7 @@ describe('evaluateInstitutionalDeltas', () => {
       previousState,
       993,
       logger,
+      0n,
     )
 
     const allowed = new Set([
@@ -353,12 +356,13 @@ describe('evaluateInstitutionalDeltas with fundable amount', () => {
     fundableAmountLamports: 0n,
   })
 
-  function underfundedEvents(v: InstitutionalValidatorData) {
+  function underfundedEvents(v: InstitutionalValidatorData, minBond = 0n) {
     return evaluateInstitutionalDeltas(
       [v],
       new Map([[TEST_VOTE_ACCOUNT, makePrevState()]]),
       993,
       logger,
+      minBond,
     ).filter(e => e.inner_type === 'bond_underfunded_change')
   }
 
@@ -373,22 +377,10 @@ describe('evaluateInstitutionalDeltas with fundable amount', () => {
     expect('fundable_balance_sol' in event!.data.details).toBe(false)
   })
 
-  it('both amounts at the requirement clear the deficit', () => {
-    const [event] = underfundedEvents(
-      makeValidator({
-        effectiveAmountLamports: 20_000_000_000n,
-        fundableAmountLamports: 15_000_000_000n,
-      }),
-    )
-    const details = event!.data.details as BondUnderfundedChangeDetails
-    expect(details.deficit_sol).toBe(0)
-    expect(details.fundable_balance_sol).toBe(15)
-  })
-
-  it('only fundable short -> deficit from fundable, both amounts reported', () => {
+  it('low fundable does not raise the deficit, it is only reported', () => {
     const [event] = underfundedEvents(fundableShort)
     const details = event!.data.details as BondUnderfundedChangeDetails
-    expect(details.deficit_sol).toBe(15)
+    expect(details.deficit_sol).toBe(0)
     expect(details.required_sol).toBe(15)
     expect(details.bond_balance_sol).toBe(20)
     expect(details.fundable_balance_sol).toBe(0)
@@ -396,53 +388,68 @@ describe('evaluateInstitutionalDeltas with fundable amount', () => {
     expect(event!.data.message).toContain('fundable balance 0 SOL')
   })
 
-  it('effective short, fundable higher -> deficit from effective', () => {
-    const [event] = underfundedEvents(
-      makeValidator({
-        effectiveAmountLamports: 8_000_000_000n,
-        fundableAmountLamports: 9_000_000_000n,
-      }),
-    )
-    const details = event!.data.details as BondUnderfundedChangeDetails
-    expect(details.deficit_sol).toBe(7)
-    expect(details.fundable_balance_sol).toBe(9)
-    expect(event!.data.message).toContain('active balance 8 SOL')
+  it('effective short -> deficit from effective whatever fundable is', () => {
+    for (const fundable of [9_000_000_000n, 3_000_000_000n]) {
+      const [event] = underfundedEvents(
+        makeValidator({
+          effectiveAmountLamports: 8_000_000_000n,
+          fundableAmountLamports: fundable,
+        }),
+      )
+      expect(
+        (event!.data.details as BondUnderfundedChangeDetails).deficit_sol,
+      ).toBe(7)
+    }
   })
 
-  it('both short, fundable lower -> deficit from fundable', () => {
+  it('small stake below the minimum names the minimum in the message', () => {
     const [event] = underfundedEvents(
       makeValidator({
-        effectiveAmountLamports: 8_000_000_000n,
-        fundableAmountLamports: 3_000_000_000n,
+        institutionalStakeLamports: 3_000_000_000_000n,
+        effectiveAmountLamports: 4_000_000_000n,
+        fundableAmountLamports: 1_000_000_000n,
       }),
+      6_000_000_000n,
     )
     const details = event!.data.details as BondUnderfundedChangeDetails
-    expect(details.deficit_sol).toBe(12)
+    expect(details.required_sol).toBe(6)
+    expect(details.deficit_sol).toBe(2)
+    expect(event!.data.message).toContain(
+      'required 6 SOL (minimum bond balance) for 3000 SOL institutional stake',
+    )
   })
 
-  it('first_seen folds fundable into the deficit and carries no fundable key', () => {
+  it('first_seen ignores fundable and carries no fundable key', () => {
     const [event] = evaluateInstitutionalDeltas(
       [fundableShort],
       new Map(),
       993,
       logger,
+      0n,
     )
     expect(event!.inner_type).toBe('first_seen')
     const details = event!.data.details as FirstSeenDetails
-    expect(details.deficit_sol).toBe(15)
+    expect(details.deficit_sol).toBe(0)
     expect('fundable_balance_sol' in details).toBe(false)
   })
 
-  it('persists the folded deficit', () => {
+  it('persists the deficit measured on effective with the minimum', () => {
     expect(
-      institutionalValidatorToState(fundableShort, 993).deficit_lamports,
-    ).toBe(15_000_000_000n)
+      institutionalValidatorToState(fundableShort, 993, 0n).deficit_lamports,
+    ).toBe(0n)
+    expect(
+      institutionalValidatorToState(
+        makeValidator({ institutionalStakeLamports: 3_000_000_000_000n }),
+        993,
+        12_000_000_000n,
+      ).deficit_lamports,
+    ).toBe(2_000_000_000n)
   })
 })
 
 describe('institutionalValidatorToState', () => {
   it('converts InstitutionalValidatorData to ValidatorState', () => {
-    const state = institutionalValidatorToState(makeValidator(), 993)
+    const state = institutionalValidatorToState(makeValidator(), 993, 0n)
 
     expect(state.vote_account).toBe(TEST_VOTE_ACCOUNT)
     expect(state.bond_pubkey).toBe(TEST_BOND_PUBKEY)
@@ -473,6 +480,7 @@ describe('institutionalHandlers', () => {
         ]),
       },
       logger,
+      0n,
     )
     const previousState = new Map([[TEST_VOTE_ACCOUNT, makePrevState()]])
     const events = evaluate([makeValidator()], previousState, 993)

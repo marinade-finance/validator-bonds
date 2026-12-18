@@ -18,6 +18,19 @@ function parseNonNegativeInt(
   return Math.floor(n)
 }
 
+/** Decimal SOL ('2', '0.5') to lamports. Throws on anything that is not a non-negative number. */
+export function parseSolToLamports(name: string, value: string): bigint {
+  const match = /^(\d+)(?:\.(\d{1,9}))?$/.exec(value.trim())
+  if (!match) {
+    throw new Error(
+      `Invalid value for ${name}: '${value}' (expected non-negative SOL amount)`,
+    )
+  }
+  const whole = match[1] ?? '0'
+  const fraction = match[2] ?? ''
+  return BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, '0'))
+}
+
 function parseDryRun(value: unknown): boolean {
   return value === true || value === 'true'
 }
