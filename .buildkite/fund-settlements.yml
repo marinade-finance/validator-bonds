@@ -63,9 +63,10 @@ steps:
         git worktree prune
         rm -rf .fund-settlement-pinned
         git worktree add --force --detach .fund-settlement-pinned "$$ref"
-        (cd .fund-settlement-pinned && cargo build --release --bin fund-settlement)
-        bin_dir="$${CARGO_TARGET_DIR:-.fund-settlement-pinned/target}/release"
-        install -D -t target/release "$$bin_dir"/fund-settlement
+        # the agent's CARGO_TARGET_DIR is shared with the claim build of the checked-out commit
+        target_dir="$${CARGO_TARGET_DIR:-$$PWD/.fund-settlement-pinned/target}-pinned-$$ref"
+        (cd .fund-settlement-pinned && CARGO_TARGET_DIR="$$target_dir" cargo build --release --bin fund-settlement)
+        install -D -t target/release "$$target_dir"/release/fund-settlement
         git worktree remove --force .fund-settlement-pinned
         echo ":warning: fund-settlement built from pinned ref \`$$ref\` for the pre-v2.4.0 program. After the program upgrade, remove the default ref in \`.buildkite/fund-settlements.yml\`." \
           | buildkite-agent annotate --style warning --context "fund-settlement-pinned-ref"
