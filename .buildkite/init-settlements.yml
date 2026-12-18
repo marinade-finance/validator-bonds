@@ -66,6 +66,7 @@ steps:
         \`\`\`
         CLAIM_TYPE=$$claim_type
         EPOCH=$$epoch
+        SETTLEMENTS_FILES=${SETTLEMENTS_FILES:-}
         SLACK_FEED=$$slack_feed
         NOTIFY_FEED=${NOTIFY_FEED:-false}
         NOTIFY_DISCORD_FEED=${NOTIFY_DISCORD_FEED:-false}
