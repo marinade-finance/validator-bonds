@@ -234,17 +234,23 @@ steps:
         echo "WARNING: Webhook env var '$$DISCORD_WEBHOOK_VAR' is not set, skipping"
         exit 0
       fi
+      marker="$gs_bucket/$$epoch/buildkite/$$DISCORD_REPORT_FILE"
+      if [[ -n "$(gcloud storage ls "$$marker" 2> /dev/null)" ]]; then
+        echo "Discord report of epoch $$epoch already sent ($$marker), skipping"
+        exit 0
+      fi
       echo "--- Processing discord report '$$DISCORD_REPORT_FILE' -> webhook '$$DISCORD_WEBHOOK_VAR'"
       gcloud storage cp "$gs_bucket/$$epoch/$$DISCORD_REPORT_FILE" "./discord-report.txt"
       # discord max message length is 2000 characters
       $$split_command -C 2000 "./discord-report.txt" './discord-report.txt.chunk-'
       for report_chunk in './discord-report.txt.chunk-'*; do
         report=$(cat "$$report_chunk")
-        curl "$$webhook_url" -H "Content-Type: application/json" -d "$(jq -n --arg report "$$report" '{"content": ("```\n"+$$report+"```"), "embeds": null, "attachments": []}')"
+        curl --fail "$$webhook_url" -H "Content-Type: application/json" -d "$(jq -n --arg report "$$report" '{"content": ("```\n"+$$report+"```"), "embeds": null, "attachments": []}')"
       done
+      gcloud storage cp "./discord-report.txt" "$$marker"
       rm -f ./discord-report.txt ./discord-report.txt.chunk-*
-    depends_on: "notification-setup-init"
-    allow_dependency_failure: true
+    # posts only once the settlements exist, a failed or repeated build of the epoch posts nothing
+    depends_on: "init-settlement"
     if: "build.env('NOTIFY_DISCORD_FEED') == 'true'"
 
   - wait: ~
