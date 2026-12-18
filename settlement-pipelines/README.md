@@ -32,6 +32,10 @@ There are 6 pipelines used for the binary commands.
 - [verify-settlements](../.buildkite/verify-settlements.yml): Loading `Settlement` merkle tree data
   from gcloud and checking if the on-chain state does not contain some unknown `Settlement` in comparison
   to gcloud list.
+  Unified runs with `NOTIFY_FEED=true` also post the unfunded-bonds report (`check-bond-funding`) once per auction epoch,
+  only when a validator matches; a failed report step posts a one-line notice instead,
+  thresholds `UNFUNDED_BOND_THRESHOLD_SOL` (default 5) and `UNFUNDED_BOND_MIN_STAKE_SOL` (default 1000).
+  To re-post within the same epoch, e.g. with changed thresholds, delete the marker `buildkite/unfunded-bonds-report.<epoch>.json` in the bonds bucket.
 
 ## Usage
 
