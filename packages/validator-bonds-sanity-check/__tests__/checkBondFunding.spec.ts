@@ -195,15 +195,31 @@ describe('buildSlackBlocks', () => {
 
   it('states a single total when every validator is new', () => {
     const [, summary] = blocks([
+      rawScore('C', 1115, 0, 5000),
       rawScore('A', 1116, 0, 5000),
       rawScore('B', 1116, 0, 3000),
     ])
     expect(summary?.text?.text).toContain('Total stake: 8,000 SOL, all new.')
   })
 
+  it('states only the total when the input holds a single epoch', () => {
+    const [, summary] = blocks([
+      rawScore('A', 1116, 0, 5000),
+      rawScore('B', 1116, 0, 3000),
+    ])
+    expect(summary?.text?.text).toContain('Total stake: 8,000 SOL.')
+  })
+
+  it('shows only current values when the input holds a single epoch', () => {
+    const [, , rows] = blocks([rawScore('A', 1116, 0, 5000)])
+    expect(rows?.text?.text).toBe(
+      '```A\n  stake 5,000 (liquid 5,000, native 0) | bond 0.00```',
+    )
+  })
+
   it('rounds the bond down so a value below the threshold never shows it', () => {
     const [, , rows] = blocks([rawScore('A', 1116, 4.996, 5000)])
-    expect(rows?.text?.text).toContain('| bond new → 4.99')
+    expect(rows?.text?.text).toContain('| bond 4.99')
   })
 
   it('caps the rows and states how many are left out', () => {

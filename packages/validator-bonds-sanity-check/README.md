@@ -43,6 +43,7 @@ pnpm cli check-merkle-tree --help
 
 Lists validators of the latest SAM auction that hold at least `--min-stake-sol` of Marinade stake
 while their bond is missing or below `--bond-threshold-sol`, with stake and bond of the previous auction next to the current ones.
+The bond is the effective balance from the SAM scores, which carry no fundable amount; bonds-eventing alerts on that.
 
 ```bash
 curl -sS -A curl/8.5.0 'https://scoring.marinade.finance/api/v1/scores/sam?lastEpochs=2' -o sam-scores.json

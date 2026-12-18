@@ -101,80 +101,6 @@ steps:
         \`\`\`
         EOF
 
-  - label: ":money_with_wings: Unfunded bonds report"
-    key: "unfunded-bonds-report"
-    depends_on: setup-env-verify
-    allow_dependency_failure: true
-    soft_fail: true
-    timeout_in_minutes: 10
-    if: "build.env('NOTIFY_FEED') == 'true'"
-    env:
-      scoring_api_url: https://scoring.marinade.finance
-    commands:
-    - |
-      set -euo pipefail
-      claim_type=$(buildkite-agent meta-data get claim_type)
-      if [[ "$$claim_type" != unified* ]]; then
-        echo "Unfunded bonds report runs for the unified claim type only, got '$$claim_type'"
-        exit 0
-      fi
-      slack_feed=$(buildkite-agent meta-data get slack_feed)
-      notify_failure() {
-        rc=$$?
-        if [[ $$rc -ne 0 ]]; then
-          curl -sS --max-time 5 "$${SLACK_API}" -X POST \
-            -H 'Content-type: application/json; charset=utf-8' \
-            -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" \
-            -d "$(jq -n --arg channel "$$slack_feed" \
-              --arg text ":warning: Unfunded bonds report failed (exit $$rc) <$${BUILDKITE_BUILD_URL}/#$${BUILDKITE_JOB_ID}|View in Buildkite>" \
-              '{channel: $$channel, text: $$text}')" || true
-        fi
-      }
-      trap notify_failure EXIT
-      trap 'exit 143' TERM
-      bond_threshold_sol=$(buildkite-agent meta-data get unfunded_bond_threshold_sol)
-      min_stake_sol=$(buildkite-agent meta-data get unfunded_bond_min_stake_sol)
-
-      curl --fail -sS --max-time 60 -A curl/8.5.0 "$$scoring_api_url/api/v1/scores/sam?lastEpochs=2" -o ./sam-scores.json
-      pnpm install
-      pnpm cli:check check-bond-funding \
-        --sam-scores ./sam-scores.json \
-        --output ./unfunded-bonds-report.json \
-        --bond-threshold-sol "$$bond_threshold_sol" \
-        --min-stake-sol "$$min_stake_sol"
-
-      sam_epoch=$(jq -r '.epoch' ./unfunded-bonds-report.json)
-      marker="$gs_bucket/buildkite/unfunded-bonds-report.$$sam_epoch.json"
-      gcloud storage ls "$gs_bucket" > /dev/null
-      if [[ -n "$(gcloud storage ls "$$marker" 2> /dev/null)" ]]; then
-        echo "Unfunded bonds already reported for auction epoch $$sam_epoch: $$marker"
-        exit 0
-      fi
-
-      if [[ "$(jq '.validators | length' ./unfunded-bonds-report.json)" -gt 0 ]]; then
-        jq -n \
-          --arg channel "$$slack_feed" \
-          --arg link "<$${BUILDKITE_BUILD_URL}/#$${BUILDKITE_JOB_ID}|View in Buildkite>" \
-          --slurpfile r ./unfunded-bonds-report.json \
-          '{channel: $$channel, text: $$r[0].slackText, blocks: ($$r[0].slackBlocks + [{type: "context", elements: [{type: "mrkdwn", text: $$link}]}])}' \
-          > ./slack-payload.json
-        curl -sS --fail --max-time 60 "$${SLACK_API}" -X POST \
-          -H 'Content-type: application/json; charset=utf-8' \
-          -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" \
-          -d @./slack-payload.json -o ./slack-response.json
-        if ! jq -e '.ok == true' ./slack-response.json > /dev/null; then
-          echo "Slack rejected the unfunded bonds report:"
-          cat ./slack-response.json
-          exit 1
-        fi
-        echo "Unfunded bonds report posted to Slack: $$slack_feed"
-      else
-        echo "No validator with Marinade stake on an unfunded bond in auction epoch $$sam_epoch"
-      fi
-      gcloud storage cp ./unfunded-bonds-report.json "$$marker"
-    artifact_paths:
-      - "./unfunded-bonds-report.json"
-
   - wait: ~
 
   - label: " Loading past settlements json files"
@@ -340,6 +266,85 @@ steps:
     depends_on: "notification"
     allow_dependency_failure: true
     if: "build.env('NOTIFY_FEED') == 'true'"
+
+  - label: ":money_with_wings: Unfunded bonds report"
+    key: "unfunded-bonds-report"
+    depends_on: setup-env-verify
+    soft_fail: true
+    timeout_in_minutes: 10
+    if: "build.env('NOTIFY_FEED') == 'true'"
+    env:
+      scoring_api_url: https://scoring.marinade.finance
+    commands:
+    - |
+      set -euo pipefail
+      claim_type=$(buildkite-agent meta-data get claim_type)
+      if [[ "$$claim_type" != unified* ]]; then
+        echo "Unfunded bonds report runs for the unified claim type only, got '$$claim_type'"
+        exit 0
+      fi
+      slack_feed=$(buildkite-agent meta-data get slack_feed)
+      notify_failure() {
+        rc=$$?
+        if [[ $$rc -ne 0 ]]; then
+          curl -sS --max-time 5 "$${SLACK_API}" -X POST \
+            -H 'Content-type: application/json; charset=utf-8' \
+            -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" \
+            -d "$(jq -n --arg channel "$$slack_feed" \
+              --arg text ":warning: Unfunded bonds report failed (exit $$rc) <$${BUILDKITE_BUILD_URL}/#$${BUILDKITE_JOB_ID}|View in Buildkite>" \
+              '{channel: $$channel, text: $$text}')" || true
+        fi
+      }
+      trap notify_failure EXIT
+      trap 'exit 143' TERM
+      bond_threshold_sol=$(buildkite-agent meta-data get unfunded_bond_threshold_sol)
+      min_stake_sol=$(buildkite-agent meta-data get unfunded_bond_min_stake_sol)
+
+      curl --fail -sS --max-time 60 -A curl/8.5.0 "$$scoring_api_url/api/v1/scores/sam?lastEpochs=2" -o ./sam-scores.json
+      sam_epoch=$(jq '[.[].epoch] | max' ./sam-scores.json)
+      marker="$gs_bucket/buildkite/unfunded-bonds-report.$$sam_epoch.json"
+      if marker_ls=$(gcloud storage ls "$$marker" 2>&1); then
+        echo "Unfunded bonds already reported for auction epoch $$sam_epoch: $$marker"
+        exit 0
+      elif [[ "$$marker_ls" != *"matched no objects"* ]]; then
+        echo "$$marker_ls"
+        exit 1
+      fi
+
+      pnpm install
+      pnpm cli:check check-bond-funding \
+        --sam-scores ./sam-scores.json \
+        --output ./unfunded-bonds-report.json \
+        --bond-threshold-sol "$$bond_threshold_sol" \
+        --min-stake-sol "$$min_stake_sol"
+
+      if [[ "$(jq '.validators | length' ./unfunded-bonds-report.json)" -gt 0 ]]; then
+        jq -n \
+          --arg channel "$$slack_feed" \
+          --arg link "<$${BUILDKITE_BUILD_URL}/#$${BUILDKITE_JOB_ID}|View in Buildkite>" \
+          --slurpfile r ./unfunded-bonds-report.json \
+          '{channel: $$channel, text: $$r[0].slackText, blocks: ($$r[0].slackBlocks + [{type: "context", elements: [{type: "mrkdwn", text: $$link}]}])}' \
+          > ./slack-payload.json
+        curl -sS --fail --max-time 60 "$${SLACK_API}" -X POST \
+          -H 'Content-type: application/json; charset=utf-8' \
+          -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" \
+          -d @./slack-payload.json -o ./slack-response.json
+        if ! jq -e '.ok == true' ./slack-response.json > /dev/null; then
+          echo "Slack rejected the unfunded bonds report:"
+          cat ./slack-response.json
+          exit 1
+        fi
+        echo "Unfunded bonds report posted to Slack: $$slack_feed"
+      else
+        echo "No validator with Marinade stake on an unfunded bond in auction epoch $$sam_epoch"
+      fi
+      for attempt in 1 2 3; do
+        gcloud storage cp ./unfunded-bonds-report.json "$$marker" && break
+        [[ $$attempt -lt 3 ]] || exit 1
+        sleep 10
+      done
+    artifact_paths:
+      - "./unfunded-bonds-report.json"
 
   - wait: ~
 

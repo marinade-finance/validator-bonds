@@ -187,15 +187,24 @@ function change<T>(
   return `${from} → ${format(pick(current))}`
 }
 
-function formatRow({ voteAccount, previous, current }: UnfundedBond): string {
-  const stake = (pick: (v: FundingValues) => Decimal) =>
-    change(previous, current, pick, formatStake)
+function formatRow(
+  { voteAccount, previous, current }: UnfundedBond,
+  hasPreviousEpoch: boolean,
+): string {
+  const show = <T>(
+    pick: (v: FundingValues) => T,
+    format: (value: T) => string,
+  ) =>
+    hasPreviousEpoch
+      ? change(previous, current, pick, format)
+      : format(pick(current))
+  const stake = (pick: (v: FundingValues) => Decimal) => show(pick, formatStake)
   return (
     `${voteAccount}\n` +
     `  stake ${stake(v => v.marinadeActivatedStakeSol)}` +
     ` (liquid ${stake(v => v.marinadeLiquidStakeSol)},` +
     ` native ${stake(v => v.marinadeNativeStakeSol)})` +
-    ` | bond ${change(previous, current, v => v.bondBalanceSol, formatBond)}`
+    ` | bond ${show(v => v.bondBalanceSol, formatBond)}`
   )
 }
 
@@ -220,15 +229,19 @@ export function buildSlackBlocks(report: BondFundingReport): unknown[] {
     validators.filter(v => v.previous === null).map(v => v.current),
   )
   const total =
-    known.length === 0
-      ? `${newTotal} SOL, all new`
-      : `${sumStake(known.map(v => v.previous))} → ${sumStake(known.map(v => v.current))} SOL` +
-        (newCount > 0 ? `, plus ${newTotal} SOL on ${newCount} new` : '')
+    previousEpoch === null
+      ? `${newTotal} SOL`
+      : known.length === 0
+        ? `${newTotal} SOL, all new`
+        : `${sumStake(known.map(v => v.previous))} → ${sumStake(known.map(v => v.current))} SOL` +
+          (newCount > 0 ? `, plus ${newTotal} SOL on ${newCount} new` : '')
 
   const shown = validators.slice(0, MAX_ROWS)
   const rowSections = []
   for (let i = 0; i < shown.length; i += ROWS_PER_SECTION) {
-    const rows = shown.slice(i, i + ROWS_PER_SECTION).map(formatRow)
+    const rows = shown
+      .slice(i, i + ROWS_PER_SECTION)
+      .map(v => formatRow(v, previousEpoch !== null))
     rowSections.push(mrkdwnSection('```' + rows.join('\n') + '```'))
   }
   if (validators.length > MAX_ROWS) {
