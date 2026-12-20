@@ -15,6 +15,7 @@ while [[ "$#" -gt 0 ]]; do
     --rpc-url) RPC_URL_ARG="$2"; shift ;;
     --gs-bucket) GS_BUCKET="$2"; shift ;;
     --institutional-bucket) INSTITUTIONAL_BUCKET="$2"; shift ;;
+    --scoring-api-url) SCORING_API_URL="$2"; shift ;;
     --top) TOP="$2"; shift ;;
     *) echo "Unknown parameter passed: $1" >&2; exit 1 ;;
   esac
@@ -23,7 +24,8 @@ done
 
 if [[ -z "$EPOCH" || -z "$SETTLEMENTS_FILES_ARG" || -z "$BONDS_CONFIG" || -z "$GS_BUCKET" ]]; then
   echo "Usage: $0 --epoch <N> --settlements-files <a.json,b.json> --bonds-config <pubkey> --gs-bucket <gs://...>" \
-    "[--config-files <c.yaml,...>] [--rpc-url <url>] [--top <count>] [--institutional-bucket <gs://...>]" >&2
+    "[--config-files <c.yaml,...>] [--rpc-url <url>] [--top <count>] [--institutional-bucket <gs://...>]" \
+    "[--scoring-api-url <https://.../api/v1>]" >&2
   exit 1
 fi
 
@@ -119,6 +121,58 @@ else
   echo
 fi
 
+# the SAM auction the bids and bond risk fees of the epoch come from, so a bid move can be traced
+# to the validators that entered or left the winning set and why
+if [[ -n "$SCORING_API_URL" ]]; then
+  echo "##### SAM auction prev → now"
+  echo
+  if curl -sfL "$SCORING_API_URL/scores/sam?epoch=$PREV_EPOCH" -o "$WORK_DIR/sam-prev.json" \
+    && curl -sfL "$SCORING_API_URL/scores/sam?epoch=$EPOCH" -o "$WORK_DIR/sam-cur.json" \
+    && jq -e 'type == "array" and length > 0' "$WORK_DIR/sam-prev.json" "$WORK_DIR/sam-cur.json" > /dev/null 2>&1; then
+    echo "Auction results of the scoring API for both epochs; the bids are PMPE, 'won' is the Marinade SAM stake target."
+    echo
+    jq -r -n --argjson top "$TOP" --slurpfile prev "$WORK_DIR/sam-prev.json" --slurpfile cur "$WORK_DIR/sam-cur.json" \
+      --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
+      def row: "| " + join(" | ") + " |";
+      def r4: . * 10000 | round / 10000;
+      def median: sort | if length == 0 then 0 else .[length / 2 | floor] end;
+      def per_vote: map({key: .voteAccount, value: {target: (.marinadeSamTargetSol // 0),
+        bid: (.revShare.bidPmpe // 0), total: (.revShare.totalPmpe // 0),
+        eff: (.revShare.auctionEffectiveStaticBidPmpe // 0), bond: (.values.bondBalanceSol // 0),
+        risk: (.values.bondRiskFeeSol // 0)}}) | from_entries;
+      def summary: [.[] | select(.target > 0)] as $won | {
+        winners: ($won | length), min_total: ($won | map(.total) | min // 0),
+        max_eff: ($won | map(.eff) | max // 0), median_eff: ($won | map(.eff) | median),
+        bid_sol: ($won | map(.target * .eff / 1000) | add // 0), risk_sol: (map(.risk) | add // 0)};
+      ($prev[0] | per_vote) as $p | ($cur[0] | per_vote) as $c
+      | ($p | summary) as $sp | ($c | summary) as $sc
+      | ($bonds[0] | map({key: .account.voteAccount, value: (.withdrawRequest | if type == "object" then .account.epoch else null end)})
+          | from_entries) as $wr
+      | "| metric | prev | now |", "|---|---|---|",
+        "| SAM TVL SOL | \($prev[0][0].metadata.tvl.marinadeSamTvlSol // 0 | round) | \($cur[0][0].metadata.tvl.marinadeSamTvlSol // 0 | round) |",
+        "| winning validators | \($sp.winners) | \($sc.winners) |",
+        "| lowest winning total PMPE (clearing price) | \($sp.min_total | r4) | \($sc.min_total | r4) |",
+        "| max / median effective static bid PMPE | \($sp.max_eff | r4) / \($sp.median_eff | r4) | \($sc.max_eff | r4) / \($sc.median_eff | r4) |",
+        "| bid revenue SOL, estimated from targets | \($sp.bid_sol * 1000 | round / 1000) | \($sc.bid_sol * 1000 | round / 1000) |",
+        "| bond risk fee SOL | \($sp.risk_sol * 1000 | round / 1000) | \($sc.risk_sol * 1000 | round / 1000) |",
+        "",
+        "Top \($top) validators by change of the won stake; a validator whose bond balance fell to 0 leaves the winning set:",
+        "",
+        "| vote account | won SOL prev → now | bid PMPE prev → now | total PMPE prev → now | bond balance SOL prev → now | bond risk fee SOL now | withdraw request epoch |",
+        "|---|---|---|---|---|---|---|",
+        ([($p + $c) | keys[] | . as $v | {vote: $v, a: ($p[$v] // {target: 0}), c: ($c[$v] // {target: 0})}
+          | . + {delta: ((.c.target - .a.target) | if . < 0 then -. else . end)} | select(.delta > 0)]
+          | sort_by(-.delta) | .[:$top][]
+          | [.vote, "\(.a.target | round) → \(.c.target | round)", "\(.a.bid // 0) → \(.c.bid // 0)",
+             "\(.a.total // 0 | r4) → \(.c.total // 0 | r4)", "\(.a.bond // 0 | r4) → \(.c.bond // 0 | r4)",
+             "\(.c.risk // 0 | r4)", "\($wr[.vote] // "-")"] | row)
+    '
+  else
+    echo "> WARNING: SAM auction results are not available for both epochs from $SCORING_API_URL"
+  fi
+  echo
+fi
+
 echo "##### Top $TOP validators by change of claimed amount"
 echo
 echo "Bond columns are the on-chain state now; 'active' is what a settlement can be funded from (0 when a withdraw request covers it all)."
@@ -161,15 +215,25 @@ echo
 if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
   echo "##### Validators whose claim now exceeds the active bond amount"
   echo
-  echo "Such a settlement is funded only partially."
+  echo "Such a settlement is funded only partially, from what is fundable: a withdraw request does not stop"
+  echo "funding until the validator claims it. 'withdraw claimable' is when the validator can take the bond out,"
+  echo "so the settlements must be funded before then."
   echo
   jq -r -n --slurpfile cur "$WORK_DIR/$EPOCH/rows.json" --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
-    ($bonds[0] | map({key: .account.voteAccount, value: (.amountActive | amount * 1e9 | round)}) | from_entries) as $active
+    def lamports: amount * 1e9 | round;
+    ($bonds[0] | map({key: .account.voteAccount, value: {active: (.amountActive // "0" | lamports),
+      fundable: (.amountFundable // "0" | lamports), elapse: .epochsToElapseToWithdraw,
+      request_epoch: (.withdrawRequest | if type == "object" then .account.epoch else null end)}})
+      | from_entries) as $b
     | [$cur[0] | map(select(.funder == "ValidatorBond")) | group_by(.vote)[] | {vote: .[0].vote, claim: (map(.lamports) | add)}
-        | . + {active: ($active[.vote] // 0)} | select(.claim > .active)] | sort_by(-.claim) as $short
+        | . + ($b[.vote] // {active: 0, fundable: 0}) | select(.claim > .active)] | sort_by(-.claim) as $short
     | if ($short | length) == 0 then "None."
-      else "| vote account | claim SOL | bond active SOL |", "|---|---|---|",
-        ($short[] | "| \(.vote) | \(.claim | sol) | \(.active / 1e9) |") end
+      else "| vote account | claim SOL | bond active SOL | bond fundable SOL | withdraw claimable |", "|---|---|---|---|---|",
+        ($short[] | "| \(.vote) | \(.claim | sol) | \(.active / 1e9) | \(.fundable / 1e9) | "
+          + (if (.request_epoch // null) == null then "no request"
+             elif .elapse == null then "⛔ now (requested epoch \(.request_epoch))"
+             elif (.elapse | tonumber) <= 2 then "⚠️ in \(.elapse) epoch(s) (requested epoch \(.request_epoch))"
+             else "in \(.elapse) epochs" end) + " |") end
   '
   echo
 fi
