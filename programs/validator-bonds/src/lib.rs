@@ -112,6 +112,11 @@ pub mod validator_bonds {
         FundBond::process(ctx)
     }
 
+    pub fn fund_bond_self_owned(ctx: Context<FundBondSelfOwned>) -> Result<()> {
+        check_context(&ctx)?;
+        FundBondSelfOwned::process(ctx)
+    }
+
     pub fn refund_bond_balance(ctx: Context<RefundBondBalance>) -> Result<()> {
         check_context(&ctx)?;
         RefundBondBalance::process(ctx)
