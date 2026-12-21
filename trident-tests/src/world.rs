@@ -781,10 +781,11 @@ impl World {
                         ),
                     );
                 }
-                // staker handover is limited to fund_bond / fund_settlement / reset_stake / claim_withdraw_request
+                // staker handover is limited to the fund, reset and claim withdraw request instructions
                 if a.authorized.staker != b.authorized.staker
                     && ![
                         "fund_bond",
+                        "fund_bond_self_owned",
                         "fund_settlement",
                         "reset_stake",
                         "claim_withdraw_request",

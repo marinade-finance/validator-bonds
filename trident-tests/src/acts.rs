@@ -707,6 +707,91 @@ impl World {
         }
     }
 
+    /// Creates a stake whose withdrawer is mostly this bond's address and tries to fund it to the bond.
+    pub fn act_fund_bond_self_owned(&mut self, t: &mut Trident) {
+        let Some(vi) = self.pick_bonded(t) else {
+            return;
+        };
+        let cfg = self.cfg(t);
+        let bond = self.votes[vi].bond;
+        let epoch = self.clock(t).epoch;
+        let ts = self.clock(t).unix_timestamp;
+        let withdrawer = match t.random_from_range(0..10u32) {
+            0..=6 => bond,
+            7 | 8 => self.votes[t.random_from_range(0..self.votes.len())].bond,
+            _ => t.random_pubkey(),
+        };
+        let staker = if chance(t, 70) {
+            withdrawer
+        } else {
+            t.random_pubkey()
+        };
+        let target_vi = if chance(t, 85) {
+            vi
+        } else {
+            t.random_from_range(0..self.votes.len())
+        };
+        let (vote, act) = match t.random_from_range(0..20u32) {
+            0..=11 => (Some(self.votes[target_vi].vote), Activation::Active),
+            12..=14 => (Some(self.votes[target_vi].vote), Activation::Activating),
+            15 => (Some(self.votes[target_vi].vote), Activation::Deactivated),
+            16 | 17 => (None, Activation::Active),
+            _ => (Some(self.votes[target_vi].vote), Activation::Active),
+        };
+        let lockup = if chance(t, 8) {
+            Lockup {
+                unix_timestamp: ts + 1000,
+                epoch: 0,
+                custodian: pick(t, &self.actors),
+            }
+        } else {
+            Lockup::default()
+        };
+        let delegated = *[SOL / 10, SOL, 2 * SOL, 20 * SOL]
+            .get(t.random_from_range(0..4usize))
+            .unwrap();
+        let acc = make_stake(vote, staker, withdrawer, lockup, delegated, 0, act, epoch);
+        let stake = self.new_stake(t, acc);
+        let bond_vote = self.votes[vi].vote;
+        let e = self.exec(
+            t,
+            "fund_bond_self_owned",
+            fund_bond_self_owned(self.config, bond, stake),
+        );
+        let expected = !cfg.paused
+            && withdrawer == bond
+            && !(lockup.unix_timestamp > ts)
+            && vote == Some(bond_vote)
+            && matches!(act, Activation::Active | Activation::Activating);
+        if e.ok != expected {
+            self.flag(
+                "fund_bond_self_owned_outcome",
+                format!(
+                    "expected_ok={expected} got ok={} ({:?}) withdrawer_ok={} vote_ok={} act={act:?} paused={}",
+                    e.ok,
+                    e.code,
+                    withdrawer == bond,
+                    vote == Some(bond_vote),
+                    cfg.paused
+                ),
+            );
+        }
+        if e.ok {
+            let m = stake_meta(&e.post.get(&stake)).unwrap();
+            if m.authorized.staker != self.bonds_pda()
+                || m.authorized.withdrawer != self.bonds_pda()
+            {
+                self.flag(
+                    "fund_bond_self_owned_authorities",
+                    "stake not handed to the bonds authority",
+                );
+            }
+            if e.post.lamports(&stake) != e.pre.lamports(&stake) {
+                self.flag("fund_bond_self_owned_lamports", "stake lamports changed");
+            }
+        }
+    }
+
     pub fn funded_stakes(&self, t: &mut Trident, vi: usize) -> Vec<Pubkey> {
         let pda = self.bonds_pda();
         let vote = self.votes[vi].vote;
