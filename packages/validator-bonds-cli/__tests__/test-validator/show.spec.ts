@@ -897,9 +897,6 @@ describe('Show command using CLI', () => {
 
     // withdraw what's possible, i.e., ALL
     const bnLamportsPerSol = new BN(LAMPORTS_PER_SOL)
-    const { div: activeDiv, mod: activeMod } = new BN(sumLamports)
-      .sub(U64_MAX)
-      .divmod(bnLamportsPerSol)
     const withdrawingAmount =
       stakeAccountLamports[stakeAccountLamports.length - 1] || 0
     const { div: withdrawingDiv } = new BN(withdrawingAmount).divmod(
@@ -965,10 +962,7 @@ describe('Show command using CLI', () => {
       stdout: formatYaml({
         ...expectedData,
         amountOwned: `${leftStakeAccountAmount} SOLs`,
-        amountActive: `${activeDiv.toString()}.${activeMod
-          .muln(-1)
-          .toString()
-          .padStart(9, '0')} SOLs`,
+        amountActive: '0 SOL',
         amountFundable: formatToSol(
           fundableLamports - (withdrawingAmount - stakeAccountFloor),
         ),

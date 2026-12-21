@@ -877,7 +877,6 @@ export async function getBondsFunding({
       const withdrawalRequestedAmount = (
         withdrawRequest?.account.requestedAmount ?? ZERO_BN
       ).sub(withdrawRequest?.account.withdrawnAmount ?? ZERO_BN)
-      const amountActive = amountFundedAtBond.sub(withdrawalRequestedAmount)
 
       let amountToWithdraw: BN
       if (withdrawalRequestedAmount.isZero()) {
@@ -892,6 +891,7 @@ export async function getBondsFunding({
         //   we can withdraw the whole amount of the request
         amountToWithdraw = withdrawalRequestedAmount
       }
+      const amountActive = amountFundedAtBond.sub(amountToWithdraw)
       let epochsToElapseToWithdraw: BN | undefined = undefined
       if (
         withdrawRequest !== undefined &&
