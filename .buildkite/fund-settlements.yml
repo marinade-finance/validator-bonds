@@ -55,9 +55,8 @@ steps:
   - label: ":hammer_and_wrench: :rust: Build fund-settlement"
     commands:
     - '. "$HOME/.cargo/env"'
-    # pre-v2.4.0 build for the deployed program; drop the default ref once v2.4.0 is deployed
     - |
-      ref="$${FUND_SETTLEMENT_REF-5adfc974b1efb90cde2e200c176bc56037dc5fc1}"
+      ref="$${FUND_SETTLEMENT_REF:-}"
       if [[ -n "$$ref" ]]; then
         git cat-file -e "$$ref^{commit}" 2>/dev/null || git fetch origin "$$ref"
         git worktree prune
@@ -68,7 +67,7 @@ steps:
         (cd .fund-settlement-pinned && CARGO_TARGET_DIR="$$target_dir" cargo build --release --bin fund-settlement)
         install -D -t target/release "$$target_dir"/release/fund-settlement
         git worktree remove --force .fund-settlement-pinned
-        echo ":warning: fund-settlement built from pinned ref \`$$ref\` for the pre-v2.4.0 program. After the program upgrade, remove the default ref in \`.buildkite/fund-settlements.yml\`." \
+        echo ":warning: fund-settlement built from pinned ref \`$$ref\` (FUND_SETTLEMENT_REF), not from the build commit." \
           | buildkite-agent annotate --style warning --context "fund-settlement-pinned-ref"
       else
         cargo build --release --bin fund-settlement
