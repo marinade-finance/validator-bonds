@@ -26,7 +26,7 @@ import {
 
 import type { StakeAccountParsed } from '@marinade.finance/validator-bonds-sdk'
 import type { ProgramAccountInfo, Wallet } from '@marinade.finance/web3js-1x'
-import type { PublicKey, Signer } from '@solana/web3.js'
+import type { PublicKey, Signer, TransactionInstruction } from '@solana/web3.js'
 import type { Command } from 'commander'
 
 export function configureRefundBondBalance(program: Command): Command {
@@ -143,21 +143,11 @@ export async function manageRefundBondBalance({
     throw new Error(
       `Bond account ${bondAccount.toBase58()} has no lamports above ` +
         `the rent-exempt minimum of ${formatToSol(rentExempt)} ` +
-        'and no stake account owned by the bond account. ' +
+        'and no fundable stake account owned by the bond account. ' +
         'There is nothing to refund.',
     )
   }
 
-  for (const stake of bondOwnedStakes) {
-    const { instruction } = await fundBondSelfOwnedInstruction({
-      program,
-      bondAccount,
-      configAccount: config,
-      voteAccount,
-      stakeAccount: stake.publicKey,
-    })
-    tx.add(instruction)
-  }
   if (bondOwnedStakes.length > 0) {
     logger.info(
       `Funding ${bondOwnedStakes.length} stake account(s) owned by bond account ` +
@@ -166,6 +156,7 @@ export async function manageRefundBondBalance({
     )
   }
 
+  let refundIx: TransactionInstruction | undefined
   if (excessLamports > 0) {
     recordAmountLamports(excessLamports.toString())
     if (stakeAccount === undefined) {
@@ -189,20 +180,49 @@ export async function manageRefundBondBalance({
       }
       stakeAccount = smallest.publicKey
     }
-    const { instruction } = await refundBondBalanceInstruction({
+    ;({ instruction: refundIx } = await refundBondBalanceInstruction({
       program,
       bondAccount,
       configAccount: config,
       voteAccount,
       stakeAccount,
-    })
-    tx.add(instruction)
+    }))
     logger.info(
       `Refunding the balance above rent (currently ${formatToSol(excessLamports)}) ` +
         `from bond account ${bondAccount.toBase58()} ` +
         `of vote account ${voteAccount.toBase58()} to stake account ${stakeAccount.toBase58()}`,
     )
+  } else if (stakeAccount !== undefined) {
+    logger.warn(
+      `Bond account ${bondAccount.toBase58()} has no lamports above rent to refund, ` +
+        `--stake-account ${stakeAccount.toBase58()} is not used`,
+    )
   }
+
+  // split txs simulate chunk by chunk: the refund target's funding must share its chunk
+  const targetIndex = bondOwnedStakes.findIndex(
+    s => stakeAccount?.equals(s.publicKey) === true,
+  )
+  if (targetIndex > 0) {
+    bondOwnedStakes.unshift(...bondOwnedStakes.splice(targetIndex, 1))
+  }
+  const fundIxs: TransactionInstruction[] = []
+  for (const stake of bondOwnedStakes) {
+    const { instruction } = await fundBondSelfOwnedInstruction({
+      program,
+      bondAccount,
+      configAccount: config,
+      voteAccount,
+      stakeAccount: stake.publicKey,
+    })
+    fundIxs.push(instruction)
+  }
+  const leading = targetIndex >= 0 ? 1 : 0
+  tx.add(
+    ...fundIxs.slice(0, leading),
+    ...(refundIx === undefined ? [] : [refundIx]),
+    ...fundIxs.slice(leading),
+  )
   recordResolvedAccounts({
     bondAccount,
     voteAccount,

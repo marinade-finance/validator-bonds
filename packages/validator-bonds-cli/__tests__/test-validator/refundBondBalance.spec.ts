@@ -11,9 +11,11 @@ import {
   getAnchorWalletPath,
 } from '@marinade.finance/validator-bonds-sdk/__tests__/utils/testValidator'
 import {
+  authorizeStakeAccount,
   createBondsFundedStakeAccount,
   createDelegatedStakeAccount,
   createVoteAccount,
+  delegatedStakeAccount,
   retryOnEpochRewardsPeriod,
 } from '@marinade.finance/validator-bonds-sdk/dist/__tests__/utils/staking'
 import {
@@ -24,11 +26,11 @@ import {
   createTempFileKeypair,
   createUserAndFund,
 } from '@marinade.finance/web3js-1x'
-import { LAMPORTS_PER_SOL, SystemProgram } from '@solana/web3.js'
+import { Keypair, LAMPORTS_PER_SOL, SystemProgram } from '@solana/web3.js'
 
 import type { AnchorExtendedProvider } from '@marinade.finance/anchor-common'
 import type { ValidatorBondsProgram } from '@marinade.finance/validator-bonds-sdk'
-import type { Keypair, PublicKey } from '@solana/web3.js'
+import type { PublicKey } from '@solana/web3.js'
 
 describe('Refund bond balance using CLI', () => {
   let provider: AnchorExtendedProvider
@@ -375,8 +377,78 @@ describe('Refund bond balance using CLI', () => {
     await expect(refundCommand()).toHaveMatchingSpawnOutput({
       code: 200,
       stdout:
-        /no lamports above the rent-exempt minimum .* and no stake account owned by the bond account/,
+        /no lamports above the rent-exempt minimum .* and no fundable stake account owned by the bond account/,
     })
     await expectAuthorities(stakeAccount, bondAccount)
+  })
+
+  it('skip locked bond-owned stake account', async () => {
+    const custodian = Keypair.generate()
+    const { epoch } = await provider.connection.getEpochInfo()
+    const { stakeAccount, withdrawer } = await delegatedStakeAccount({
+      provider,
+      lamports: 2 * LAMPORTS_PER_SOL,
+      voteAccountToDelegate: voteAccount,
+      lockup: {
+        custodian: custodian.publicKey,
+        epoch: epoch + 1000,
+        unixTimestamp: 0,
+      },
+    })
+    await authorizeStakeAccount({
+      provider,
+      stakeAccount,
+      authority: withdrawer,
+      staker: bondAccount,
+      withdrawer: bondAccount,
+      custodian,
+    })
+    await expectAuthorities(stakeAccount, bondAccount)
+
+    await expect(refundCommand()).toHaveMatchingSpawnOutput({
+      code: 200,
+      stdout: new RegExp(
+        `Skipping stake account ${stakeAccount.toBase58()} owned by the bond account: locked`,
+      ),
+    })
+    await expectAuthorities(stakeAccount, bondAccount)
+  })
+
+  it('refund onto bond-funded stake account in preference to bond-owned one', async () => {
+    const ownedStake = await bondOwnedStake()
+    const ownedLamports = (await provider.connection.getAccountInfo(
+      ownedStake,
+    ))!.lamports
+    const fundedLamports = 4 * LAMPORTS_PER_SOL
+    const fundedStake = await createBondsFundedStakeAccount({
+      program,
+      provider,
+      configAccount,
+      lamports: fundedLamports,
+      voteAccount,
+    })
+    const excessLamports = LAMPORTS_PER_SOL
+    await transferToBond(excessLamports)
+
+    await retryOnEpochRewardsPeriod(() =>
+      expect(refundCommand()).toHaveMatchingSpawnOutput({
+        code: 0,
+        stdout: new RegExp(
+          `successfully refunded to stake account ${fundedStake.toBase58()}`,
+        ),
+      }),
+    )
+
+    const [bondWithdrawer] = bondsWithdrawerAuthority(
+      configAccount,
+      program.programId,
+    )
+    await expectAuthorities(ownedStake, bondWithdrawer)
+    expect(
+      (await provider.connection.getAccountInfo(ownedStake))?.lamports,
+    ).toEqual(ownedLamports)
+    expect(
+      (await provider.connection.getAccountInfo(fundedStake))?.lamports,
+    ).toEqual(fundedLamports + excessLamports)
   })
 })
