@@ -126,16 +126,16 @@ fi
 if [[ -n "$SCORING_API_URL" ]]; then
   echo "##### SAM auction prev → now"
   echo
-  if curl -sfL "$SCORING_API_URL/scores/sam?epoch=$PREV_EPOCH" -o "$WORK_DIR/sam-prev.json" \
-    && curl -sfL "$SCORING_API_URL/scores/sam?epoch=$EPOCH" -o "$WORK_DIR/sam-cur.json" \
-    && jq -e 'type == "array" and length > 0' "$WORK_DIR/sam-prev.json" "$WORK_DIR/sam-cur.json" > /dev/null 2>&1; then
+  if curl -sfL --max-time 60 "$SCORING_API_URL/scores/sam?epoch=$PREV_EPOCH" -o "$WORK_DIR/sam-prev.json" \
+    && curl -sfL --max-time 60 "$SCORING_API_URL/scores/sam?epoch=$EPOCH" -o "$WORK_DIR/sam-cur.json" \
+    && jq -e -s 'all(.[]; type == "array" and length > 0)' "$WORK_DIR/sam-prev.json" "$WORK_DIR/sam-cur.json" > /dev/null 2>&1; then
     echo "Auction results of the scoring API for both epochs; the bids are PMPE, 'won' is the Marinade SAM stake target."
     echo
     jq -r -n --argjson top "$TOP" --slurpfile prev "$WORK_DIR/sam-prev.json" --slurpfile cur "$WORK_DIR/sam-cur.json" \
       --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
       def row: "| " + join(" | ") + " |";
       def r4: . * 10000 | round / 10000;
-      def median: sort | if length == 0 then 0 else .[length / 2 | floor] end;
+      def median: sort | if length == 0 then 0 else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 end;
       def per_vote: map({key: .voteAccount, value: {target: (.marinadeSamTargetSol // 0),
         bid: (.revShare.bidPmpe // 0), total: (.revShare.totalPmpe // 0),
         eff: (.revShare.auctionEffectiveStaticBidPmpe // 0), bond: (.values.bondBalanceSol // 0),
@@ -215,8 +215,8 @@ echo
 if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
   echo "##### Validators whose claim now exceeds the active bond amount"
   echo
-  echo "Such a settlement is funded only partially, from what is fundable: a withdraw request does not stop"
-  echo "funding until the validator claims it. 'withdraw claimable' is when the validator can take the bond out,"
+  echo "Such a settlement is funded from what is fundable, partially only when the claim exceeds it: a withdraw request"
+  echo "does not stop funding until the validator claims it. 'withdraw claimable' is when the validator can take the bond out,"
   echo "so the settlements must be funded before then."
   echo
   jq -r -n --slurpfile cur "$WORK_DIR/$EPOCH/rows.json" --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'

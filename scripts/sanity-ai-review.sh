@@ -44,7 +44,8 @@ How the unified settlements are computed, per validator (PMPE = SOL per 1000 SOL
 - Bidding fee = stakers' total rewards (rewards plus the bid) * effective fee, the fee clamped to
   [min_fee, max_fee] of the settlement config to leave stakers the target PMPE, and never above the claim.
   The fee goes to Marinade and DAO deposits; the rest of the claim goes to the stakers.
-  As the fee is a share of all stakers' rewards, a lower bid leaves the stakers' part of the claim near 0.
+  As the fee is a share of all stakers' rewards, the stakers' part of the claim falls faster than the bid,
+  to 0 when the bid is below about fee / (1 - fee) of the other rewards. Direct-staking charges no fee.
 - ProtectedEvent (PSR) claims pay stakers the rewards lost to downtime, commission increases or
   a VAT-unadmitted validator; they move with protected events of the epoch, one validator at a time.
 - BondRiskFee, BidTooLowPenalty and BlacklistPenalty come from the ds-sam auction result of the epoch:
