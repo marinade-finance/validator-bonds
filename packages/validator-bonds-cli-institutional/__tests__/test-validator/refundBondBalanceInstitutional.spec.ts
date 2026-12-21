@@ -1,13 +1,18 @@
 import assert from 'assert'
 
 import { extendJestWithShellMatchers } from '@marinade.finance/jest-shell-matcher'
-import { MARINADE_INSTITUTIONAL_CONFIG_ADDRESS } from '@marinade.finance/validator-bonds-sdk'
+import {
+  MARINADE_INSTITUTIONAL_CONFIG_ADDRESS,
+  bondsWithdrawerAuthority,
+  getStakeAccount,
+} from '@marinade.finance/validator-bonds-sdk'
 import {
   initTest,
   getAnchorWalletPath,
 } from '@marinade.finance/validator-bonds-sdk/__tests__/utils/testValidator'
 import {
   createBondsFundedStakeAccount,
+  createDelegatedStakeAccount,
   createVoteAccount,
   retryOnEpochRewardsPeriod,
 } from '@marinade.finance/validator-bonds-sdk/dist/__tests__/utils/staking'
@@ -97,5 +102,56 @@ describe('Refund bond balance using CLI (institutional)', () => {
     expect(
       (await provider.connection.getAccountInfo(stakeAccount))?.lamports,
     ).toEqual(stakeLamports + excessLamports)
+  })
+
+  it('fund bond-owned stake account and refund onto it (institutional)', async () => {
+    const stakeAccount = await createDelegatedStakeAccount({
+      provider,
+      lamports: 2 * LAMPORTS_PER_SOL,
+      voteAccount,
+      withdrawer: bondAccount,
+      staker: bondAccount,
+    })
+    const stakeBefore = await getStakeAccount(provider, stakeAccount)
+    expect(stakeBefore.withdrawer).toEqual(bondAccount)
+    const excessLamports = LAMPORTS_PER_SOL
+    await provider.sendIx(
+      [],
+      SystemProgram.transfer({
+        fromPubkey: provider.walletPubkey,
+        toPubkey: bondAccount,
+        lamports: excessLamports,
+      }),
+    )
+
+    await retryOnEpochRewardsPeriod(() =>
+      expect([
+        'pnpm',
+        [
+          'cli:institutional',
+          '--keypair',
+          getAnchorWalletPath(),
+          '-u',
+          provider.connection.rpcEndpoint,
+          'refund-bond-balance',
+          bondAccount.toBase58(),
+          '--verbose',
+        ],
+      ]).toHaveMatchingSpawnOutput({
+        code: 0,
+        stdout: /successfully refunded to stake account/,
+      }),
+    )
+
+    const [bondWithdrawer] = bondsWithdrawerAuthority(
+      MARINADE_INSTITUTIONAL_CONFIG_ADDRESS,
+      program.programId,
+    )
+    const stakeAfter = await getStakeAccount(provider, stakeAccount)
+    expect(stakeAfter.staker).toEqual(bondWithdrawer)
+    expect(stakeAfter.withdrawer).toEqual(bondWithdrawer)
+    expect(stakeAfter.balanceLamports?.toNumber()).toEqual(
+      stakeBefore.balanceLamports!.toNumber() + excessLamports,
+    )
   })
 })
