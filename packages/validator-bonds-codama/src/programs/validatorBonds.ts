@@ -70,6 +70,7 @@ import {
   getEmergencyPauseInstructionAsync,
   getEmergencyResumeInstructionAsync,
   getFundBondInstructionAsync,
+  getFundBondSelfOwnedInstructionAsync,
   getFundSettlementInstructionAsync,
   getInitBondInstructionAsync,
   getInitBondProductInstructionAsync,
@@ -95,6 +96,7 @@ import {
   parseEmergencyPauseInstruction,
   parseEmergencyResumeInstruction,
   parseFundBondInstruction,
+  parseFundBondSelfOwnedInstruction,
   parseFundSettlementInstruction,
   parseInitBondInstruction,
   parseInitBondProductInstruction,
@@ -120,6 +122,7 @@ import {
   type EmergencyPauseAsyncInput,
   type EmergencyResumeAsyncInput,
   type FundBondAsyncInput,
+  type FundBondSelfOwnedAsyncInput,
   type FundSettlementAsyncInput,
   type InitBondAsyncInput,
   type InitBondProductAsyncInput,
@@ -141,6 +144,7 @@ import {
   type ParsedEmergencyPauseInstruction,
   type ParsedEmergencyResumeInstruction,
   type ParsedFundBondInstruction,
+  type ParsedFundBondSelfOwnedInstruction,
   type ParsedFundSettlementInstruction,
   type ParsedInitBondInstruction,
   type ParsedInitBondProductInstruction,
@@ -582,6 +586,7 @@ export enum ValidatorBondsInstruction {
   EmergencyPause,
   EmergencyResume,
   FundBond,
+  FundBondSelfOwned,
   FundSettlement,
   InitBond,
   InitBondProduct,
@@ -742,6 +747,17 @@ export function identifyValidatorBondsInstruction(
     )
   ) {
     return ValidatorBondsInstruction.FundBond
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([186, 225, 88, 171, 125, 188, 75, 46]),
+      ),
+      0,
+    )
+  ) {
+    return ValidatorBondsInstruction.FundBondSelfOwned
   }
   if (
     containsBytes(
@@ -924,6 +940,9 @@ export type ParsedValidatorBondsInstruction<
       instructionType: ValidatorBondsInstruction.FundBond
     } & ParsedFundBondInstruction<TProgram>)
   | ({
+      instructionType: ValidatorBondsInstruction.FundBondSelfOwned
+    } & ParsedFundBondSelfOwnedInstruction<TProgram>)
+  | ({
       instructionType: ValidatorBondsInstruction.FundSettlement
     } & ParsedFundSettlementInstruction<TProgram>)
   | ({
@@ -1054,6 +1073,13 @@ export function parseValidatorBondsInstruction<TProgram extends string>(
       return {
         instructionType: ValidatorBondsInstruction.FundBond,
         ...parseFundBondInstruction(instruction),
+      }
+    }
+    case ValidatorBondsInstruction.FundBondSelfOwned: {
+      assertIsInstructionWithAccounts(instruction)
+      return {
+        instructionType: ValidatorBondsInstruction.FundBondSelfOwned,
+        ...parseFundBondSelfOwnedInstruction(instruction),
       }
     }
     case ValidatorBondsInstruction.FundSettlement: {
@@ -1228,6 +1254,10 @@ export type ValidatorBondsPluginInstructions = {
   fundBond: (
     input: FundBondAsyncInput,
   ) => ReturnType<typeof getFundBondInstructionAsync> & SelfPlanAndSendFunctions
+  fundBondSelfOwned: (
+    input: FundBondSelfOwnedAsyncInput,
+  ) => ReturnType<typeof getFundBondSelfOwnedInstructionAsync> &
+    SelfPlanAndSendFunctions
   fundSettlement: (
     input: FundSettlementAsyncInput,
   ) => ReturnType<typeof getFundSettlementInstructionAsync> &
@@ -1381,6 +1411,11 @@ export function validatorBondsProgram() {
             addSelfPlanAndSendFunctions(
               client,
               getFundBondInstructionAsync(input),
+            ),
+          fundBondSelfOwned: input =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getFundBondSelfOwnedInstructionAsync(input),
             ),
           fundSettlement: input =>
             addSelfPlanAndSendFunctions(
