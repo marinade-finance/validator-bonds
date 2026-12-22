@@ -213,14 +213,15 @@ echo
 if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
   echo "##### Validators whose claim now exceeds the active bond amount"
   echo
-  echo "Such a settlement is funded from what is fundable, partially only when the claim exceeds it: a withdraw request"
-  echo "does not stop funding until the validator claims it. 'withdraw claimable' is when the validator can take the bond out,"
-  echo "so the settlements must be funded before then."
+  echo "Such a settlement is funded from what is fundable, an estimate: each split keeps one more ~1 SOL floor, merging"
+  echo "accounts frees floors. A withdraw request does not stop funding until the validator claims it. 'withdraw claimable' is"
+  echo "when the validator can take the bond out, so the settlements must be funded before then."
   echo
   jq -r -n --slurpfile cur "$WORK_DIR/$EPOCH/rows.json" --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
     def lamports: amount * 1e9 | round;
     ($bonds[0] | map({key: .account.voteAccount, value: {active: (.amountActive // "0" | lamports),
-      fundable: (.amountFundable // "0" | lamports), elapse: .epochsToElapseToWithdraw,
+      fundable: (.amountFundable // "0" | lamports), to_withdraw: (.amountToWithdraw // "0" | lamports),
+      elapse: .epochsToElapseToWithdraw,
       request_epoch: (.withdrawRequest | if type == "object" then .account.epoch else null end)}})
       | from_entries) as $b
     | [$cur[0] | map(select(.funder == "ValidatorBond")) | group_by(.vote)[] | {vote: .[0].vote, claim: (map(.lamports) | add)}
@@ -230,6 +231,7 @@ if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
         ($short[] | "| \(.vote) | \(.claim | sol) | \(.active / 1e9) | \(.fundable / 1e9) | "
           + (if (.request_epoch // null) == null then "no request"
              elif .fundable == 0 then "nothing left to fund (requested epoch \(.request_epoch))"
+             elif .to_withdraw == 0 then "request already withdrawn (requested epoch \(.request_epoch))"
              elif .elapse == null then "⛔ now (requested epoch \(.request_epoch))"
              elif (.elapse | tonumber) <= 2 then "⚠️ in \(.elapse) epoch(s) (requested epoch \(.request_epoch))"
              else "in \(.elapse) epochs" end) + " |") end
