@@ -4,13 +4,16 @@ import { join } from 'path'
 
 import { CLIContext } from '@marinade.finance/cli-common'
 import { NULL_LOG, setContext } from '@marinade.finance/ts-common'
+import { PublicKey } from '@solana/web3.js'
 import Decimal from 'decimal.js'
 
 import {
   buildSlackBlocks,
   manageCheckBondFunding,
   parseSamScores,
+  parseStakeAuthorities,
   selectUnfundedBonds,
+  sumOnChainStake,
 } from '../src/commands/checkBondFunding'
 
 beforeAll(() => {
@@ -290,6 +293,105 @@ describe('buildSlackBlocks', () => {
   })
 })
 
+describe('on-chain stake', () => {
+  const OURS = new PublicKey(Buffer.alloc(32, 1))
+  const FOREIGN = new PublicKey(Buffer.alloc(32, 2))
+  const NEVER = 2n ** 64n - 1n
+  const EPOCH = 1121
+
+  function stakeAccount(
+    staker: PublicKey,
+    sol: number,
+    deactivationEpoch: bigint,
+    activationEpoch = 1000n,
+  ): Buffer {
+    const data = Buffer.alloc(180)
+    staker.toBuffer().copy(data, 12)
+    data.writeBigUInt64LE(BigInt(sol) * 1_000_000_000n, 156)
+    data.writeBigUInt64LE(activationEpoch, 164)
+    data.writeBigUInt64LE(deactivationEpoch, 172)
+    return data
+  }
+
+  function sum(accounts: Buffer[]) {
+    const s = sumOnChainStake(accounts, new Set([OURS.toBase58()]), EPOCH)
+    return [s.deactivatingSol.toString(), s.remainingSol.toString()]
+  }
+
+  it('splits Marinade stake and skips foreign stake', () => {
+    expect(
+      sum([
+        stakeAccount(OURS, 100, 1121n),
+        stakeAccount(OURS, 30, NEVER),
+        stakeAccount(FOREIGN, 500, 1121n),
+        stakeAccount(FOREIGN, 700, NEVER),
+      ]),
+    ).toEqual(['100', '30'])
+  })
+
+  it('counts neither inactive nor never activated stake', () => {
+    expect(
+      sum([
+        stakeAccount(OURS, 100, 1120n),
+        stakeAccount(OURS, 30, 1121n, 1121n),
+      ]),
+    ).toEqual(['0', '0'])
+  })
+
+  function blocksWithOnChain(onChain: [number, number][]): Block[] {
+    const report = select([
+      rawScore('A', 1121, 0, 138070),
+      rawScore('B', 1121, 4, 41576),
+    ])
+    report.validators = report.validators.map((v, i) => ({
+      ...v,
+      onChain: {
+        deactivatingSol: new Decimal(onChain[i]?.[0] ?? NaN),
+        remainingSol: new Decimal(onChain[i]?.[1] ?? NaN),
+      },
+    }))
+    return buildSlackBlocks(report) as Block[]
+  }
+
+  it('adds a deactivating line only to rows that have some', () => {
+    const [, , rows] = blocksWithOnChain([
+      [108325, 29745],
+      [0, 41576],
+    ])
+    expect(rows?.text?.text).toBe(
+      '```A\n  stake 138,070 (liquid 138,070, native 0) | bond 0.00' +
+        '\n  deactivating 108,325, remaining 29,745' +
+        '\nB\n  stake 41,576 (liquid 41,576, native 0) | bond 4.00```',
+    )
+  })
+
+  it('ends with a bold summary of the stake still to go', () => {
+    const all = blocksWithOnChain([
+      [108325, 29745],
+      [24063, 17510],
+    ])
+    expect(all.at(-1)?.text?.text).toBe(
+      '*Now deactivating 132,388 SOL. Still to go 47,255 SOL, of it 29,745 SOL with no bond left.*',
+    )
+  })
+
+  it('reads the authorities from the production settlement config', () => {
+    const config = readFileSync(
+      join(__dirname, '../../../settlement-config.yaml'),
+      'utf-8',
+    )
+    expect(parseStakeAuthorities(config)).toContain(
+      'stWirqFCf2Uts1JBL1Jsd3r6VBWhgnpdPxCTe1MFjrq',
+    )
+  })
+
+  it('rejects a settlement config without authorities', () => {
+    expect(() => parseStakeAuthorities('fee_config: {}')).toThrow(
+      'no whitelist_stake_authorities',
+    )
+  })
+})
+
 describe('parseSamScores', () => {
   it('rejects a non-array', () => {
     expect(() => parseSamScores({})).toThrow()
@@ -327,21 +429,25 @@ describe('manageCheckBondFunding', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  function run(raw: unknown, bondThresholdSol = BOND_THRESHOLD): string {
+  async function run(
+    raw: unknown,
+    bondThresholdSol = BOND_THRESHOLD,
+  ): Promise<string> {
     const samScores = join(dir, 'sam-scores.json')
     const output = join(dir, 'report.json')
     writeFileSync(samScores, JSON.stringify(raw))
-    manageCheckBondFunding({
+    await manageCheckBondFunding({
       samScores,
       output,
       bondThresholdSol,
       minStakeSol: MIN_STAKE,
+      settlementConfig: 'unused',
     })
     return output
   }
 
-  it('writes the report with numbers and the Slack payload parts', () => {
-    const output = run([
+  it('writes the report with numbers and the Slack payload parts', async () => {
+    const output = await run([
       rawScore('A', 1115, 1, 6000, 5000),
       rawScore('A', 1116, null, 5000, 4000),
     ])
@@ -374,26 +480,27 @@ describe('manageCheckBondFunding', () => {
     expect(report.slackBlocks).toHaveLength(3)
   })
 
-  it('rejects a missing input file', () => {
-    expect(() =>
+  it('rejects a missing input file', async () => {
+    await expect(
       manageCheckBondFunding({
         samScores: join(dir, 'missing.json'),
         output: join(dir, 'report.json'),
         bondThresholdSol: BOND_THRESHOLD,
         minStakeSol: MIN_STAKE,
+        settlementConfig: 'unused',
       }),
-    ).toThrow('Failed to read SAM scores')
+    ).rejects.toThrow('Failed to read SAM scores')
   })
 
-  it('rejects a negative threshold', () => {
-    expect(() => run([rawScore('A', 1116, 0, 5000)], new Decimal(-1))).toThrow(
-      'Thresholds must be finite and not negative',
-    )
+  it('rejects a negative threshold', async () => {
+    await expect(
+      run([rawScore('A', 1116, 0, 5000)], new Decimal(-1)),
+    ).rejects.toThrow('Thresholds must be finite and not negative')
   })
 
-  it.each([NaN, Infinity])('rejects a %s threshold', value => {
-    expect(() =>
+  it.each([NaN, Infinity])('rejects a %s threshold', async value => {
+    await expect(
       run([rawScore('A', 1116, 0, 5000)], new Decimal(value)),
-    ).toThrow('Thresholds must be finite and not negative')
+    ).rejects.toThrow('Thresholds must be finite and not negative')
   })
 })

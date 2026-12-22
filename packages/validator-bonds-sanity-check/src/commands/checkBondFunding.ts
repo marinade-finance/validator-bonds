@@ -2,7 +2,14 @@ import { readFileSync, writeFileSync } from 'fs'
 
 import { CliCommandError } from '@marinade.finance/cli-common'
 import { getContext } from '@marinade.finance/ts-common'
+import {
+  Connection,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  StakeProgram,
+} from '@solana/web3.js'
 import Decimal from 'decimal.js'
+import YAML from 'yaml'
 
 import type { Command } from 'commander'
 
@@ -30,6 +37,15 @@ export function installCheckBondFunding(program: Command) {
       d => new Decimal(d),
       new Decimal(1000),
     )
+    .option(
+      '--rpc-url <url>',
+      'RPC to read the deactivating stake from; the report has no such data without it',
+    )
+    .option(
+      '--settlement-config <path>',
+      'Path to settlement-config.yaml, its whitelist_stake_authorities mark the Marinade stake on-chain',
+      './settlement-config.yaml',
+    )
     .action(manageCheckBondFunding)
 }
 
@@ -49,10 +65,16 @@ export type FundingValues = {
   marinadeNativeStakeSol: Decimal
 }
 
+export type OnChainStake = {
+  deactivatingSol: Decimal
+  remainingSol: Decimal
+}
+
 export type UnfundedBond = {
   voteAccount: string
   current: FundingValues
   previous: FundingValues | null
+  onChain?: OnChainStake
 }
 
 export type BondFundingReport = {
@@ -166,6 +188,91 @@ export function selectUnfundedBonds(
   return { epoch, previousEpoch, bondThresholdSol, minStakeSol, validators }
 }
 
+const STAKER_OFFSET = 12
+const VOTER_OFFSET = 124
+const ACTIVATION_EPOCH_OFFSET = 164
+const DEACTIVATION_EPOCH_OFFSET = 172
+const STAKE_OFFSET = 156
+const DELEGATION_END = 180
+const U64_MAX = 2n ** 64n - 1n
+
+export function sumOnChainStake(
+  stakeAccounts: Buffer[],
+  stakeAuthorities: Set<string>,
+  epoch: number,
+): OnChainStake {
+  let deactivating = 0n
+  let remaining = 0n
+  for (const data of stakeAccounts) {
+    const staker = new PublicKey(
+      data.subarray(STAKER_OFFSET, STAKER_OFFSET + 32),
+    ).toBase58()
+    if (!stakeAuthorities.has(staker)) {
+      continue
+    }
+    const stake = data.readBigUInt64LE(STAKE_OFFSET)
+    const activationEpoch = data.readBigUInt64LE(ACTIVATION_EPOCH_OFFSET)
+    const deactivationEpoch = data.readBigUInt64LE(DEACTIVATION_EPOCH_OFFSET)
+    if (deactivationEpoch === U64_MAX) {
+      remaining += stake
+    } else if (
+      deactivationEpoch >= BigInt(epoch) &&
+      deactivationEpoch !== activationEpoch
+    ) {
+      deactivating += stake
+    }
+  }
+  const toSol = (lamports: bigint) =>
+    new Decimal(lamports.toString()).div(LAMPORTS_PER_SOL)
+  return {
+    deactivatingSol: toSol(deactivating),
+    remainingSol: toSol(remaining),
+  }
+}
+
+export function parseStakeAuthorities(settlementConfig: string): Set<string> {
+  const config = YAML.parse(settlementConfig) as {
+    whitelist_stake_authorities?: unknown
+  } | null
+  const authorities = config?.whitelist_stake_authorities
+  if (!Array.isArray(authorities) || authorities.length === 0) {
+    throw CliCommandError.instance(
+      'Settlement config has no whitelist_stake_authorities',
+    )
+  }
+  return new Set(authorities.map(a => new PublicKey(a as string).toBase58()))
+}
+
+async function loadOnChainStake(
+  validators: UnfundedBond[],
+  rpcUrl: string,
+  stakeAuthorities: Set<string>,
+): Promise<UnfundedBond[]> {
+  const connection = new Connection(rpcUrl, 'confirmed')
+  const { epoch } = await connection.getEpochInfo()
+  const result: UnfundedBond[] = []
+  for (const validator of validators) {
+    const accounts = await connection.getProgramAccounts(
+      StakeProgram.programId,
+      {
+        dataSlice: { offset: 0, length: DELEGATION_END },
+        filters: [
+          { memcmp: { offset: VOTER_OFFSET, bytes: validator.voteAccount } },
+        ],
+      },
+    )
+    result.push({
+      ...validator,
+      onChain: sumOnChainStake(
+        accounts.map(a => a.account.data),
+        stakeAuthorities,
+        epoch,
+      ),
+    })
+  }
+  return result
+}
+
 const ROWS_PER_SECTION = 8
 const MAX_ROWS = 200
 
@@ -188,7 +295,7 @@ function change<T>(
 }
 
 function formatRow(
-  { voteAccount, previous, current }: UnfundedBond,
+  { voteAccount, previous, current, onChain }: UnfundedBond,
   hasPreviousEpoch: boolean,
 ): string {
   const show = <T>(
@@ -204,7 +311,29 @@ function formatRow(
     `  stake ${stake(v => v.marinadeActivatedStakeSol)}` +
     ` (liquid ${stake(v => v.marinadeLiquidStakeSol)},` +
     ` native ${stake(v => v.marinadeNativeStakeSol)})` +
-    ` | bond ${show(v => v.bondBalanceSol, formatBond)}`
+    ` | bond ${show(v => v.bondBalanceSol, formatBond)}` +
+    (onChain?.deactivatingSol.gte(1)
+      ? `\n  deactivating ${formatStake(onChain.deactivatingSol)}, remaining ${formatStake(onChain.remainingSol)}`
+      : '')
+  )
+}
+
+function formatOnChainSummary(validators: UnfundedBond[]): string | null {
+  const known = validators.flatMap(v =>
+    v.onChain ? [{ bond: v.current.bondBalanceSol, ...v.onChain }] : [],
+  )
+  if (known.length === 0) {
+    return null
+  }
+  const remaining = (rows: typeof known) =>
+    formatStake(Decimal.sum(0, ...rows.map(r => r.remainingSol)))
+  const deactivating = formatStake(
+    Decimal.sum(0, ...known.map(r => r.deactivatingSol)),
+  )
+  const withoutBond = known.filter(r => r.bond === null || r.bond.lte(0))
+  return (
+    `*Now deactivating ${deactivating} SOL. Still to go ${remaining(known)} SOL, ` +
+    `of it ${remaining(withoutBond)} SOL with no bond left.*`
   )
 }
 
@@ -251,6 +380,10 @@ export function buildSlackBlocks(report: BondFundingReport): unknown[] {
       ),
     )
   }
+  const onChainSummary = formatOnChainSummary(validators)
+  if (onChainSummary !== null) {
+    rowSections.push(mrkdwnSection(onChainSummary))
+  }
 
   return [
     {
@@ -277,16 +410,20 @@ function fundingValuesJson(values: FundingValues) {
   }
 }
 
-export function manageCheckBondFunding({
+export async function manageCheckBondFunding({
   samScores,
   output,
   bondThresholdSol,
   minStakeSol,
+  rpcUrl,
+  settlementConfig,
 }: {
   samScores: string
   output: string
   bondThresholdSol: Decimal
   minStakeSol: Decimal
+  rpcUrl?: string
+  settlementConfig: string
 }) {
   const { logger } = getContext()
   if (
@@ -311,6 +448,13 @@ export function manageCheckBondFunding({
     bondThresholdSol,
     minStakeSol,
   )
+  if (rpcUrl !== undefined) {
+    report.validators = await loadOnChainStake(
+      report.validators,
+      rpcUrl,
+      parseStakeAuthorities(readFileSync(settlementConfig, 'utf-8')),
+    )
+  }
 
   writeFileSync(
     output,
@@ -323,6 +467,10 @@ export function manageCheckBondFunding({
         voteAccount: v.voteAccount,
         current: fundingValuesJson(v.current),
         previous: v.previous && fundingValuesJson(v.previous),
+        onChain: v.onChain && {
+          deactivatingSol: v.onChain.deactivatingSol.toNumber(),
+          remainingSol: v.onChain.remainingSol.toNumber(),
+        },
       })),
       slackText: `Unfunded bonds with Marinade stake: ${report.validators.length} validators, epoch ${report.epoch}`,
       slackBlocks: buildSlackBlocks(report),

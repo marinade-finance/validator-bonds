@@ -320,7 +320,8 @@ steps:
         --sam-scores ./sam-scores.json \
         --output ./unfunded-bonds-report.json \
         --bond-threshold-sol "$$bond_threshold_sol" \
-        --min-stake-sol "$$min_stake_sol"
+        --min-stake-sol "$$min_stake_sol" \
+        --rpc-url "$$RPC_URL"
 
       if [[ "$(jq '.validators | length' ./unfunded-bonds-report.json)" -gt 0 ]]; then
         jq -n \
