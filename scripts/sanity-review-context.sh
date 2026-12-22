@@ -121,8 +121,7 @@ else
   echo
 fi
 
-# the SAM auction the bids and bond risk fees of the epoch come from, so a bid move can be traced
-# to the validators that entered or left the winning set and why
+# traces a bid move to the validators that entered or left the winning set
 if [[ -n "$SCORING_API_URL" ]]; then
   echo "##### SAM auction prev → now"
   echo
@@ -133,7 +132,6 @@ if [[ -n "$SCORING_API_URL" ]]; then
     echo
     jq -r -n --argjson top "$TOP" --slurpfile prev "$WORK_DIR/sam-prev.json" --slurpfile cur "$WORK_DIR/sam-cur.json" \
       --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
-      def row: "| " + join(" | ") + " |";
       def r4: . * 10000 | round / 10000;
       def median: sort | if length == 0 then 0 else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 end;
       def per_vote: map({key: .voteAccount, value: {target: (.marinadeSamTargetSol // 0),
@@ -166,7 +164,7 @@ if [[ -n "$SCORING_API_URL" ]]; then
           | [.vote, "\(.a.target | round) → \(.c.target | round)", "\(.a.bid // 0) → \(.c.bid // 0)",
              "\(.a.total // 0 | r4) → \(.c.total // 0 | r4)", "\(.a.bond // 0 | r4) → \(.c.bond // 0 | r4)",
              "\(.c.risk // 0 | r4)", "\($wr[.vote] // "-")"] | row)
-    '
+    ' || echo "> WARNING: SAM auction section could not be computed from the scoring API results"
   else
     echo "> WARNING: SAM auction results are not available for both epochs from $SCORING_API_URL"
   fi
@@ -175,7 +173,7 @@ fi
 
 echo "##### Top $TOP validators by change of claimed amount"
 echo
-echo "Bond columns are the on-chain state now; 'active' is what a settlement can be funded from (0 when a withdraw request covers it all)."
+echo "Bond columns are the on-chain state now; 'active' is the bond less the withdraw request (0 when the request covers it all)."
 echo
 jq -r -n --argjson top "$TOP" --slurpfile prev "$WORK_DIR/$PREV_EPOCH/rows.json" --slurpfile cur "$WORK_DIR/$EPOCH/rows.json" \
   --slurpfile bonds "$BONDS_JSON" "$JQ_LIB"'
@@ -231,6 +229,7 @@ if [[ $(jq 'length' "$BONDS_JSON") -gt 0 ]]; then
       else "| vote account | claim SOL | bond active SOL | bond fundable SOL | withdraw claimable |", "|---|---|---|---|---|",
         ($short[] | "| \(.vote) | \(.claim | sol) | \(.active / 1e9) | \(.fundable / 1e9) | "
           + (if (.request_epoch // null) == null then "no request"
+             elif .fundable == 0 then "nothing left to fund (requested epoch \(.request_epoch))"
              elif .elapse == null then "⛔ now (requested epoch \(.request_epoch))"
              elif (.elapse | tonumber) <= 2 then "⚠️ in \(.elapse) epoch(s) (requested epoch \(.request_epoch))"
              else "in \(.elapse) epochs" end) + " |") end
