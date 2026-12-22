@@ -226,9 +226,9 @@ steps:
         -e "$$non_existing_to_report" || alert_exit_code=$?
     - |
       if [ "$${alert_exit_code:-0}" -ne 0 ]; then
-        printf '### Verification failed: %s alerts\n\n%s unknown | %s non-verified epochs | %s non-existing | %s non-funded\n\nEpochs over the non-funded limit (≥ %s settlements or ≥ %s SOL):\n\n```\n%s\n```\n' \
+        printf '### Verification failed: %s alerts\n\n%s unknown | %s non-verified epochs | %s non-existing | %s non-funded\n\nEpochs over the non-funded limit (≥ %s settlements, ≥ %s SOL, or ≥ %s including dust):\n\n```\n%s\n```\n' \
           "$$total_alerts" "$$unknown_count" "$$non_verified_count" "$$non_existing_in_alert" "$$non_funded_settlements_alerting" \
-          "$$non_funded_per_epoch" "$$non_funded_sol_per_epoch" "$${non_funded_summary:-none}" \
+          "$$non_funded_per_epoch" "$$non_funded_sol_per_epoch" "$$non_funded_ceiling" "$${non_funded_summary:-none}" \
           | buildkite-agent annotate --priority 9 --style error --context "verify-alerts" || true
         curl $${SLACK_API} -X POST -H 'Content-type: application/json; charset=utf-8' \
             -H "Authorization: Bearer $$SLACK_BEARER_TOKEN" -d '{
