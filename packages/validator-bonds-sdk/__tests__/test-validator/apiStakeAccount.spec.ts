@@ -210,7 +210,6 @@ describe('Validator Bonds api call to stake accounts', () => {
       amountFundable,
       amountAtSettlements,
       amountToWithdraw,
-      expectedAmountToWithdraw,
     } = await calculateFunding(
       program,
       configAccount,
@@ -220,18 +219,18 @@ describe('Validator Bonds api call to stake accounts', () => {
     expect(amountActive).toEqual(lamportsStakeAccounts)
     expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(0)
-    expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
     expect(amountAtSettlements).toEqual(0)
 
     const withdrawRequests: {
       withdrawRequestAccount: PublicKey
       amount: number
     }[] = []
-    let totalWithdrawRequestAmount = 0
+    let expectedAmountToWithdraw = 0
     for (let i = 0; i < inputData.length; i += 2) {
       const inputDataItem = inputData[i]
       assert(inputDataItem !== undefined)
       const amount = rand(100) * LAMPORTS_PER_SOL
+      const funded = inputDataItem.lamports.reduce((a, b) => a + b, 0)
       const { withdrawRequestAccount } =
         await executeInitWithdrawRequestInstruction({
           program,
@@ -242,23 +241,18 @@ describe('Validator Bonds api call to stake accounts', () => {
           amount,
         })
       withdrawRequests.push({ withdrawRequestAccount, amount })
-      totalWithdrawRequestAmount += amount
+      expectedAmountToWithdraw += Math.min(funded, amount)
     }
 
-    ;({
-      amountActive,
-      amountFundable,
-      amountAtSettlements,
-      amountToWithdraw,
-      expectedAmountToWithdraw,
-    } = await calculateFunding(
-      program,
-      configAccount,
-      bondAccounts,
-      voteAccounts,
-    ))
+    ;({ amountActive, amountFundable, amountAtSettlements, amountToWithdraw } =
+      await calculateFunding(
+        program,
+        configAccount,
+        bondAccounts,
+        voteAccounts,
+      ))
     expect(amountActive).toEqual(
-      lamportsStakeAccounts - totalWithdrawRequestAmount,
+      lamportsStakeAccounts - expectedAmountToWithdraw,
     )
     expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
@@ -281,20 +275,15 @@ describe('Validator Bonds api call to stake accounts', () => {
       voteAccount: inputData[randomIndex]!.voteAccount,
       lamports: settlementLamports,
     })
-    ;({
-      amountActive,
-      amountFundable,
-      amountAtSettlements,
-      amountToWithdraw,
-      expectedAmountToWithdraw,
-    } = await calculateFunding(
-      program,
-      configAccount,
-      bondAccounts,
-      voteAccounts,
-    ))
+    ;({ amountActive, amountFundable, amountAtSettlements, amountToWithdraw } =
+      await calculateFunding(
+        program,
+        configAccount,
+        bondAccounts,
+        voteAccounts,
+      ))
     expect(amountActive).toEqual(
-      lamportsStakeAccounts - totalWithdrawRequestAmount,
+      lamportsStakeAccounts - expectedAmountToWithdraw,
     )
     expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
@@ -313,20 +302,15 @@ describe('Validator Bonds api call to stake accounts', () => {
       stakeAccount: foreignStakeAccount,
       withdrawer: withdrawerAuthority,
     })
-    ;({
-      amountActive,
-      amountFundable,
-      amountAtSettlements,
-      amountToWithdraw,
-      expectedAmountToWithdraw,
-    } = await calculateFunding(
-      program,
-      configAccount,
-      bondAccounts,
-      voteAccounts,
-    ))
+    ;({ amountActive, amountFundable, amountAtSettlements, amountToWithdraw } =
+      await calculateFunding(
+        program,
+        configAccount,
+        bondAccounts,
+        voteAccounts,
+      ))
     expect(amountActive).toEqual(
-      lamportsStakeAccounts - totalWithdrawRequestAmount,
+      lamportsStakeAccounts - expectedAmountToWithdraw,
     )
     expect(amountFundable).toEqual(fundableStakeAccounts)
     expect(amountToWithdraw).toEqual(expectedAmountToWithdraw)
@@ -346,6 +330,9 @@ async function calculateFunding(
     bondAccounts,
     voteAccounts,
   })
+  expect(bondsFundingWithWithdraws.filter(b => b.amountActive.isNeg())).toEqual(
+    [],
+  )
   const amountActive = bondsFundingWithWithdraws.reduce(
     (acc, { amountActive }) => acc.add(amountActive),
     new BN(0),
@@ -362,21 +349,10 @@ async function calculateFunding(
     (acc, { amountAtSettlements }) => acc.add(amountAtSettlements),
     new BN(0),
   )
-  const expectedAmountToWithdraw = bondsFundingWithWithdraws.reduce(
-    (acc, { amountActive, amountFundedAtBond, amountToWithdraw }) => {
-      if (amountActive.isNeg()) {
-        return acc.add(amountFundedAtBond)
-      } else {
-        return acc.add(amountToWithdraw)
-      }
-    },
-    new BN(0),
-  )
   return {
     amountActive,
     amountFundable,
     amountToWithdraw,
-    expectedAmountToWithdraw,
     amountAtSettlements,
   }
 }
