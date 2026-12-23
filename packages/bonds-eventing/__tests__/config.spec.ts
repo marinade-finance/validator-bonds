@@ -133,4 +133,16 @@ describe('store commands', () => {
       expect(option?.envVar).toBe('VALIDATORS_API_URL')
     },
   )
+
+  it('institutional treats a blank MIN_BOND_BALANCE_SOL as unset', () => {
+    const program = new Command()
+    installInstitutional(program)
+    const option = program.commands
+      .find(c => c.name() === 'institutional')!
+      .options.find(o => o.long === '--min-bond-balance-sol')!
+    expect(option.envVar).toBe('MIN_BOND_BALANCE_SOL')
+    expect(option.parseArg!('', undefined)).toBe('6')
+    expect(option.parseArg!(' ', undefined)).toBe('6')
+    expect(option.parseArg!('7.5', undefined)).toBe('7.5')
+  })
 })
