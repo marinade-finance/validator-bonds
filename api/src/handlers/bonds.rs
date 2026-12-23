@@ -40,7 +40,7 @@ pub async fn handler(
     state: State<WrappedContext>,
     query: Query<QueryParams>,
 ) -> Result<Json<BondsResponse>, AppError> {
-    tracing::warn!("Deprecated /bonds endpoint used, redirect to /bonds/bidding");
+    tracing::debug!("Deprecated /bonds endpoint used, redirect to /bonds/bidding");
     handler_bidding(state, query).await
 }
 
