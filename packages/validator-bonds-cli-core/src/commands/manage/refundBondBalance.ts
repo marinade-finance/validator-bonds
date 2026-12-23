@@ -1,8 +1,11 @@
 import {
   findBondNonSettlementStakeAccounts,
+  findStakeAccounts,
+  fundBondSelfOwnedInstruction,
   refundBondBalanceInstruction,
 } from '@marinade.finance/validator-bonds-sdk'
 import { parsePubkey, transaction } from '@marinade.finance/web3js-1x'
+import { createOption } from 'commander'
 
 import {
   recordAmountLamports,
@@ -10,19 +13,20 @@ import {
   setProgramTelemetryFields,
 } from '../../cliUsage'
 import {
+  FUND_BOND_SELF_OWNED_LIMIT_UNITS,
   REFUND_BOND_BALANCE_LIMIT_UNITS,
-  computeUnitLimitOption,
 } from '../../computeUnits'
 import { getCliContext } from '../../context'
 import {
-  executeTxHandleErrors,
   formatToSol,
   getBondFromAddress,
+  splitAndExecuteTxHandleErrors,
   txOutcomeMessage,
 } from '../../utils'
 
-import type { Wallet } from '@marinade.finance/web3js-1x'
-import type { PublicKey, Signer } from '@solana/web3.js'
+import type { StakeAccountParsed } from '@marinade.finance/validator-bonds-sdk'
+import type { ProgramAccountInfo, Wallet } from '@marinade.finance/web3js-1x'
+import type { PublicKey, Signer, TransactionInstruction } from '@solana/web3.js'
 import type { Command } from 'commander'
 
 export function configureRefundBondBalance(program: Command): Command {
@@ -30,7 +34,9 @@ export function configureRefundBondBalance(program: Command): Command {
     accountField: 'account',
   })
     .description(
-      'Move SOL mistakenly sent to the bond account address onto a bond-funded stake account. ' +
+      'Recover what was sent to the bond account address: stake accounts whose withdrawer ' +
+        'is the bond account are funded to the bond, and SOL above rent is moved onto ' +
+        'a bond-funded stake account. ' +
         'The SOL becomes undelegated bond funding, withdrawable only via a withdraw request.',
     )
     .argument(
@@ -44,7 +50,21 @@ export function configureRefundBondBalance(program: Command): Command {
         '(default: the smallest bond-funded stake account)',
       parsePubkey,
     )
-    .addOption(computeUnitLimitOption(REFUND_BOND_BALANCE_LIMIT_UNITS))
+    .addOption(
+      createOption(
+        '--compute-unit-limit <number>',
+        'Compute unit limit for the transaction ' +
+          `(default: ${REFUND_BOND_BALANCE_LIMIT_UNITS} for the refund ` +
+          `plus ${FUND_BOND_SELF_OWNED_LIMIT_UNITS} per funded stake account)`,
+      ).argParser(v => parseInt(v, 10)),
+    )
+}
+
+function isActivatingOrActive(stake: ProgramAccountInfo<StakeAccountParsed>) {
+  return (
+    stake.account.data.activationEpoch !== null &&
+    !stake.account.data.isCoolingDown
+  )
 }
 
 export async function manageRefundBondBalance({
@@ -56,7 +76,7 @@ export async function manageRefundBondBalance({
   address: PublicKey
   config?: PublicKey
   stakeAccount?: PublicKey
-  computeUnitLimit: number
+  computeUnitLimit?: number
 }) {
   const {
     program,
@@ -93,38 +113,116 @@ export async function manageRefundBondBalance({
       bondAccountInfo.data.length,
     )
   const excessLamports = bondAccountInfo.lamports - rentExempt
-  if (excessLamports <= 0) {
+
+  const bondOwnedStakes = []
+  for (const stake of await findStakeAccounts({
+    connection: provider.connection,
+    withdrawer: bondAccount,
+  })) {
+    const { voter, isLockedUp } = stake.account.data
+    const skipReason =
+      voter === null
+        ? 'not delegated'
+        : !voter.equals(voteAccount)
+          ? `delegated to another vote account ${voter.toBase58()}`
+          : isLockedUp
+            ? 'locked'
+            : !isActivatingOrActive(stake)
+              ? 'not activating or active'
+              : undefined
+    if (skipReason !== undefined) {
+      logger.warn(
+        `Skipping stake account ${stake.publicKey.toBase58()} owned by the bond account: ${skipReason}`,
+      )
+    } else {
+      bondOwnedStakes.push(stake)
+    }
+  }
+
+  if (excessLamports <= 0 && bondOwnedStakes.length === 0) {
     throw new Error(
       `Bond account ${bondAccount.toBase58()} has no lamports above ` +
-        `the rent-exempt minimum of ${formatToSol(rentExempt)}. ` +
+        `the rent-exempt minimum of ${formatToSol(rentExempt)} ` +
+        'and no fundable stake account owned by the bond account. ' +
         'There is nothing to refund.',
     )
   }
-  recordAmountLamports(excessLamports.toString())
 
-  if (stakeAccount === undefined) {
-    const stakeAccounts = await findBondNonSettlementStakeAccounts({
-      program,
-      configAccount: config,
-      bondAccount,
-      voteAccount,
-    })
-    const eligible = stakeAccounts
-      .filter(
-        s =>
-          s.account.data.activationEpoch !== null &&
-          !s.account.data.isCoolingDown,
-      )
-      .sort((a, b) => a.account.lamports - b.account.lamports)
-    const smallest = eligible.at(0)
-    if (smallest === undefined) {
-      throw new Error(
-        `No bond-funded stake account found for bond ${bondAccount.toBase58()}. ` +
-          "Fund the bond first with 'fund-bond-sol', then re-run this command.",
-      )
-    }
-    stakeAccount = smallest.publicKey
+  if (bondOwnedStakes.length > 0) {
+    logger.info(
+      `Funding ${bondOwnedStakes.length} stake account(s) owned by bond account ` +
+        `${bondAccount.toBase58()} to the bond: [` +
+        `${bondOwnedStakes.map(s => s.publicKey.toBase58()).join(',')}]`,
+    )
   }
+
+  let refundIx: TransactionInstruction | undefined
+  if (excessLamports > 0) {
+    recordAmountLamports(excessLamports.toString())
+    if (stakeAccount === undefined) {
+      const bondFunded = (
+        await findBondNonSettlementStakeAccounts({
+          program,
+          configAccount: config,
+          bondAccount,
+          voteAccount,
+        })
+      ).filter(isActivatingOrActive)
+      const candidates = bondFunded.length > 0 ? bondFunded : bondOwnedStakes
+      const smallest = candidates
+        .sort((a, b) => a.account.lamports - b.account.lamports)
+        .at(0)
+      if (smallest === undefined) {
+        throw new Error(
+          `No bond-funded stake account found for bond ${bondAccount.toBase58()}. ` +
+            "Fund the bond first with 'fund-bond-sol', then re-run this command.",
+        )
+      }
+      stakeAccount = smallest.publicKey
+    }
+    ;({ instruction: refundIx } = await refundBondBalanceInstruction({
+      program,
+      bondAccount,
+      configAccount: config,
+      voteAccount,
+      stakeAccount,
+    }))
+    logger.info(
+      `Refunding the balance above rent (currently ${formatToSol(excessLamports)}) ` +
+        `from bond account ${bondAccount.toBase58()} ` +
+        `of vote account ${voteAccount.toBase58()} to stake account ${stakeAccount.toBase58()}`,
+    )
+  } else if (stakeAccount !== undefined) {
+    logger.warn(
+      `Bond account ${bondAccount.toBase58()} has no lamports above rent to refund, ` +
+        `--stake-account ${stakeAccount.toBase58()} is not used`,
+    )
+  }
+
+  // split txs simulate chunk by chunk: the refund target's funding must share its chunk
+  const targetIndex = bondOwnedStakes.findIndex(
+    s => stakeAccount?.equals(s.publicKey) === true,
+  )
+  if (targetIndex > 0) {
+    bondOwnedStakes.unshift(...bondOwnedStakes.splice(targetIndex, 1))
+  }
+  const fundIxs: TransactionInstruction[] = []
+  for (const stake of bondOwnedStakes) {
+    const { instruction } = await fundBondSelfOwnedInstruction({
+      program,
+      bondAccount,
+      configAccount: config,
+      voteAccount,
+      stakeAccount: stake.publicKey,
+    })
+    fundIxs.push(instruction)
+  }
+  const leading = targetIndex >= 0 ? 1 : 0
+  tx.add(
+    ...fundIxs.slice(0, leading),
+    ...(refundIx === undefined ? [] : [refundIx]),
+    ...fundIxs.slice(leading),
+  )
   recordResolvedAccounts({
     bondAccount,
     voteAccount,
@@ -132,29 +230,19 @@ export async function manageRefundBondBalance({
     stakeAccount,
   })
 
-  const { instruction } = await refundBondBalanceInstruction({
-    program,
-    bondAccount,
-    configAccount: config,
-    voteAccount,
-    stakeAccount,
-  })
-  tx.add(instruction)
-
-  logger.info(
-    `Refunding the balance above rent (currently ${formatToSol(excessLamports)}) ` +
-      `from bond account ${bondAccount.toBase58()} ` +
-      `of vote account ${voteAccount.toBase58()} to stake account ${stakeAccount.toBase58()}`,
-  )
-  await executeTxHandleErrors({
+  await splitAndExecuteTxHandleErrors({
     connection: provider.connection,
     transaction: tx,
-    errMessage:
-      `Failed to refund bond account ${bondAccount.toBase58()} balance ` +
-      `to stake account ${stakeAccount.toBase58()}`,
+    errMessage: `Failed to refund bond account ${bondAccount.toBase58()}`,
     signers,
     logger,
-    computeUnitLimit,
+    computeUnitLimit:
+      computeUnitLimit ??
+      Math.min(
+        1_400_000,
+        (excessLamports > 0 ? REFUND_BOND_BALANCE_LIMIT_UNITS : 0) +
+          bondOwnedStakes.length * FUND_BOND_SELF_OWNED_LIMIT_UNITS,
+      ),
     computeUnitPrice,
     simulate,
     printOnly,
@@ -162,11 +250,22 @@ export async function manageRefundBondBalance({
     confirmWaitTime,
     sendOpts: { skipPreflight },
   })
-  logger.info(
-    txOutcomeMessage(
-      simulate || printOnly,
-      `Bond account ${bondAccount.toBase58()} balance above rent ` +
-        `successfully refunded to stake account ${stakeAccount.toBase58()}`,
-    ),
-  )
+  if (bondOwnedStakes.length > 0) {
+    logger.info(
+      txOutcomeMessage(
+        simulate || printOnly,
+        `${bondOwnedStakes.length} stake account(s) owned by bond account ` +
+          `${bondAccount.toBase58()} successfully funded to the bond`,
+      ),
+    )
+  }
+  if (stakeAccount !== undefined && excessLamports > 0) {
+    logger.info(
+      txOutcomeMessage(
+        simulate || printOnly,
+        `Bond account ${bondAccount.toBase58()} balance above rent ` +
+          `successfully refunded to stake account ${stakeAccount.toBase58()}`,
+      ),
+    )
+  }
 }

@@ -27,7 +27,7 @@ export function installRefundBondBalance(program: Command) {
         }: {
           config?: Promise<PublicKey>
           stakeAccount?: Promise<PublicKey>
-          computeUnitLimit: number
+          computeUnitLimit?: number
         },
       ) => {
         await manageRefundBondBalance({

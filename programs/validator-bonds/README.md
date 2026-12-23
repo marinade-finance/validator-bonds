@@ -30,6 +30,9 @@
      The swept lamports count into the funded amount but are not delegated stake —
      a partial `Bond` withdrawal may fail when splitting such a `StakeAccount`;
      a withdraw request of at least the `StakeAccount` lamports takes it whole and always works.
+   - A `StakeAccount` whose withdrawer authority is the `Bond` account address can be funded
+     to that `Bond` with the permission-less
+     [`fund bond self owned`](./src/instructions/bond/fund_bond_self_owned.rs) operation.
 
 3. The `ProductBond` accounts are PDAs linked to the Bond account. They define configuration options that
    can be flexibly added, removed, or modified by adjusting separate PDA accounts.

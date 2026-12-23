@@ -413,6 +413,24 @@ pub fn fund_bond(
     )
 }
 
+/// Permissionless: hands a stake whose withdrawer is the bond account to the bonds authority.
+pub fn fund_bond_self_owned(config: Pubkey, bond: Pubkey, stake: Pubkey) -> Instruction {
+    build(
+        "fund_bond_self_owned",
+        &(),
+        vec![
+            ro(config),
+            ro(bond),
+            ro(bonds_authority(&config)),
+            w(stake),
+            ro(CLOCK),
+            ro(STAKE_HISTORY),
+            ro(STAKE_PROGRAM),
+        ],
+        true,
+    )
+}
+
 /// Permissionless: sweeps the bond account's lamports above rent exempt onto a stake funded to the bond.
 pub fn refund_bond_balance(config: Pubkey, bond: Pubkey, stake: Pubkey) -> Instruction {
     build(

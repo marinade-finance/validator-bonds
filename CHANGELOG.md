@@ -10,6 +10,13 @@ All notable changes to this project will be documented in this file. See [standa
 
 ---
 
+## contract release v2.5.0 (unreleased)
+
+### Changes
+
+- New permissionless instruction `fund_bond_self_owned`: a stake account whose withdrawer authority is the bond account address is handed (staker and withdrawer) to the bonds withdrawer authority and becomes funding of that bond. Same eligibility as `fund_bond` (delegated to the bond's vote account, activating or active, not locked); emits `FundBondEvent` with `stakeAuthoritySigner` set to the bond address. No new error codes, existing instructions and IDL entries are unchanged
+- Publish the CLI that calls `fund_bond_self_owned` from `refund-bond-balance` only after the program upgrade: against the older program its refund transaction fails for every bond that holds a stake account whose withdrawer is the bond
+
 ## contract release v2.4.0 (2026-12-21)
 
 ### Breaking updates

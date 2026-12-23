@@ -371,3 +371,41 @@ fn refund_bond_balance_needs_a_stake_funded_to_the_bond() {
     );
     assert_fails_with(&e, WRONG_WITHDRAWER_CODE);
 }
+
+/// A stake whose withdrawer is the bond account is handed to the bonds authority.
+#[test]
+fn fund_bond_self_owned_hands_stake_to_bonds_authority() {
+    let (mut t, mut w) = env();
+    let bond = w.votes[0].bond;
+    let stake = w.new_owned_stake(&mut t, Some(0), bond, 10 * SOL, Activation::Active);
+    let e = w.exec(
+        &mut t,
+        "fund_bond_self_owned",
+        fund_bond_self_owned(w.config, bond, stake),
+    );
+    assert!(e.ok, "{:?}", e.code);
+    let m = stake_meta(&e.post.get(&stake)).unwrap();
+    assert_eq!(m.authorized.staker, w.bonds_pda());
+    assert_eq!(m.authorized.withdrawer, w.bonds_pda());
+    assert_eq!(e.post.lamports(&stake), e.pre.lamports(&stake));
+}
+
+/// The program signs only as the bond the stake's withdrawer names.
+#[test]
+fn fund_bond_self_owned_rejects_stake_of_another_bond() {
+    let (mut t, mut w) = env();
+    let other_bond = w.votes[1].bond;
+    let stake = w.new_owned_stake(&mut t, Some(0), other_bond, 10 * SOL, Activation::Active);
+    let e = w.exec(
+        &mut t,
+        "fund_bond_self_owned",
+        fund_bond_self_owned(w.config, w.votes[0].bond, stake),
+    );
+    assert_fails_with(&e, WRONG_WITHDRAWER_CODE);
+    let e = w.exec(
+        &mut t,
+        "fund_bond_self_owned",
+        fund_bond_self_owned(w.config, other_bond, stake),
+    );
+    assert_fails_with(&e, WRONG_DELEGATION_CODE);
+}

@@ -78,9 +78,14 @@ impl FuzzTest {
         self.world.act_bond_product(&mut self.trident);
     }
 
-    #[flow(weight = 8)]
+    #[flow(weight = 6)]
     fn fund_bond(&mut self) {
         self.world.act_fund_bond(&mut self.trident);
+    }
+
+    #[flow(weight = 2)]
+    fn fund_bond_self_owned(&mut self) {
+        self.world.act_fund_bond_self_owned(&mut self.trident);
     }
 
     #[flow(weight = 2)]
@@ -132,7 +137,7 @@ impl FuzzTest {
     #[flow(weight = 10)]
     fn mutated(&mut self) {
         let (t, w) = (&mut self.trident, &mut self.world);
-        let which = t.random_from_range(0..15u32);
+        let which = t.random_from_range(0..16u32);
         w.mutating = true;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match which {
             0 => w.act_configure_config(t),
@@ -151,6 +156,7 @@ impl FuzzTest {
             11 => w.act_close_cancel(t),
             12 => w.act_stake_ops(t),
             13 => w.act_refund_bond_balance(t),
+            14 => w.act_fund_bond_self_owned(t),
             _ => w.act_upsize(t),
         }));
         w.mutating = false;
