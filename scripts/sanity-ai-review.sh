@@ -31,6 +31,7 @@ case "$CLAIM_TYPE" in
   unified)
     settlements_files="${SETTLEMENTS_FILES:?SETTLEMENTS_FILES must list the unified settlement sources}"
     config_files="settlement-config.yaml,settlement-config-direct-staking.yaml"
+    SCORING_API_URL="${SCORING_API_URL:-https://scoring.marinade.finance/api/v1}"
     FORMULAS=$(cat <<'TEXT'
 How the unified settlements are computed, per validator (PMPE = SOL per 1000 SOL staked per epoch):
 - Bidding claim = Marinade active stake * auction effective static bid PMPE / 1000
@@ -43,10 +44,15 @@ How the unified settlements are computed, per validator (PMPE = SOL per 1000 SOL
 - Bidding fee = stakers' total rewards (rewards plus the bid) * effective fee, the fee clamped to
   [min_fee, max_fee] of the settlement config to leave stakers the target PMPE, and never above the claim.
   The fee goes to Marinade and DAO deposits; the rest of the claim goes to the stakers.
+  As the fee is a share of all stakers' rewards, the stakers' part of the claim falls faster than the bid,
+  to 0 when the bid is below about fee / (1 - fee) of the other rewards. Direct-staking charges no fee.
 - ProtectedEvent (PSR) claims pay stakers the rewards lost to downtime, commission increases or
   a VAT-unadmitted validator; they move with protected events of the epoch, one validator at a time.
 - BondRiskFee, BidTooLowPenalty and BlacklistPenalty come from the ds-sam auction result of the epoch:
   they appear or vanish with the auction, so a jump in them is explained by which validators were charged.
+- The digest section 'SAM auction' holds the clearing price, the winning set and the validators whose
+  won stake moved most. A bid change is explained when you name the validators that entered or left
+  the winning set and why, e.g. a bond balance that fell to 0 with a withdraw request.
 TEXT
 )
     ;;
@@ -152,7 +158,8 @@ pnpm --dir "$SCRIPT_DIR/.." -r build
   --config-files "$config_files" \
   --bonds-config "$("$SCRIPT_DIR/bonds-config-pubkey.sh" "$CLAIM_TYPE")" \
   --rpc-url "$RPC_URL" \
-  ${INSTITUTIONAL_BUCKET:+--institutional-bucket "$INSTITUTIONAL_BUCKET"} > "$OUT_DIR/context.md"
+  ${INSTITUTIONAL_BUCKET:+--institutional-bucket "$INSTITUTIONAL_BUCKET"} \
+  ${SCORING_API_URL:+--scoring-api-url "$SCORING_API_URL"} > "$OUT_DIR/context.md"
 if grep -q "is missing for epoch" "$OUT_DIR/context.md"; then
   GUARDS+=("a settlements file is missing in GCS for epoch $EPOCH or $((EPOCH - 1))")
 fi
@@ -200,6 +207,9 @@ Your task:
   or dropped validators, protected events, config change). Use numbers from the input only.
 - Say what is not explained by the input.
 - List validators whose claim exceeds their active bond only as information: partial funding is normal.
+  Where the digest marks their withdraw request claimable now or within 2 epochs, say so in the first
+  line: the settlements must be funded before the validator can take the bond out, so the unblock is
+  urgent. This alone does not lower the level.
 - Explain the change with the formulas below. A claim change that follows from a moved input of the
   formula (bid, stake, block fees, uptime, a charged penalty) is explained, not a contradiction.
 
