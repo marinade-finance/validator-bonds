@@ -48,7 +48,7 @@
     "@marinade.finance/validator-bonds-sdk": "workspace:*",
     "@marinade.finance/web3js-1x": "6.0.0",
     "@marinade.finance/web3js-kit": "6.0.0",
-    "@solana/keys": "8.6.0",
+    "@solana/keys": "8.7.0",
     "@solana/web3.js": "1.99.0",
     "bn.js": "5.2.5",
     "bs58": "6.0.0",
